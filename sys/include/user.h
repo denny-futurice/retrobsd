@@ -20,9 +20,9 @@
 
 /*
  * data that doesn't need to be referenced while the process is swapped.
- * For PIC32, the user block is USIZE bytes long; resides at virtual kernel loc
- * 0x80007400; contains the system stack (and possibly network stack) per
- * user; is cross referenced with the proc structure for the same process.
+ * The user block is USIZE bytes long and resides at the fixed kernel address
+ * of u (see sys/m68k/virt/kernel.ld); contains the system stack per user;
+ * is cross referenced with the proc structure for the same process.
  */
 #define MAXCOMLEN   MAXNAMLEN   /* <= MAXNAMLEN, >= sizeof(ac_comm) */
 

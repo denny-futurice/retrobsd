@@ -281,10 +281,7 @@ pipe()
         iput (ip);
         return;
     }
-#if defined(__mips__)
-    /* Move a secondary return value to register $v1. */
-    u.u_frame [FRAME_R3] = u.u_rval;
-#elif defined(__mc68000__)
+#if defined(__mc68000__)
     /* The second descriptor goes in d1 (D23). */
     u.u_frame->tf_regs[1] = u.u_rval;
 #else

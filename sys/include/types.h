@@ -31,11 +31,6 @@ typedef struct  label_t {
     int     val[7];                 /* regs 2-7 and super SP */
 } label_t;
 #endif
-#ifdef __mips__
-typedef struct  label_t {
-    unsigned val[12];               /* regs S0-S8, RA, GP and SP */
-} label_t;
-#endif
 #ifdef __mc68000__
 typedef struct  label_t {
     unsigned val[13];               /* regs D2-D7, A2-A6, SP and PC */
