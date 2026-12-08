@@ -80,14 +80,12 @@ int main(int argc, char **argv)
         exit(3);
 
     switch (arch) {
-    case ARCH_PIC32:
     case ARCH_M68K:
-        /* The ioconf.c format is the same; pins are only checked if used. */
-        pic32_ioconf();
+        mkioconf();
         break;
 
     default:
-        printf("Specify architecture, e.g. ``architecture pic32''\n");
+        printf("Specify architecture, e.g. ``architecture m68k''\n");
         exit(1);
     }
     makefile(); /* build Makefile */
