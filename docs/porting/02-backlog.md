@@ -43,10 +43,9 @@ are converted for m68k, not duplicated, and the PIC32 build stops working.
       way, then regenerate the board `Makefile`s via `kconfig` (verified:
       `kconfig` builds with `byacc`; `explorer16` and `olimex` regenerated
       with GCC and no Clang/ihex/pic32prog references)
-- [ ] Delete `clang-config.mk` once nothing includes it (only the PIC32
+- [x] Delete `clang-config.mk` once nothing includes it (only the PIC32
       `sys/pic32/attic/*/Makefile` still do)
-      Handover: blocked on D11 (PIC32 reference stays); now part of
-      M6 (D54).
+      Done in M6 (D54), with `sys/pic32/`.
 - [x] Set `MACHINE = m68k`, retarget the `include/machine` symlink to
       `../sys/m68k` and remove `include/pic32` (D13) (`target.mk`, `cross.mk`; `src/` now descends into
       `startup-m68k` and `libc/m68k`, which have no Makefiles yet)
@@ -556,7 +555,7 @@ working reference: git history keeps it. Remove as much of the stale
 PIC32 and MIPS content as possible before the next milestones, so that
 searches, `clangd` and the docs only show the m68k system (D54).
 
-- [ ] Inventory the PIC32 and MIPS content, with paths: `sys/pic32/`
+- [x] Inventory the PIC32 and MIPS content, with paths: `sys/pic32/`
       (boards, drivers, `attic/`), `src/libc/mips/`, `src/startup-mips/`,
       `src/elf32-mips.ld`, `clang-config.mk`, the PIC32-only libraries and
       programs (D18: `libgpanel`, `libwiznet`, the hardware programs) with
@@ -566,17 +565,36 @@ searches, `clangd` and the docs only show the m68k system (D54).
       PIC32 parts of `README.md`, `CLAUDE.md` and `docs/`. Classify each
       as remove, convert, or keep (with the reason, for example a driver
       or an idea still to be ported)
-- [ ] Remove the PIC32 kernel side (`sys/pic32/` and its kconfig
+      Done. Removed: `sys/pic32/`, `clang-config.mk`, `tools/build/`
+      (pic32prog flash targets), `src/libc/mips/`, `src/startup-mips/`,
+      `src/elf32-mips.ld`, `lib/` (the disabled host build of the MIPS
+      binutils), `libgpanel`, `libwiznet`, `libicache`, the hardware
+      programs `adc-demo`, `glcdtest`, `portio`, `pwm`, `wiznet`, their
+      headers (`sys/include/{glcd,gpanel,gpio,picga,pwm,skel,spi}.h`,
+      `include/wiznet/`), the hardware examples in `share/examples/`
+      and 78 `rootfs.manifest` lines. Converted: `tools/kconfig` (m68k
+      only), the `__mips__` branches in `sys_pipe.c` and `types.h`, the
+      `user.h` comment, and `hw.machine`/`hw.model` (`pic32`/`mips` →
+      `m68k`/`mc68030`, checked by `userland-e2e` with `uname -m`). Kept:
+      the native compiler and binutils sources and their examples
+      (`src/cmd/{adb,aout,ar,as,cc,cpp,lcc,lcpp,ld,nm,ranlib,smallc,smlrc,
+      ccom,lccom,size,strip}`, `include/smallc`,
+      `share/examples/{smallc,asm}`) until M17 (D55); the empty PIC32
+      major numbers in `sys/m68k/devsw.c` (renumbering changes `/dev`);
+      provenance comments in `sys/m68k`; `src/libtcl` and `src/cmd/tcl`
+      (portable, not built); compiler-rt's `src/libc/runtime/int_lib.h`
+      (upstream code)
+- [x] Remove the PIC32 kernel side (`sys/pic32/` and its kconfig
       remnants); `make` and `make check` pass
-- [ ] Remove the MIPS userland side (`src/libc/mips/`,
+- [x] Remove the MIPS userland side (`src/libc/mips/`,
       `src/startup-mips/`, `src/elf32-mips.ld`) and `clang-config.mk`
       (closes the M1 task); `make` and `make check` pass
-- [ ] Remove the PIC32-only libraries and programs, with their build,
+- [x] Remove the PIC32-only libraries and programs, with their build,
       manifest and man page entries; the root image passes `fsutil
       --check` and `make check` passes
-- [ ] Remove dead PIC32 and MIPS conditionals in shared code, one area per
+- [x] Remove dead PIC32 and MIPS conditionals in shared code, one area per
       commit; `make check` passes
-- [ ] Rewrite the docs for the m68k system: `README.md`, the PIC32
+- [x] Rewrite the docs for the m68k system: `README.md`, the PIC32
       reference section of `CLAUDE.md` (build, kconfig, layout and the
       three build configurations, as they now are on m68k), and the
       working rules that protect PIC32 code (D11, D13)

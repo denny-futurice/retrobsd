@@ -1,5 +1,5 @@
 # Expected lines for userland-e2e.cmds (D47), each matched as a whole line.
-host m68k
+host m68k m68k
 HELLO WORLD
 sort a b c
 sortn 9 10 100

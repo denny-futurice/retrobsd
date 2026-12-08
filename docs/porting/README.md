@@ -2,8 +2,8 @@
 
 This branch (`retrobsd-68k`) ports RetroBSD to the Motorola 68030, with first
 bring-up on QEMU `virt`. The kernel runs without an MMU, as RetroBSD does on
-PIC32. PIC32 support is abandoned in this fork (see D11), but its code and
-documentation remain in the tree as reference while porting.
+PIC32. PIC32 support is abandoned in this fork (see D11) and its code and
+documentation were removed in M6 (D54).
 
 In scope: kernel, RetroBSD libc and userland, cross-built with vanilla GCC.
 Out of scope: real hardware boards (until the M7 bring-up platform choice, D49) and the native on-target compilers

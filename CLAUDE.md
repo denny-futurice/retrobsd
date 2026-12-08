@@ -8,10 +8,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 [docs/porting/](docs/porting/README.md) first: the assessment, the milestone backlog
 (`02-backlog.md`) and the decision record (`03-decisions.md`) are the source of truth.
 
-- **PIC32 is abandoned** (D11). Breaking the PIC32 build is fine, and code is not refactored to
-  support both targets. Everything below this section describes the PIC32/Clang system: treat it
-  as **reference material** for how the tree works, not as a build that must keep passing. PIC32
-  code and docs are removed in backlog milestone M6 (D54), and only by its tasks.
+- **PIC32 is abandoned** (D11) and its code, build and docs were removed in milestone M6 (D54).
+  The native compiler and binutils sources in `src/cmd` still target MIPS and are kept, unbuilt,
+  until M17 (D55). Do not add code for more than one target.
 - **Toolchain:** vanilla GCC from Debian, `m68k-linux-gnu-gcc`, used freestanding (no libc for the
   kernel, RetroBSD's own libc for userland). Flags verified in D10:
   `-mcpu=68030 -m68881 -ffreestanding -nostdlib -nostdinc -fno-pic -fno-pie
@@ -41,9 +40,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 
 - **Branches (D15):** commit locally on `retrobsd-68k`. Never push, and do not touch `master` or
   merge/rebase from `upstream`; the owner pushes. Upstream patches are cherry-picked by hand only.
-- **Reference code (D11, D13, D54):** delete PIC32 or MIPS code or docs (`sys/pic32/`,
-  `src/libc/mips/`, ...) only as part of the M6 cleanup tasks. New m68k code goes in
-  `sys/m68k/`, `sys/m68k/virt/` and `src/libc/m68k/`; build files are converted in place (D14).
+- **Code layout (D13, D14, D54):** m68k code goes in `sys/m68k/`, `sys/m68k/<machine>/` and
+  `src/libc/m68k/`. The MIPS native tools kept for M17 (`src/cmd/{as,ld,cc,smlrc,...}`,
+  `include/smallc`, `share/examples/{smallc,asm}`) are left alone until then.
 - **Reference and copied code (D52):** 4.4BSD (hp300, luna68k) and NetBSD are valid references;
   NetBSD code may be copied to fill in an implementation, keeping its copyright notice and naming
   the source file. Always tell the user when implementation code is transferred: source, file,
@@ -68,8 +67,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   - code removals (PIC32 code, dead features) in their own commit, never mixed with new code;
   - stub removals go in the same commit as the implementation that replaces them, so that
     every commit links.
-- `target.mk` and the kernel template `sys/m68k/Makefile.kconf` (moved from `sys/pic32/`) are
-  converted to m68k GCC (D14), so the PIC32 build no longer works. `tools/kconfig` accepts
+- `target.mk` and the kernel template `sys/m68k/Makefile.kconf` are
+  converted to m68k GCC (D14). `tools/kconfig` accepts
   `architecture "m68k"` and reads `sys/m68k/{files,devices,Makefile}.kconf`. The linker scripts
   are `src/elf32-m68k.ld` (userland, linked at `USER_DATA_START`) and `sys/m68k/virt/kernel.ld`
   (vectors at 0, `u0`/`u` at the top of the kernel region). The kernel builds and boots
@@ -77,101 +76,90 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   `elf2aout` converts big-endian m68k ELF (D39); `src/crt0.o`, `src/libc.a` and `src/libm.a` build
   (D42, the string routines are NetBSD's; FP fixes in D44, where `double` results may keep
   the 68881's extended precision, so tests store them to `volatile`). The top-level `make` builds the
-  tools, kernel, userland and `sdcard.img` (D45), which boots to multi-user in QEMU; a root shell runs the core commands (D47). User programs start with `sp` at `argc` (D30). `clang-config.mk` is kept as reference.
+  tools, kernel, userland and `sdcard.img` (D45), which boots to multi-user in QEMU; a root shell runs the core commands (D47). User programs start with `sp` at `argc` (D30).
 
-## What this is (PIC32 system, reference)
+## What this is
 
-RetroBSD is 2.11BSD ported to PIC32 (MIPS32r2) microcontrollers — a full Unix (kernel + userland +
-libc + man pages) running in 128 KB of on-chip RAM with no MMU. Consequences that shape the whole
-tree: user programs are BSD **a.out**, not ELF; processes are swapped whole (no demand paging);
-`-Os`/`-O` everywhere; and almost every source file is historic BSD C that has been kept working
-rather than modernized.
+RetroBSD is 2.11BSD ported to small machines without an MMU — a full Unix (kernel + userland +
+libc + man pages). It was written for PIC32 (128 KB of RAM); this branch runs it on the 68030.
+Consequences that shape the whole tree: user programs are BSD **a.out**, not ELF; processes are
+swapped whole (no demand paging); and almost every source file is historic BSD C that has been
+kept working rather than modernized.
 
-A build produces two artifacts: `sdcard.img` (root filesystem) at the top level, and `unix.hex`
-(kernel for flash) in each board subdirectory of `sys/pic32/`.
+A build produces `sdcard.img` (disk image) at the top level and the kernel `unix.elf` in
+`sys/m68k/virt/`.
 
 ## Build
 
 ```shell
 make              # everything: tools, kernel, userland, sdcard.img — `-j` is safe
-make clean        # object files in tools, lib, src, sys/pic32
+make check        # the smoke tests in docs/porting/smoke/ on QEMU
+make clean        # object files in tools, src, sys/m68k/virt
 make cleanall     # also removes installed binaries in bin/ sbin/ libexec/ games/ and sdcard.img
 ```
 
-Toolchain: Clang/LLVM + `ld.lld` (14 through 22), `byacc`, `bison`, `flex`, `groff`, `libelf`,
-plus a host `gcc -m32` for the cross tools. [clang-config.mk](clang-config.mk) searches
-`/opt/homebrew/opt/llvm*`, `/usr/local/opt/llvm*` and `/usr/lib/llvm-*` newest-first and sets
-`LLVMBIN` to the first hit; if it picks the wrong one or finds none, override it:
-`make LLVMBIN=/opt/homebrew/opt/llvm@21/bin/`. It also exports `LLD`, used for `LD` by both
-[target.mk](target.mk) and [sys/pic32/Makefile.kconf](sys/pic32/Makefile.kconf) — Homebrew keeps
-`lld` in a separate formula, so `LLD` falls back to whatever `ld.lld` is on `PATH`. Note native
-Apple clang cannot target mips32, so on macOS a Homebrew LLVM is mandatory.
+Host tools: `m68k-linux-gnu-gcc`, `qemu-system-misc`, a host `gcc`, `byacc`, `bison`, `flex` and
+`groff` (see docs/porting/README.md). Local overrides go in `Makefile.user` (gitignored,
+`-include`d by the top Makefile) — e.g. `SDCARD` for `make installfs`.
 
-Local overrides go in `Makefile.user` (gitignored, `-include`d by the top Makefile) — e.g. `SDCARD`
-for `make installfs`.
-
-There is no test suite. Verification is running the kernel under
-[qemu-pic32](https://github.com/sergev/qemu) with `sdcard.img` attached; see [README.md](README.md).
+[boot-retrobsd.sh](boot-retrobsd.sh) builds and boots `sdcard.img` in QEMU on the terminal.
 
 ### Build order (top-level Makefile)
 
-`tools` → `kernel` (`sys/pic32`) → `src` (libs then commands) → `make -C src install` → `fs`.
+`tools` → `kernel` (`sys/m68k/virt`) → `src` (libs then commands) → `make -C src install` → `fs`.
 
 The install step is unusual: `DESTDIR` defaults to `TOPSRC`, so cross-compiled target binaries are
 installed **back into the working tree** (`bin/`, `sbin/`, `libexec/`, `games/`, `share/`). `fsutil`
 then packs those paths into `sdcard.img` according to [rootfs.manifest](rootfs.manifest). A new
 program is not on the image until it is both installed and listed in the manifest.
 
-### Three separate build configurations
+### Build configurations
 
 | File | Used by | Compiler |
 |---|---|---|
-| [target.mk](target.mk) | `src/` — userland libs and commands | `clang -target mipsel -mcpu=mips32r2 -mabi=o32 -msoft-float -nostdinc -Werror` |
-| [sys/pic32/Makefile.kconf](sys/pic32/Makefile.kconf) | kernel | same triple, plus `-DKERNEL -fno-builtin -Wall -Werror`, separate `CFLAGS` |
-| [cross.mk](cross.mk) | `tools/`, `lib/` | host `gcc -m32 -DCROSS` |
+| [target.mk](target.mk) | `src/` — userland libs and commands | `m68k-linux-gnu-gcc`, freestanding, `-Werror` |
+| [sys/m68k/Makefile.kconf](sys/m68k/Makefile.kconf) | kernel | same, plus `-DKERNEL -fno-builtin -Wall -Werror` |
+| [cross.mk](cross.mk) | host builds of some `src/cmd` tools | host `gcc -DCROSS` |
 
 `-Werror` is on for both target and kernel builds, so any new warning breaks the build.
 
-Target link recipe (repeated in nearly every `src/cmd/*/Makefile`): link with `ld.lld` against
-[src/elf32-mips.ld](src/elf32-mips.ld) + `crt0.o` to `prog.elf`, dump disassembly to `prog.dis`,
+Target link recipe (repeated in nearly every `src/cmd/*/Makefile`): link against
+[src/elf32-m68k.ld](src/elf32-m68k.ld) + `crt0.o` to `prog.elf`, dump disassembly to `prog.dis`,
 then `tools/elf2aout` converts the ELF to an a.out named `prog` and the `.elf` is deleted.
 
 ## Kernel configuration (kconfig)
 
-Boards live in `sys/pic32/<board>/` (currently `explorer16`, `olimex`). Each has a `Config` file
-declaring CPU, board, linker script, options, and devices with their pins.
-[tools/kconfig](tools/kconfig) reads `Config` together with [sys/pic32/files.kconf](sys/pic32/files.kconf),
-[sys/pic32/devices.kconf](sys/pic32/devices.kconf), and the `Makefile.kconf` template, and generates
-the board's `Makefile`, `ioconf.c`, and `swapunix.c`.
+Machines live in `sys/m68k/<machine>/` (currently `virt`). Each has a `Config` file declaring
+the architecture, options and devices. [tools/kconfig](tools/kconfig) reads `Config` together with
+[sys/m68k/files.kconf](sys/m68k/files.kconf), [sys/m68k/devices.kconf](sys/m68k/devices.kconf) and
+the `Makefile.kconf` template, and generates the machine's `Makefile`, `ioconf.c` and `swapunix.c`.
 
-**The generated board `Makefile` is committed to git.** After editing a `Config`, `files.kconf`, or
+**The generated `Makefile` is committed to git.** After editing a `Config`, `files.kconf` or
 `devices.kconf`, regenerate it:
 
 ```shell
-make -C sys/pic32/explorer16 reconfig    # or: cd sys/pic32/explorer16 && ../../../tools/kconfig/kconfig Config
+make -C sys/m68k/virt reconfig
 ```
 
 Adding a kernel source file means adding it to `files.kconf` and regenerating — the object lists in
-board Makefiles are generated output, not hand-edited.
+the machine Makefile are generated output, not hand-edited.
 
-Kernel build products in the board directory: `unix.hex` (flash image), `unix.bin`, `unix.dis`
-(annotated disassembly), `unix.nm` (sorted symbols), `boot.bin`.
+Kernel build products in `sys/m68k/virt/`: `unix.elf`, `unix.bin`, `unix.dis` (annotated
+disassembly), `unix.nm` (sorted symbols).
 
 ## Source layout
 
 - `sys/kernel/` — machine-independent kernel: 2.11BSD-style `kern_*`, `ufs_*`, `vm_*`, `sys_*`,
   `tty*`, `exec_*`. `sys/include/` are the kernel headers.
-- `sys/pic32/` — machine-dependent layer: `machdep.c`, `startup.S`, `exception.c`, and the device
-  drivers (`uart.c`, `sd.c`, `spi*.c`, `gpio.c`, `adc.c`, `pwm.c`, `gpanel*.c`, `usb_*.c`).
+- `sys/m68k/` — machine-dependent layer and drivers (`machdep.c`, `startup.S`, `trap.c`, the
+  Goldfish tty `gftty.c`, virtio disk `vd.c`, memory disk `md.c`, ...); `sys/m68k/virt/` holds the
+  QEMU `virt` `Config`, generated `Makefile` and `kernel.ld`.
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
-  `libutil/`, `libvmf/`, `libreadline/`, `libgpanel/`, `libwiznet/`, plus `cmd/`, `games/`, `man/`.
-- `include/` — target userland headers (`machine` and `pic32` are symlinks). Distinct from
-  `sys/include/`.
+  `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.
+- `include/` — target userland headers (`machine` is a symlink). Distinct from `sys/include/`.
 - `tools/` — host programs: `kconfig`, `fsutil` (filesystem image builder/checker), `elf2aout`.
-- `lib/` — host builds of the binutils (`ar as ld nm ranlib size strip`) from the same sources as
-  `src/cmd/*`, via `vpath`. **Currently disabled** — the `$(MAKE) -C lib` line in the top Makefile
-  is commented out.
 - `bin/ sbin/ libexec/ games/ etc/ share/ var/` — install destinations, largely build output.
+- `docs/porting/` — the port's assessment, backlog, decisions and smoke tests.
 
 ## Adding a userland program
 
@@ -191,7 +179,7 @@ already be built).
 `tools/fsutil/fsutil` manipulates the RetroBSD (2.11BSD-style) filesystem from the host:
 `--check [--fix]`, `--new --manifest=...`, `--add`, `--extract`, `--repartition=...`, `--scan`,
 all with `--partition=N`. Layout in the top Makefile: partition 1 = root (`FS_MBYTES`),
-2 = swap (`SWAP_MBYTES`), 3 = optional `/u` (`U_MBYTES`, commented out by default).
+2 = swap (`SWAP_MBYTES`), 3 = `/u` (`U_MBYTES`).
 
 ## Style
 

@@ -1,6 +1,6 @@
 # Core commands for the userland-e2e smoke test (D47), typed one line at a time at
 # the root prompt.  Each prints a labelled line; userland-e2e.expect has them all.
-echo host `uname -n`
+echo host `uname -n` `uname -m`
 echo hello world | tr a-z A-Z
 echo sort `printf '%s\n' c a b a | sort | uniq`
 echo sortn `printf '10\n9\n100\n' | sort -n`
