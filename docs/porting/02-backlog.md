@@ -598,9 +598,10 @@ searches, `clangd` and the docs only show the m68k system (D54).
       reference section of `CLAUDE.md` (build, kconfig, layout and the
       three build configurations, as they now are on m68k), and the
       working rules that protect PIC32 code (D11, D13)
-- [ ] Tag the cleaned tree `m68k-qemu-virt-baseline` (a local annotated
+- [x] Tag the cleaned tree `m68k-qemu-virt-baseline` (a local annotated
       tag; the owner pushes it) once `make check` passes, as the QEMU
       `virt` baseline before the board work
+      Done: on `3e27164`, `make check` 68/68.
 
 ## M7: Bring-up platform
 
