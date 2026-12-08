@@ -273,9 +273,9 @@ hw_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp, siz
 
     switch (name[0]) {
     case HW_MACHINE:
-        return (sysctl_rdstring(oldp, oldlenp, newp, "pic32"));
+        return (sysctl_rdstring(oldp, oldlenp, newp, "m68k"));
     case HW_MODEL:
-        return (sysctl_rdstring(oldp, oldlenp, newp, "mips"));
+        return (sysctl_rdstring(oldp, oldlenp, newp, "mc68030"));
     case HW_NCPU:
         return (sysctl_rdint(oldp, oldlenp, newp, 1));  /* XXX */
     case HW_BYTEORDER:
