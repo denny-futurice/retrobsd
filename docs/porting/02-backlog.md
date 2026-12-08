@@ -651,10 +651,10 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
 
 - [x] Add the upstream 2.11BSD tree, at its last official patch level,
       as a reference submodule under `docs/` (like `docs/qemu`, D29).
-      the latest patch level import as the first commit, then one
-      commit per patch, tagged by patch level. The owner creates and
-      pushes that repository (we never push).
-      Note it in `CLAUDE.md` and `docs/porting/README.md`
+      Done: `docs/BSD2.11`, a repository of the owner's holding the
+      PDP-11 `/usr/src` tree imported in one commit at patch level 500
+      (no per-patch history); noted in `CLAUDE.md` and
+      `docs/porting/README.md`
 - [ ] Inventory what assumes the current model, with file and line: the
       fixed user window (`machparam.h`, `kernel.ld`, `src/elf32-m68k.ld`,
       `elf2aout`), `u`/`u0` at a fixed address, swapping (`vm_swap.c`,
