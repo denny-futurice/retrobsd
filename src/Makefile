@@ -9,7 +9,7 @@ include $(TOPSRC)/target.mk
 # Programs that live in subdirectories, and have makefiles of their own.
 #
 LIBS		= startup-$(MACHINE) libc libm libutil libtermlib libcurses \
-                  libvmf libwiznet libreadline libgpanel 
+                  libvmf libreadline
 SUBDIR		= share cmd games man
 
 all:		$(LIBS) $(SUBDIR)
@@ -25,7 +25,6 @@ FRC:
 install:        elf32-m68k.ld
 		$(INSTALL) libtermlib/termcap/termcap.small $(DESTDIR)/etc/termcap
 		$(MAKE) -C libvmf DESTDIR=$(DESTDIR) install
-		$(MAKE) -C libgpanel DESTDIR=$(DESTDIR) install
 		-for i in $(SUBDIR); do \
 			$(MAKE) -C $$i DESTDIR=$(DESTDIR) all && \
 			$(MAKE) -C $$i DESTDIR=$(DESTDIR) install; done

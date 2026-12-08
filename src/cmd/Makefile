@@ -67,10 +67,7 @@ TTY		= wall write
 #SUBDIR		+= adb aout ar as cc cpp lcc lcpp ld nm ranlib smallc smlrc
 #STD		+= size strip
 #
-# PIC32 hardware demos and drivers with no QEMU virt equivalent (D18).
-#SUBDIR		+= adc-demo glcdtest portio pwm wiznet
-#
-# Little-endian data files (D37), back in M6.
+# Little-endian data files (D37), back in M14.
 #SUBDIR		+= retroforth
 
 BINS		= $(STD) $(NSTD) $(SETUID) $(OPERATOR) $(KMEM) $(TTY) $(SCRIPT)

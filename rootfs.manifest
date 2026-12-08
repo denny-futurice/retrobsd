@@ -595,10 +595,7 @@ file /include/sysexits.h
 file /include/sys/fcntl.h
 file /include/sys/file.h
 file /include/sys/fs.h
-file /include/sys/glcd.h
 file /include/sys/glob.h
-file /include/sys/gpanel.h
-file /include/sys/gpio.h
 file /include/sys/inode.h
 file /include/sys/ioctl.h
 file /include/sys/kernel.h
@@ -607,9 +604,7 @@ file /include/sys/mount.h
 file /include/sys/msgbuf.h
 file /include/sys/mtio.h
 file /include/sys/namei.h
-file /include/sys/pwm.h
 file /include/sys/param.h
-file /include/sys/picga.h
 file /include/sys/proc.h
 file /include/sys/ptrace.h
 file /include/sys/pty.h
@@ -618,7 +613,6 @@ file /include/sys/resource.h
 file /include/sys/select.h
 file /include/sys/signal.h
 file /include/sys/signalvar.h
-file /include/sys/spi.h
 file /include/sys/stat.h
 file /include/sys/swap.h
 file /include/sys/sysctl.h
@@ -665,10 +659,8 @@ target sys/syslog.h
 #file /lib/libc.a
 #file /lib/libm.a
 #file /lib/libcurses.a
-#file /lib/libgpanel.a
 #file /lib/libreadline.a
 #file /lib/libtermlib.a
-#file /lib/libwiznet.a
 
 #
 # Files: /libexec
@@ -824,10 +816,7 @@ file /share/examples/scheme/prime.scm
 #
 dir /share/examples/c
 file /share/examples/c/Makefile
-file /share/examples/c/adc.c
-file /share/examples/c/gpio.c
 file /share/examples/c/hello.c
-file /share/examples/c/lcd6.c
 file /share/examples/c/primelist.c
 file /share/examples/c/primesum.c
 file /share/examples/c/q8.c
@@ -837,76 +826,10 @@ file /share/examples/c/stdarg.c
 file /share/examples/c/test1.c
 file /share/examples/c/test2.c
 file /share/examples/c/test3.c
-file /share/examples/c/tetris.c
-
-#
-# Files: /share/examples/gpanel
-#
-dir /share/examples/gpanel
-dir /share/examples/gpanel/fonts
-file /share/examples/gpanel/Makefile
-file /share/examples/gpanel/circle.c
-file /share/examples/gpanel/color.c
-file /share/examples/gpanel/fill.c
-file /share/examples/gpanel/flappy.c
-file /share/examples/gpanel/font.c
-file /share/examples/gpanel/line.c
-file /share/examples/gpanel/pixel.c
-file /share/examples/gpanel/rect.c
-file /share/examples/gpanel/speed.c
-file /share/examples/gpanel/tft.c
-file /share/examples/gpanel/tftetris.c
-file /share/examples/gpanel/fonts/5x7.c
-file /share/examples/gpanel/fonts/6x9.c
-file /share/examples/gpanel/fonts/digits20.c
-file /share/examples/gpanel/fonts/digits32.c
-file /share/examples/gpanel/fonts/lucidasans11.c
-file /share/examples/gpanel/fonts/lucidasans15.c
-file /share/examples/gpanel/fonts/lucidasans28.c
-file /share/examples/gpanel/fonts/lucidasans7.c
-file /share/examples/gpanel/fonts/lucidasans9.c
-file /share/examples/gpanel/fonts/verdana7.c
 
 #
 # Files: /share/examples/smallc
 #
-
-#
-# Files: /share/examples/sensors
-#
-dir /share/examples/sensors
-file /share/examples/sensors/Makefile
-file /share/examples/sensors/README.txt
-file /share/examples/sensors/buzzer.c
-file /share/examples/sensors/buzzer.sh
-file /share/examples/sensors/irled.c
-file /share/examples/sensors/joystick.c
-file /share/examples/sensors/laser.c
-file /share/examples/sensors/laser.sh
-file /share/examples/sensors/led2.c
-file /share/examples/sensors/led2-portio.sh
-file /share/examples/sensors/led2.sh
-file /share/examples/sensors/led3.c
-file /share/examples/sensors/led3-portio.sh
-file /share/examples/sensors/led3.sh
-file /share/examples/sensors/led7.c
-file /share/examples/sensors/pbuzz.c
-file /share/examples/sensors/relay.c
-file /share/examples/sensors/relay.sh
-
-#
-# Files: /share/examples/cube
-#
-dir /share/examples/cube
-file /share/examples/cube/Makefile
-file /share/examples/cube/README.txt
-file /share/examples/cube/all.c
-file /share/examples/cube/backlight.c
-file /share/examples/cube/cube.c
-file /share/examples/cube/cube.h
-file /share/examples/cube/demo.c
-file /share/examples/cube/fubarino.c
-file /share/examples/cube/duinomite.c
 
 #
 # Files: /share/examples/curses
@@ -1269,7 +1192,6 @@ file /share/man/cat3/getopt.0
 file /share/man/cat3/getpass.0
 file /share/man/cat3/getsubopt.0
 file /share/man/cat3/getwd.0
-file /share/man/cat3/gpanel.0
 file /share/man/cat3/infnan.0
 file /share/man/cat3/initgroups.0
 file /share/man/cat3/intro.0
