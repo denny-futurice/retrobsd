@@ -33,8 +33,5 @@ CFLAGS		= -Os -nostdinc
 LDFLAGS		= --nmagic -T$(TOPSRC)/src/elf32-m68k.ld $(TOPSRC)/src/crt0.o -L$(TOPSRC)/src
 LIBS		= -lc
 
-# Enable mips16e instruction set by default
-#CFLAGS		+= -mips16
-
 # Catch all warnings
 CC              += -Werror

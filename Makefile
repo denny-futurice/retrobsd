@@ -21,7 +21,7 @@ SWAP_MBYTES     = 2
 
 #
 # C library options: passed to libc makefile.
-# See lib/libc/Makefile for explanation.
+# See src/libc/Makefile for explanation.
 #
 DEFS		=
 
@@ -35,7 +35,6 @@ CONFIG       = $(TOPSRC)/tools/kconfig/kconfig
 all: tools
 		$(MAKE) kernel
 		$(MAKE) -C src
-		#$(MAKE) -C lib
 		$(MAKE) -C src install
 		$(MAKE) fs
 
@@ -74,10 +73,9 @@ $(CONFIG):
 
 clean:
 		rm -f *~
-		for dir in tools lib src sys/m68k/virt; do $(MAKE) -C $$dir -k clean; done
+		for dir in tools src sys/m68k/virt; do $(MAKE) -C $$dir -k clean; done
 
 cleanall:       clean
-		$(MAKE) -C lib clean
 		rm -f bin/* sbin/* libexec/*
 		rm -f games/[a-k]* games/[m-z]* share/man/cat*/*
 		rm -f games/lib/adventure.dat games/lib/cfscores
