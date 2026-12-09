@@ -135,6 +135,18 @@ the makefile:
 make -C sys/m68k/virt reconfig
 ```
 
+## Adding your own application
+
+1. Put the sources and a Makefile in `src/cmd/<yourapp>/`. Copy an existing one, such as
+   [src/cmd/ls/Makefile](src/cmd/ls/Makefile): it includes `target.mk`, links the program
+   and converts it to a.out, and its `install` target copies it into `bin/` (or `sbin/`, ...).
+2. Register the directory in `SUBDIR` in [src/cmd/Makefile](src/cmd/Makefile), so that `make`
+   builds and installs it.
+3. Add every installed file to [rootfs.manifest](rootfs.manifest), for example
+   `file /bin/<yourapp>`: only files listed there are packed into `sdcard.img`.
+
+`make` then rebuilds the image with your program on it.
+
 ## License
 
 BSD 2-clause style. See [LICENSE](LICENSE).
