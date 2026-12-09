@@ -77,6 +77,16 @@ docker run --rm -it retrobsd-runtime            # or: ... retrobsd-runtime -m 32
 
 Each run boots a fresh copy of the disk image.
 
+The runtime image builds for amd64 and arm64 at once; the m68k build stage runs only once, on
+the build host. This needs a `docker-container` buildx builder and, on an amd64 host, arm64
+emulation (for example `docker run --privileged --rm tonistiigi/binfmt --install arm64`):
+
+```shell
+docker buildx create --name multi --driver docker-container --use
+docker buildx build --platform linux/amd64,linux/arm64 \
+    -f docker/Dockerfile.runtime -t <registry>/retrobsd-runtime --push .
+```
+
 `make` alone builds everything (`-j` is safe) and produces:
 
 | File | What it is |

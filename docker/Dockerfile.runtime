@@ -8,7 +8,9 @@
 # fresh copy of the disk image.
 
 # Build stage: the same dependencies as the development image (Dockerfile).
-FROM debian:stable AS build
+# Its output is m68k code, the same for every image platform, so it runs
+# once on the build host ($BUILDPLATFORM) even in multi-platform builds.
+FROM --platform=$BUILDPLATFORM debian:stable AS build
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
