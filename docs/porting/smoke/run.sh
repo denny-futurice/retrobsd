@@ -119,6 +119,18 @@
 #        basic    as userland-e2e, with basic.cmds and basic.expect: BASIC
 #                 INP and OUT reach memory through /dev/mem as root only (D48)
 #
+# WinUAE tests (D62), the 68030 behaviour QEMU does not emulate (D25), in
+# uae/ on an A1200 or A3000 with a 68030, its PMMU, a 68881 and the
+# built-in AROS ROM; skipped without winuae or gdb-multiarch:
+#        uae-addrerr  an odd instruction fetch: address error, rerun bits
+#        uae-buserr   A3000: an access to nothing with Fat Gary's bus timeout
+#                     in bus error mode: bus error, read and write faults
+#        uae-pmmu     a PMMU translation fault: bus error, PTEST invalid
+#        uae-fpe      an enabled FPU exception: pre-instruction frame at the
+#                     next FPU instruction
+#        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
+#        uae-fmterr   RTE of an unknown frame format: format error
+#
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
 # machdep tests add sys/m68k/machdep.c and ktest.c, which stubs the rest of
 # the kernel; the trap tests also add trap.c, clock.c, kern_clock.c and
@@ -165,6 +177,7 @@ expected() {
     rootfs) echo "rootfs ok: end of /etc/motd" ;;
     swap|mdswap) echo "swap ok" ;;
     libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem) echo "$1 ok" ;;
+    uae-*) echo "$1 ok" ;;
     esac
 }
 
@@ -564,8 +577,75 @@ run_console() {
     echo "PASS $t"
 }
 
+# WinUAE tests (D62): each runs in its own headless WinUAE (SDL's dummy
+# drivers, no display), which GDB drives through WinUAE's GDB stub: it loads
+# the test, starts it at _start, waits for it at done and prints result.
+# GDB cannot stop WinUAE, so it gets SIGINT.  UAE_GDB_PORT picks the port.
+uae_port=${UAE_GDB_PORT:-23456}
+uae_listening() {
+    ss -ltn | grep -q "127.0.0.1:$uae_port "
+}
+run_uae() {
+    name=$1 src=${1#uae-}
+    for tool in winuae gdb-multiarch ss; do
+        command -v $tool >/dev/null || { echo "SKIP $name: $tool not found"; return 0; }
+    done
+    log=$out/$name-build.log buildfail=
+    rm -f "$log" "$out/$name.elf"
+    for f in crt.S uae.c $src.c; do
+        build ${CROSS}gcc $CFLAGS -c "$here/uae/$f" -o "$out/$name-${f%.*}.o"
+    done
+    [ -z "$buildfail" ] && build ${CROSS}ld -T "$here/uae/uae.ld" \
+        "$out/$name-crt.o" "$out/$name-uae.o" "$out/$name-$src.o" -o "$out/$name.elf"
+    if [ -n "$buildfail" ]; then
+        echo "FAIL $name: build failed, see $log" >&2
+        tail -20 "$log" >&2
+        return 1
+    fi
+    if uae_listening; then
+        echo "FAIL $name: port $uae_port in use, set UAE_GDB_PORT" >&2
+        return 1
+    fi
+    cfg=a1200
+    [ "$src" = buserr ] && cfg=a3000
+    sed "s/@PORT@/$uae_port/" "$here/uae/$cfg.uae" >"$out/$name.uae"
+    cat >"$out/$name.gdb" <<EOF
+set architecture m68k:68030
+set endian big
+file $out/$name.elf
+target remote 127.0.0.1:$uae_port
+load
+set \$ps = 0x2700
+set \$pc = _start
+hbreak done
+continue
+printf "result: %s\\n", *(char **)&result
+EOF
+    (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
+        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+        winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
+    pid=$!
+    i=0
+    until uae_listening || [ $i -ge 100 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    result=$(timeout 30 gdb-multiarch -q -batch -x "$out/$name.gdb" </dev/null 2>&1 |
+        sed -n 's/^result: //p')
+    kill -INT $pid 2>/dev/null || true
+    i=0
+    while kill -0 $pid 2>/dev/null && [ $i -lt 50 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    kill -KILL $pid 2>/dev/null || true
+    wait $pid 2>/dev/null || true
+    check_result "$name" "${result:-no result, see $out/$name-uae.log}"
+}
+
 run_test() {
     name=$1
+    case $name in uae-*) run_uae $name; return ;; esac
     [ "$name" = kernel ] && { run_kernel; return; }
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
@@ -670,7 +750,8 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel rootfs swap mdswap \
-        libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem userland userland-e2e basic}; do
+        libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem userland userland-e2e basic \
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr}; do
     run_test "$t" || status=1
 done
 exit $status

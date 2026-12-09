@@ -22,12 +22,16 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   native compiler tasks (D55).
 - **QEMU limits (D25):** QEMU's 68030 has no bus/address errors, FPU exceptions, `fsave`/`frestore`
   or PMMU. Write that code against the Motorola manuals and test it with hand-built frames; real
-  validation is M11 on the bring-up platform chosen in M7 (D49: Hatari, WinUAE and its forks, FS-UAE
-  or ARAnyM). Do not integrate other emulators before that choice.
+  validation is M11 on the bring-up platform chosen in M7 (D49). Only stock WinUAE is evaluated
+  (D61, results in `docs/porting/04-emulators.md`); Hatari and the TT030 are deferred. Debug it with
+  `gdb-multiarch` (`set architecture m68k:68030`, `set endian big`) on its GDB stub. Its CPU
+  tests are in `make check` (D62); do not integrate other emulators before the choice.
 - **Test:** `make check` (runs `sh docs/porting/smoke/run.sh`) runs the single-purpose smoke tests
   (toolchain/boot, FPU, the kernel `startup.S`, `machdep.c`, trap handling, the clock, system calls and
   a whole-kernel build and boot, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus a host test of `tools/fsutil`'s big-endian output
-  (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`).
+  (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`). The `uae-*` tests
+  check the 68030 behaviour QEMU lacks on a headless WinUAE (AROS ROM, driven by GDB) and are
+  skipped without `winuae` (D62).
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
   clangd parse for m68k against the tree's headers only (see docs/porting/README.md). Keep them in
   step with the build flags.

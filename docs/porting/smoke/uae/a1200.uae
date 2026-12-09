@@ -1,0 +1,19 @@
+; WinUAE tests: an A1200 with a full 68030, its PMMU and a 68881.  The
+; built-in AROS ROM replaces the Kickstart, so no ROM file is needed.
+use_gui=no
+kickstart_rom_file=:AROS
+chipset=aga
+chipset_compatible=A1200
+chipmem_size=4
+fastmem_size=0
+cpu_model=68030
+fpu_model=68881
+fpu_softfloat=true
+mmu_model=68030
+cpu_compatible=true
+cpu_24bit_addressing=false
+cpu_cycle_exact=false
+cpu_threaded=false
+nr_floppies=0
+debugging_features=gdbserver
+gdb_port=@PORT@

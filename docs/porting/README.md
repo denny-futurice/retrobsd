@@ -15,7 +15,8 @@ and tools (until the M17 native compiler tasks, D55).
 |----------------------------------------|-------------------------------------------|
 | [01-assessment.md](01-assessment.md)   | Feasibility assessment and risks          |
 | [02-backlog.md](02-backlog.md)         | Milestone task backlog (M0-M17)           |
-| [03-decisions.md](03-decisions.md)     | Decision record (D1-D60)                  |
+| [03-decisions.md](03-decisions.md)     | Decision record (D1-D62)                  |
+| [04-emulators.md](04-emulators.md)     | M7 emulator evaluation (D61)              |
 | [smoke/](smoke/)                       | Freestanding toolchain/QEMU smoke test    |
 | [../hardware/](../hardware/README.md)  | Hardware manuals, fetched (D57-D59)       |
 
@@ -30,6 +31,10 @@ Debian has no `m68k-elf` or `qemu-system-m68k` package: the compiler is the
 `qemu-system-misc`. `gdb-multiarch` is only needed for debugging; the `elf2aout`, `fsutil`, `rootfs`, `swap`, `mdswap` and `lib*` tests
 also need a host `gcc` for the tools, and `fsutil` a host C compiler for its reader (`cc`, or set `HOSTCC`). Verified versions are listed in
 decision D10. Run `make check` to validate the setup.
+
+The `uae-*` tests also need WinUAE 6.1.1 or later, built from source with
+its GDB stub, `gdb-multiarch` and `ss`; without them they are skipped
+(D62). They use WinUAE's built-in AROS ROM, so no Kickstart is needed.
 
 
 ## Git setup

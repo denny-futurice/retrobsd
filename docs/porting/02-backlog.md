@@ -612,12 +612,13 @@ WinUAE was assumed (D7, D25), but it may be heavy to drive from the agent
 workflow (D49). The choice also picks the first board: the Amiga for the
 UAE family, the Atari TT030 for Hatari and ARAnyM.
 
-Candidates:
-- Hatari, with TT emulation and the PMMU enabled (68030)
+Candidates (D61: only stock WinUAE is evaluated):
+- Hatari, with TT emulation and the PMMU enabled (68030): deferred until
+  its CPU core is rebased onto WinUAE 6.1.1, and the TT030 with it
 - WinUAE, stock
-- WinUAE forks
-- FS-UAE
-- ARAnyM
+- WinUAE forks: not evaluated
+- FS-UAE: not evaluated
+- ARAnyM: not evaluated
 
 Requirements:
 - Runs on Linux, and can be scripted for `make check` (headless boot,
@@ -675,6 +676,19 @@ Requirements:
       Emulator source may be read to
       check its behaviour (D60). Record the results in a comparison table
       under `docs/porting/`
+      Progress: only stock WinUAE is evaluated (D61); results are in
+      `docs/porting/04-emulators.md`. WinUAE 6.1.1 runs natively on Linux
+      and its GDB stub works with `gdb-multiarch`. Probes show address
+      errors, FPU exceptions, `fsave`/`frestore`, illegal instructions and
+      PMMU faults with the right frames, and Fat Gary's bus timeout gives
+      bus errors on the A3000 chip set; the A1200 chip set gives none.
+      It runs with no display through SDL's dummy drivers and the AROS
+      ROM, and the probes, with `rte` format errors, run as `make check`
+      tests (D62). Left: the SDMAC/WD33C93 and Gayle IDE
+- [x] Run the CPU probes on WinUAE in `make check`: address error, Fat
+      Gary bus error, PMMU fault, FPU exception, `fsave`/`frestore` and
+      `rte` format error tests, skipped without `winuae` (D62)
+      Done: the `uae-*` tests in `docs/porting/smoke/uae/`.
 - [ ] Decide the bring-up platform and first board, including the
       machine model; record it as a decision, superseding the WinUAE parts
       of D7 and D25 if the choice differs, and update `CLAUDE.md` and
@@ -690,7 +704,8 @@ Requirements:
     regions and the bus timeout then come from the emulator rather than
     Fat Gary (check them in the evaluation), and a real machine would need
     a 68030 accelerator board;
-  - the Atari TT030 (68030 with PMMU and a 68882 on the motherboard): the
+  - the Atari TT030, deferred with Hatari (D61) (68030 with PMMU and a
+    68882 on the motherboard): the
     chip set for M9-M10 is two MC68901 MFPs, the SCU, the NCR 5380 with
     Atari's SCSI DMA, the MC146818 clock, the Z85C30 SCC and the 6850
     keyboard ACIA, so the disk driver is SCSI

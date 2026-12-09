@@ -415,6 +415,9 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   3), which decides how.
 - **Reopened in part by D49:** WinUAE as the validation platform is
   re-evaluated in the new M7; its "M6" validation task is now M11 (D51).
+- **Superseded in part by D62:** the CPU behaviour behind that code is
+  now checked on WinUAE by `make check`; the handlers themselves are still
+  tested on QEMU with hand-built frames until M11.
 
 ## D26: User bus and address errors are not restarted
 - **Context:** a bus or address error leaves a format A or B frame (32 or
@@ -1155,6 +1158,11 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   Amiga-specific tasks (RDB partitions, custom chip access from `basic`)
   depend on the choice. Until it is made, no emulator other than QEMU is
   integrated.
+- **Superseded in part by D61:** only stock WinUAE is evaluated; Hatari
+  and the Atari TT030 are deferred, and the WinUAE forks, FS-UAE and
+  ARAnyM are not evaluated.
+- **Superseded in part by D62:** WinUAE joins `make check` before the
+  platform choice, for CPU tests only.
 
 ## D50: Assess memory models before board work (new M8)
 
@@ -1376,3 +1384,57 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   NetBSD's `wdc_amiga.c` 1.43 and `gayle.h`. Where NetBSD lacks a driver,
   the manuals and the emulator are the reference, and a different source
   needs its own decision.
+
+## D61: Evaluate only stock WinUAE in M7; defer Hatari and the TT030
+
+- **Context:** M7 was to evaluate Hatari, stock WinUAE, WinUAE forks,
+  FS-UAE and ARAnyM (D49). WinUAE 6.1.1 (2026-12-09) runs natively on
+  Linux, with a GDB remote stub, a TCP serial port and 68030 MMU fixes.
+  Probes through its stub showed address errors, FPU exceptions,
+  `fsave`/`frestore` frames, illegal instructions, PMMU faults and, with
+  Fat Gary, bus errors for accesses to nothing
+  (`docs/porting/04-emulators.md`). Hatari's developers are about to
+  rebase its CPU emulation onto this WinUAE release, and the current
+  Hatari CPU core has known defects compared with it.
+- **Decision:**
+  - Stock WinUAE is the only emulator evaluated in M7. Its GDB stub with
+    `gdb-multiarch` is the remote debugger.
+  - Hatari is not evaluated until its CPU core has been rebased. The
+    Atari TT030 is deferred with it, since it has no other usable
+    emulator (ARAnyM is not evaluated).
+  - The WinUAE forks and FS-UAE are not evaluated: their reason was a
+    native Linux build, which stock WinUAE now has.
+- **Consequences:** the M7 board choice is between Amiga models under
+  WinUAE (the A3000, or an A600/A1200 with a full 68030). The Atari
+  documentation in `docs/hardware/` is kept for later. Results are
+  recorded in `docs/porting/04-emulators.md`.
+
+## D62: WinUAE CPU tests in `make check`
+
+- **Context:** QEMU does not emulate the 68030 behaviour behind the bus
+  and address error, FPU exception and FPU state code (D25). WinUAE 6.1.1
+  does (D61), runs headless with SDL's dummy drivers, and has a built-in
+  AROS ROM, so it needs no Kickstart file. Its GDB stub can load and run a
+  freestanding test.
+- **Decision:**
+  - `make check` gets single-purpose WinUAE tests (`uae-*`, in
+    `docs/porting/smoke/uae/`), before the M7 platform choice. Each test
+    runs in its own headless WinUAE: GDB loads it, starts it with SR
+    `$2700`, waits for it at `done` and prints its result string; WinUAE
+    is then stopped with `SIGINT`, since GDB cannot stop it.
+  - The tests check the CPU against the manuals: address errors, Fat
+    Gary bus errors (A3000), PMMU faults, FPU exceptions,
+    `fsave`/`frestore` frames and `rte` format errors. They do not run
+    kernel code; the handlers stay tested on QEMU with hand-built frames
+    until M11.
+  - The configurations are an A1200 and an A3000 with a 68030, its PMMU,
+    a 68881 and `kickstart_rom_file=:AROS`. `fpu_softfloat=true` is
+    needed: without it WinUAE takes no FPU exceptions.
+  - Without `winuae`, `gdb-multiarch` or `ss` the tests are skipped, not
+    failed. The GDB port is 23456, or `UAE_GDB_PORT`.
+- **Consequences:** where WinUAE differs from the manual the test checks
+  only what the kernel relies on and says so: WinUAE's 68030 address error
+  SSW has no rerun bits (RC, RB), and its null FSAVE frame keeps the size
+  `$18`, which the 68881 manual leaves undefined. The D49 rule that no
+  emulator but QEMU is integrated before the choice no longer holds for
+  these tests.
