@@ -1,0 +1,5 @@
+.git/modules
+docs/qemu
+docs/BSD2.11
+sdcard.img
+Makefile.user

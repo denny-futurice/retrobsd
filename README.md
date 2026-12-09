@@ -1,18 +1,31 @@
 # RetroBSD for the Motorola 68030
 
+**AI disclosure:** First thing first: this port is being built with Claude.
+It exists as a self-learning vehicle for LLM-driven development.
+
+With that out of the way:
+
 RetroBSD is [2.11BSD](https://en.wikipedia.org/wiki/History_of_the_Berkeley_Software_Distribution)
 ported to small machines without an MMU: a multi-user, multi-tasking Unix with a kernel, shells,
-`vi`, man pages and a pile of BSD games. It was written for PIC32 microcontrollers; this fork
-(branch `retrobsd-68k`) ports it to the Motorola 68030, running first on the QEMU `virt` machine.
-PIC32 support has been removed from this branch.
+`vi`, man pages and a pile of BSD games. It was originally written for PIC32 microcontrollers.
+
+This repository is a fork (main branch `retrobsd-68k`) that ports it to the Motorola 68k platform.
+
+The current porting baseline is the Motorola 68030. The port does not use its MMU yet, as it
+still inherits RetroBSD's memory and process management limitations.
+
+Future work will include real hardware support and reintegrating upstream 2.11BSD features.
+
+## Current state
 
 * **Kernel** — runs without an MMU; processes are swapped whole.
 * **Binaries** — classic BSD `a.out`, cross-built with GCC (`m68k-linux-gnu-gcc`, freestanding).
 * **FPU** — a 68881/68882 is required; there is no soft float.
+* **Hardware support** — the QEMU `virt` machine boots to multi-user mode.
+
+## Development process
 
 The port's plan, backlog and decision record are in [docs/porting/](docs/porting/README.md).
-The upstream project's documentation is in the
-[RetroBSD wiki](https://github.com/RetroBSD/retrobsd/wiki); much of it is PIC32-specific.
 
 ## Quick start
 
@@ -22,8 +35,10 @@ Debian:
 
 ```shell
 sudo apt install gcc-m68k-linux-gnu binutils-m68k-linux-gnu qemu-system-misc \
-    gcc byacc bison flex groff-base
+    gcc make byacc bison flex groff-base vim-tiny
 ```
+
+`vim-tiny` provides `ex`, used by the `awk` build.
 
 See [docs/porting/](docs/porting/README.md) for the verified versions.
 
@@ -40,6 +55,16 @@ the filesystem and boots it in QEMU (`virt`, 68030) on your terminal:
 
 Log in as `root` with an empty password; quit QEMU with Ctrl-A x. The script boots a scratch copy
 of `sdcard.img`, so changes made in the guest are discarded.
+
+Or build and boot in a container instead (Debian stable, see [Dockerfile](Dockerfile)):
+
+```shell
+docker build -t retrobsd .
+docker run --rm -it retrobsd
+```
+
+The container builds everything when it starts, which takes a few minutes, then boots to the
+login prompt.
 
 `make` alone builds everything (`-j` is safe) and produces:
 
