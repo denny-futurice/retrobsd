@@ -1321,3 +1321,58 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Consequences:** reading the manuals needs a one-time fetch and network
   access; code cites them by name and section (for example "MC68030UM
   8.4"). The MC68030UM text is OCR of a scan, with split words.
+
+## D58: Manuals without a public download are copied from local media
+
+- **Context:** the Amiga Hardware Reference Manual (3rd edition) is
+  needed before the M7 platform choice. It has no official download; the
+  Amiga Developer CD v2.1 has it as AmigaGuide-to-HTML pages
+  (`Reference/HTML/Hardware_Manual.html`), and the CD's `COPYRIGHTS` file
+  reads "Copyright (c) 1985-1999 Amiga, Inc. All Rights Reserved". So
+  D57's rule applies, but `fetch.sh` has nothing to download.
+- **Decision:** `docs/hardware/fetch.sh` copies the manual from a mounted
+  CD named by `AMIGA_DEVCD` into the gitignored `docs/hardware/amiga-hrm/`,
+  with a text copy of every page (`Hardware_Manual.txt`) for searching,
+  and the Rigid Disk Block pages and headers into `docs/hardware/amiga-rdb/`.
+  `docs/hardware/README.md` indexes it as for D57. Other manuals that
+  are only on local media follow the same pattern: an opt-in variable
+  naming the source, and a gitignored directory per manual.
+- **Consequences:** these copies are only readable by those with the CD; the HRM is
+  cited as "HRM" with the chapter and page title. The copy has no
+  checksum, since there is no single file to verify.
+
+## D59: Non-public manuals are listed by checksum and placed by hand
+
+- **Context:** the Gayle specification exists in two revisions: June 24,
+  1991 on archive.org (a scan without the register pages) and July 10,
+  1991 (with them, and OCR'd), which is not publicly available. It cannot
+  be downloaded or committed (D57), but the port needs it.
+- **Decision:** `docs/hardware/fetch.sh` lists such manuals with their
+  SHA-256 and `-` instead of a URL. If the file is in
+  `docs/hardware/pdf/`, the script checks it and makes the text copy;
+  otherwise it says where to place it. `docs/hardware/README.md` marks
+  the manual as not public and names the public revision, if any.
+- **Consequences:** contributors without the file read the public
+  revision and the README's summary; code that relies on the non-public
+  revision cites it by name, date and section.
+
+## D60: Hardware references come from NetBSD, not Linux
+
+- **Context:** the board work (M7 onwards) needs working drivers to check
+  the manuals against. The Gayle notes first used Linux's driver for this,
+  but Linux is GPL: reading its code while writing ours risks GPL
+  fragments reaching the BSD-licensed tree by accident.
+- **Decision:** for hardware behaviour and driver implementation, the
+  references are NetBSD and 4.4BSD (D52), plus the manuals and emulator
+  behaviour. Linux and other GPL sources are not read or cited as
+  implementation references, and nothing is copied from them.
+  - Emulator source (QEMU in `docs/qemu`, WinUAE, Hatari and the other
+    M7 candidates) may be read to check what the emulator does, since
+    its code is unlike a driver and the risk of it reaching the
+    implementation is low. It is not used as a reference for how our
+    drivers program the hardware, and nothing is copied from it.
+- **Consequences:** hardware notes cite NetBSD files and revisions; the
+  Gayle caveats in `docs/hardware/README.md` were re-checked against
+  NetBSD's `wdc_amiga.c` 1.43 and `gayle.h`. Where NetBSD lacks a driver,
+  the manuals and the emulator are the reference, and a different source
+  needs its own decision.

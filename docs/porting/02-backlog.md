@@ -639,16 +639,52 @@ Requirements:
       be redistributed, so they are linked with section summaries and
       fetched by `docs/hardware/fetch.sh` into the gitignored
       `docs/hardware/pdf/`.
+- [ ] Add the hardware references for both candidate boards to
+      `docs/hardware/` before the evaluation, on the same licence terms:
+      the Amiga Hardware Reference Manual and the Atari TT/Falcon
+      hardware documentation
+      Progress: the Amiga HRM and the Rigid Disk Block documentation are
+      copied from the Amiga Developer CD v2.1 by `docs/hardware/fetch.sh`
+      (D58), and it downloads the WD33C93A/B SCSI data sheets and the
+      public Gayle specification and the Fat Gary and Ramsey
+      specifications (D57); a later, non-public Gayle revision is checked
+      when placed by hand (D59). The undocumented Amiga parts (SCSI DMA,
+      clocks) map to NetBSD sources in `docs/hardware/netbsd-references.md`
+      (D60), together with the loader, clock tick, serial and keyboard
+      code for M9-M10; Super Buster and accelerator boards are deferred.
+      The Amiga references are complete; the Atari documentation is
+      pending.
 - [ ] Evaluate each candidate against the requirements: version, how it
       is installed or built on Debian, its debugger interface, and which
-      D25 behaviours it emulates (probe where feasible). Record the
-      results in a comparison table under `docs/porting/`
-- [ ] Decide the bring-up platform and first board; record it as a
-      decision, superseding the WinUAE parts of D7 and D25 if the choice
-      differs, and update `CLAUDE.md` and `docs/porting/README.md`
-- [ ] Add the chosen board's documentation to `docs/hardware/` on the
-      same licence terms (for example the Amiga Hardware Reference
-      Manual, or the Atari TT/Falcon hardware documentation)
+      D25 behaviours it emulates (probe where feasible). For the Amiga
+      candidates also probe whether Fat Gary's bus timeout in bus error
+      mode is emulated (by default the A3000 ends an access to nothing
+      with a DSACK timeout, not a bus error) and whether the A3000 SCSI
+      controller (SDMAC and WD33C93) is; and whether an A600/A1200 can be
+      configured with a full 68030 (PMMU, with an FPU) and Gayle IDE, and
+      how it ends an access to nothing. Emulator source may be read to
+      check its behaviour (D60). Record the results in a comparison table
+      under `docs/porting/`
+- [ ] Decide the bring-up platform and first board, including the
+      machine model; record it as a decision, superseding the WinUAE parts
+      of D7 and D25 if the choice differs, and update `CLAUDE.md` and
+      `docs/porting/README.md`. On the Amiga only the A3000 has a full
+      68030 on the motherboard: the A4000/030 has a 68EC030 (no PMMU), and
+      the A500/A600/A1200/A2000 need an accelerator board. Options:
+  - the A3000: the chip set for M9-M10 is Fat Gary, Ramsey, SDMAC and
+    WD33C93, and the RF5C01/RP5C01 clock, so the disk driver is SCSI;
+  - an A600 or A1200 configured with a full 68030 in the emulator (WinUAE
+    and its forks allow this without emulating an accelerator board, so no
+    board-specific support is needed): the disk is the Gayle IDE port,
+    which is simpler than SCSI and defers SCSI support. The cache-inhibit
+    regions and the bus timeout then come from the emulator rather than
+    Fat Gary (check them in the evaluation), and a real machine would need
+    a 68030 accelerator board
+- [ ] Complete the chosen board's documentation in `docs/hardware/` on
+      the same licence terms, beyond the references above (for example
+      Super Buster or the chosen accelerator board on the Amiga, or the
+      Atari's peripheral chip datasheets). Parts without a manual use the
+      NetBSD sources in `docs/hardware/netbsd-references.md` (D60)
 - [ ] Evaluate the existing agent skills for m68k Atari and Amiga
       development (what each covers, accuracy against the manuals,
       maintenance, licence) and decide which to add, matching the
@@ -739,7 +775,11 @@ main test target and keeps passing `make check`.
       fault frames, PMMU probes, drivers); the M7 probes may start it
 - [ ] Add `sys/m68k/<board>/` with its `Config`, linker script and memory
       map: where the kernel, the vectors (VBR) and the user window go in
-      the board's RAM, and the devices' register ranges
+      the board's RAM, and the devices' register ranges. On the A3000
+      chip RAM is at 0 (up to 2 MB) and motherboard fast RAM fills down
+      from `0x07FFFFFF` (Ramsey); the interrupts are autovectored (Fat
+      Gary), so each level's handler finds the source in `INTREQ` (and the
+      CIA `ICR` for levels 2 and 6)
 - [ ] Kernel loader: the Amiga and the Atari both boot from ROM into a
       full OS (AmigaOS, TOS), so the kernel is started by a loader
       program run from there (an AmigaOS executable, or a TOS `.PRG`/
@@ -757,8 +797,10 @@ main test target and keeps passing `make check`.
 - [ ] Put the CPU in a known state in `startup.S`, whatever the boot
       firmware left: interrupts masked, VBR set, caches off (D34) and PMMU
       translation off (`TC`, `TT0`, `TT1`; Atari TOS, for example, enables
-      transparent translation). Check it on the emulator, through its
-      debugger, after the loader starts the kernel
+      transparent translation). On the A3000 also put Fat Gary's bus
+      timeout in bus error mode (`0xDE0000` bit 7), so that probing an
+      absent device gives a bus error. Check it on the emulator, through
+      its debugger, after the loader starts the kernel
 - [ ] Early polled console, and the clock interrupt from the board's
       timer through its interrupt controller (`hardclock`, as on `virt`)
 - [ ] Root filesystem on the board: a RAM disk (`md`) holding the root
@@ -774,14 +816,18 @@ main test target and keeps passing `make check`.
       and the user types on the keyboard; usable as the console and for
       logins
 - [ ] Disk driver for the board's hard disk controller (on the Amiga the
-      Gayle IDE port or the A3000/A4000T SCSI controller, on the Atari
+      Gayle IDE port, the A4000 IDE port at `0xDD2020`, or the A3000/A4000T
+      SCSI controller, on the Atari
       ACSI, SCSI or IDE), so root mounts from the disk image the emulator
       attaches instead of the M9 RAM disk. Find how to put `sdcard.img`
       into the emulator's disk image format (a UAE hardfile, a Hatari
       ACSI/SCSI/IDE image). If the controller is SCSI, check whether
       2.11BSD upstream (the M8 reference submodule) has SCSI support that
       RetroBSD removed and should be reintroduced, against a SCSI layer
-      from 4.4BSD or NetBSD (D52)
+      from 4.4BSD or NetBSD (D52). Write the WD33C93 driver to the
+      33C93A's behaviour, with the B-only features off. A Zorro II DMA
+      controller (A2091/A590) reaches only the first 16 MB, so it needs
+      bounce buffers for fast RAM above that
 - [ ] Amiga Rigid Disk Block (RDB) partitions, if the board is the Amiga
       (after the disk driver): a parser next to the MBR one in
       `sys/m68k/disklabel.c` (D36).
@@ -790,7 +836,9 @@ main test target and keeps passing `make check`.
 - [ ] Battery-backed real-time clock: read the board's clock chip for the
       time of day at boot (`inittodr`, as RTC 2 on `virt`, D27) and write
       it when the time is set (`settimeofday`, `date`). For example the
-      MSM6242B or RF5C01 on the Amiga, the MC146818 on the Atari TT
+      MSM6242B (A500/A2000) or RF5C01/RP5C01 (A3000/A4000) on the Amiga,
+      after NetBSD's `a2kbbc.c` and `a34kbbc.c`, the MC146818 on the
+      Atari TT
 
 ## M11: Hardware validation
 - [ ] Fault validation (D25): on the M7 platform (and hardware where
@@ -805,7 +853,10 @@ main test target and keeps passing `make check`.
       switch (`longjmp`), at the end of `exec_clear()` and after `ptrace`
       writes; decide on the data cache together with `CIIN` for device
       registers and clears after device input (TTY `READ_BUFFER`, virtio,
-      chip DMA, the M10 disk driver)
+      chip DMA, the M10 disk driver). On the A3000 Fat Gary already
+      inhibits caching for chip RAM and all I/O ranges (`CIIN`), so only
+      SCSI DMA into fast RAM needs clears; an accelerator board may not
+      do this
 
 ## M12: Virtual memory
 - [ ] Implement the virtual memory model planned in M8, as the tasks
