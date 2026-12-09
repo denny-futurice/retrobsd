@@ -257,6 +257,7 @@ file /bin/head
 file /bin/hostid
 file /bin/hostname
 file /bin/id
+file /bin/idletest
 file /bin/iostat
 mode 02755
 file /bin/join
