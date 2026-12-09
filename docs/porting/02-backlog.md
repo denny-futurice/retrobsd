@@ -925,3 +925,5 @@ is SLIP over the M10 serial ports and one Ethernet board per platform.
       `/include`, `crt0.o`, `libc.a`, `libm.a`, and a `cc` driver
 - [ ] Smoke test: compile, link and run a C program on the target,
       including floating point and a call into libc
+- [ ] Tooling for packaging larger applications installed under `/opt/`
+      (to be designed; today each file is listed in `rootfs.manifest`)
