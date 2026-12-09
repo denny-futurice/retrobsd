@@ -31,6 +31,10 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
   clangd parse for m68k against the tree's headers only (see docs/porting/README.md). Keep them in
   step with the build flags.
+- **Hardware manuals:** [docs/hardware/](docs/hardware/README.md) indexes the CPU and FPU
+  manuals (MC68030UM, MC68000UM, M68000PRM, MC68881UM) and what the port uses from each. They may not be redistributed
+  (D57): run `docs/hardware/fetch.sh` once, then read or grep `docs/hardware/pdf/<name>.txt`, and
+  cite them by name and section in code that QEMU cannot test.
 - **QEMU source:** `docs/qemu` is a shallow submodule at the QEMU version `make check` runs
   (`v11.1.2`, D29), for checking emulator behaviour; read it instead of fetching QEMU sources.
 - Do not push to a remote unless asked.

@@ -15,8 +15,9 @@ and tools (until the M17 native compiler tasks, D55).
 |----------------------------------------|-------------------------------------------|
 | [01-assessment.md](01-assessment.md)   | Feasibility assessment and risks          |
 | [02-backlog.md](02-backlog.md)         | Milestone task backlog (M0-M17)           |
-| [03-decisions.md](03-decisions.md)     | Decision record (D1-D29)                  |
+| [03-decisions.md](03-decisions.md)     | Decision record (D1-D57)                  |
 | [smoke/](smoke/)                       | Freestanding toolchain/QEMU smoke test    |
+| [../hardware/](../hardware/README.md)  | CPU and FPU manuals, fetched (D57)        |
 
 ## Host setup (Debian Testing)
 

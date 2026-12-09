@@ -628,13 +628,17 @@ Requirements:
 - MMU emulation accuracy: the 68030 PMMU and the exception behaviour in
   D25, checked with a probe rather than taken from documentation
 
-- [ ] Add the CPU documentation under `docs/hardware/`: the Motorola
+- [x] Add the CPU documentation under `docs/hardware/`: the Motorola
       68030, 68881/68882 and PMMU references (user's manuals), which the
       evaluation probes below and the M9-M12 code are written against.
       Check each document's licence: commit those that may be
       redistributed, and link to the others with a short summary of what
       is used from them. Index it in `docs/hardware/README.md` and link
       that from `CLAUDE.md`
+      Done (D57): MC68030UM, MC68000UM, M68000PRM and MC68881UM may not
+      be redistributed, so they are linked with section summaries and
+      fetched by `docs/hardware/fetch.sh` into the gitignored
+      `docs/hardware/pdf/`.
 - [ ] Evaluate each candidate against the requirements: version, how it
       is installed or built on Debian, its debugger interface, and which
       D25 behaviours it emulates (probe where feasible). Record the

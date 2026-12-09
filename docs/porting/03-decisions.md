@@ -1299,3 +1299,25 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Consequences:** `/dev/mem` stays the generic PEEK/POKE path (D48); the
   chipset interface depends on the board work (M9, M10) and is designed
   with the memory models (M8, M12).
+
+## D57: Hardware manuals are linked and fetched, not committed
+
+- **Context:** M7 adds the CPU manuals under `docs/hardware/`, committing
+  those that may be redistributed. The first two, MC68030UM (third
+  edition, Motorola) and MC68881UM (second edition, Motorola/Freescale
+  1989), both say "All rights reserved. No part of this book may be
+  reproduced, in any form or by any means, without permission in writing
+  from the publisher". NXP hosts both, but its server refuses `curl`
+  (404) while `wget` works.
+- **Decision:** do not commit them. `docs/hardware/README.md` links each
+  manual and summarises which sections the port uses;
+  `docs/hardware/fetch.sh` downloads them with `wget` into the gitignored
+  `docs/hardware/pdf/`, warns if a file's SHA-256 differs from the copy
+  verified here, and makes a text copy with `pdftotext` for searching.
+  Later manuals (board documentation) follow the same rule unless their
+  licence allows redistribution; MC68000UM (ninth edition, © Motorola
+  1993) and M68000PRM (© Motorola 1992), neither granting permission,
+  were added on these terms.
+- **Consequences:** reading the manuals needs a one-time fetch and network
+  access; code cites them by name and section (for example "MC68030UM
+  8.4"). The MC68030UM text is OCR of a scan, with split words.
