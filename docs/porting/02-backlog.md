@@ -610,7 +610,7 @@ validate what QEMU's 68030 cannot (D25): bus and address error frames,
 FPU exceptions, `fsave`/`frestore`, `rte` format errors and the PMMU.
 WinUAE was assumed (D7, D25), but it may be heavy to drive from the agent
 workflow (D49). The choice also picks the first board: the Amiga for the
-UAE family, the Atari TT/Falcon for Hatari and ARAnyM.
+UAE family, the Atari TT030 for Hatari and ARAnyM.
 
 Candidates:
 - Hatari, with TT emulation and the PMMU enabled (68030)
@@ -639,9 +639,9 @@ Requirements:
       be redistributed, so they are linked with section summaries and
       fetched by `docs/hardware/fetch.sh` into the gitignored
       `docs/hardware/pdf/`.
-- [ ] Add the hardware references for both candidate boards to
+- [x] Add the hardware references for both candidate boards to
       `docs/hardware/` before the evaluation, on the same licence terms:
-      the Amiga Hardware Reference Manual and the Atari TT/Falcon
+      the Amiga Hardware Reference Manual and the Atari TT030
       hardware documentation
       Progress: the Amiga HRM and the Rigid Disk Block documentation are
       copied from the Amiga Developer CD v2.1 by `docs/hardware/fetch.sh`
@@ -652,17 +652,27 @@ Requirements:
       clocks) map to NetBSD sources in `docs/hardware/netbsd-references.md`
       (D60), together with the loader, clock tick, serial and keyboard
       code for M9-M10; Super Buster and accelerator boards are deferred.
-      The Amiga references are complete; the Atari documentation is
-      pending.
+      For the Atari TT030 `fetch.sh` downloads the TT030 Hardware
+      Reference Manual, Developer's Notes, TOS and AHDI release notes,
+      the ST hardware specification, the Pexec, GEMDOS and BIOS
+      documents, the Atari Compendium and the MC68901, NCR 5380, Z85C30,
+      MC146818, MC6850, ikbd and WD1772 data sheets into
+      `docs/hardware/pdf/atari/`; NetBSD's `sys/arch/atari` is mapped in
+      `netbsd-references.md`. EmuTOS is GPL and not a reference (D60).
 - [ ] Evaluate each candidate against the requirements: version, how it
       is installed or built on Debian, its debugger interface, and which
       D25 behaviours it emulates (probe where feasible). For the Amiga
-      candidates also probe whether Fat Gary's bus timeout in bus error
+      candidates probe whether Fat Gary's bus timeout in bus error
       mode is emulated (by default the A3000 ends an access to nothing
       with a DSACK timeout, not a bus error) and whether the A3000 SCSI
       controller (SDMAC and WD33C93) is; and whether an A600/A1200 can be
       configured with a full 68030 (PMMU, with an FPU) and Gayle IDE, and
-      how it ends an access to nothing. Emulator source may be read to
+      how it ends an access to nothing. For the Atari candidates probe
+      whether an access to nothing gives a bus error (the TT's 16 µs bus
+      timer), whether the NCR 5380 with the TT's SCSI DMA, both MFPs and
+      the SCC are emulated, and whether TT RAM can be configured; check
+      which CPU ARAnyM emulates (a 68040 would rule it out, D25).
+      Emulator source may be read to
       check its behaviour (D60). Record the results in a comparison table
       under `docs/porting/`
 - [ ] Decide the bring-up platform and first board, including the
@@ -679,11 +689,15 @@ Requirements:
     which is simpler than SCSI and defers SCSI support. The cache-inhibit
     regions and the bus timeout then come from the emulator rather than
     Fat Gary (check them in the evaluation), and a real machine would need
-    a 68030 accelerator board
+    a 68030 accelerator board;
+  - the Atari TT030 (68030 with PMMU and a 68882 on the motherboard): the
+    chip set for M9-M10 is two MC68901 MFPs, the SCU, the NCR 5380 with
+    Atari's SCSI DMA, the MC146818 clock, the Z85C30 SCC and the 6850
+    keyboard ACIA, so the disk driver is SCSI
 - [ ] Complete the chosen board's documentation in `docs/hardware/` on
       the same licence terms, beyond the references above (for example
       Super Buster or the chosen accelerator board on the Amiga, or the
-      Atari's peripheral chip datasheets). Parts without a manual use the
+      ACSI DMA chip and VME on the Atari). Parts without a manual use the
       NetBSD sources in `docs/hardware/netbsd-references.md` (D60)
 - [ ] Evaluate the existing agent skills for m68k Atari and Amiga
       development (what each covers, accuracy against the manuals,
@@ -779,7 +793,11 @@ main test target and keeps passing `make check`.
       chip RAM is at 0 (up to 2 MB) and motherboard fast RAM fills down
       from `0x07FFFFFF` (Ramsey); the interrupts are autovectored (Fat
       Gary), so each level's handler finds the source in `INTREQ` (and the
-      CIA `ICR` for levels 2 and 6)
+      CIA `ICR` for levels 2 and 6). On the Atari TT ST RAM is at 0 (the
+      first 8 bytes are the ROM image, so the kernel is relocated above
+      them), TT RAM from `0x01000000` and I/O at `0xFF8000`; the two MFPs
+      (level 6) and the SCC (level 5) are vectored, the other levels
+      autovectored
 - [ ] Kernel loader: the Amiga and the Atari both boot from ROM into a
       full OS (AmigaOS, TOS), so the kernel is started by a loader
       program run from there (an AmigaOS executable, or a TOS `.PRG`/
@@ -790,7 +808,9 @@ main test target and keeps passing `make check`.
       NetBSD's existing loader for the board (`loadbsd`) works as is with
       our kernel (the kernel format it loads, and the registers and boot
       information it passes); if so, use it unchanged (D52,
-      flagged as transferred code) rather than writing one. Otherwise
+      flagged as transferred code) rather than writing one. On the Atari
+      it passes the memory sizes, boot flags and kernel length in
+      registers (`bsdstart.S`, see `netbsd-references.md`). Otherwise
       adapt it, or write a loader with it as the reference, built with the
       port's GCC unless the OS's executable format or calling conventions
       need more
@@ -799,17 +819,20 @@ main test target and keeps passing `make check`.
       translation off (`TC`, `TT0`, `TT1`; Atari TOS, for example, enables
       transparent translation). On the A3000 also put Fat Gary's bus
       timeout in bus error mode (`0xDE0000` bit 7), so that probing an
-      absent device gives a bus error. Check it on the emulator, through
+      absent device gives a bus error; the Atari TT's bus timer does this
+      without set-up. Check it on the emulator, through
       its debugger, after the loader starts the kernel
 - [ ] Early polled console, and the clock interrupt from the board's
-      timer through its interrupt controller (`hardclock`, as on `virt`)
+      timer through its interrupt controller (`hardclock`, as on `virt`):
+      a CIA timer on the Amiga, Timer A of the first MFP on the Atari TT
 - [ ] Root filesystem on the board: a RAM disk (`md`) holding the root
       image, embedded in the kernel or passed by the loader if it can;
       root moves to the disk with the M10 disk driver
 
 ## M10: Board hardware support
 - [ ] Hardware serial ports: an interrupt-driven TTY driver for the
-      board's serial ports (on the Amiga the Paula UART), usable as the
+      board's serial ports (on the Amiga the Paula UART, on the Atari TT
+      the MFP USART or the SCC), usable as the
       console and for logins, with `etc/ttys` and `etc/MAKEDEV` entries
 - [ ] Console TTY on screen with keyboard input: a terminal on the
       board's display and keyboard, so a TTY session is shown on screen
@@ -827,12 +850,19 @@ main test target and keeps passing `make check`.
       from 4.4BSD or NetBSD (D52). Write the WD33C93 driver to the
       33C93A's behaviour, with the B-only features off. A Zorro II DMA
       controller (A2091/A590) reaches only the first 16 MB, so it needs
-      bounce buffers for fast RAM above that
+      bounce buffers for fast RAM above that. On the Atari TT ACSI DMA
+      reaches only ST RAM and SCSI DMA into TT RAM is unreliable on some
+      boards (NetBSD's `NO_TTRAM_DMA`), so disk buffers bounce through ST
+      RAM; NetBSD has no ACSI disk driver
 - [ ] Amiga Rigid Disk Block (RDB) partitions, if the board is the Amiga
       (after the disk driver): a parser next to the MBR one in
       `sys/m68k/disklabel.c` (D36).
       Partitioning and image tools for the Amiga are existing ones, not
       `fsutil`
+- [ ] Atari AHDI partitions, if the board is the Atari (after the disk
+      driver): a parser for the root sector table and the `XGM` extended
+      partition chain next to the MBR one in `sys/m68k/disklabel.c` (D36),
+      after NetBSD's `disksubr.c`
 - [ ] Battery-backed real-time clock: read the board's clock chip for the
       time of day at boot (`inittodr`, as RTC 2 on `virt`, D27) and write
       it when the time is set (`settimeofday`, `date`). For example the
@@ -856,7 +886,9 @@ main test target and keeps passing `make check`.
       chip DMA, the M10 disk driver). On the A3000 Fat Gary already
       inhibits caching for chip RAM and all I/O ranges (`CIIN`), so only
       SCSI DMA into fast RAM needs clears; an accelerator board may not
-      do this
+      do this. On the Atari TT probe whether the hardware inhibits caching
+      for I/O (NetBSD marks it uncached in its MMU tables instead), and
+      clear the caches after SCSI DMA (TT030 Developer's Notes)
 
 ## M12: Virtual memory
 - [ ] Implement the virtual memory model planned in M8, as the tasks

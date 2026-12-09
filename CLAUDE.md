@@ -34,7 +34,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 - **Hardware manuals:** [docs/hardware/](docs/hardware/README.md) indexes the CPU and FPU
   manuals (MC68030UM, MC68000UM, M68000PRM, MC68881UM), the Amiga Hardware Reference Manual,
   Rigid Disk Block documents, WD33C93 SCSI data sheets, the Gayle, Fat Gary and Ramsey
-  specifications, and what the port uses from each. They may not be redistributed (D57-D59): run
+  specifications, the Atari TT030 manuals and chip data sheets (in `pdf/atari/`), and what the
+  port uses from each; `netbsd-references.md` maps the undocumented parts to NetBSD sources. They may not be redistributed (D57-D59): run
   `docs/hardware/fetch.sh` once (with `AMIGA_DEVCD` set to a mounted Amiga Developer CD for the
   HRM and RDB documents; non-public manuals are placed in `docs/hardware/pdf/` by hand), then read
   or grep `docs/hardware/pdf/<name>.txt` or `docs/hardware/amiga-*/`, and cite them by name and
@@ -56,7 +57,7 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   the source file. Always tell the user when implementation code is transferred: source, file,
   version, what was changed and the licence.
 - **No Linux sources (D60):** for hardware and drivers, use NetBSD (and 4.4BSD) as the reference,
-  never Linux or other GPL code, so that no GPL code ends up in the tree by accident. Emulator
+  never Linux, EmuTOS or other GPL code, so that no GPL code ends up in the tree by accident. Emulator
   source (QEMU, WinUAE, Hatari, ...) may be read to check emulator behaviour, not as a driver
   reference, and nothing is copied from it.
 - **Record decisions:** a change of direction or a new technical choice gets a new numbered entry in

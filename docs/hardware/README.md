@@ -335,3 +335,98 @@ What the port uses:
   kernel loader as an AmigaDOS program.
 - Not used: `FSHD`/`LSEG` (AmigaDOS filesystems loaded from the disk) and
   `filesystem.resource`, except to leave them intact.
+
+## Atari TT030
+
+Atari's TT030 documentation and the data sheets of its chips, for the
+TT030 only (not the Falcon or the ST). `fetch.sh` downloads them into
+`pdf/atari/` from archive.org, bitsavers, info-coach.fr and (for the
+Zilog specification, since zilog.com refuses scripts) the Wayback Machine.
+All are vendor or Atari copyright with no licence and are not committed
+(D57). Where a document exists as both a scan and an Internet Archive OCR
+version, the OCR version (`_text`) is used. The page numbers below are PDF
+pages.
+
+| Manual | Edition | Pages | Text |
+|---|---|---|---|
+| `Atari_TT030_Hardware_Reference_Manual_1990-06_Toolkit_B1-90a`: Atari TT030 Hardware Reference Manual | June 1990 (Toolkit B1-90a) | 34 | OCR, fair; tables garbled |
+| `TT030_Companion_1_Developers_Notes_rearc`: The TT030 Companion, Developer's Notes | Later printing (says 68882), undated | 20 | OCR, fair |
+| `The_Atari_TT030_Companion_Developers_Notes_undated_text`: the same, earlier printing | Preliminary, undated (says 68881) | 16 | OCR, good |
+| `TT030_TOS_Release_Notes_3rd_Edition_Sep_6_1991_text`: TT030 TOS Release Notes | Third edition, 6 September 1991 | 32 | OCR, many typos |
+| `Atari_VME_Expansion_for_TT030_and_MegaSTE_Products_Jul_19_1991_text`: VME Expansion for TT030 and Mega STE | V1.1, 19 July 1991 | 4 | OCR, good |
+| `Atari_ST_Engineering_Hardware_Specification_1986-01-07_Toolkit_B1-50`: Engineering Hardware Specification of the Atari ST | 7 January 1986 | 38 | OCR, fair |
+| `Atari_Hitchhikers_Guide_to_the_BIOS_1990-03-05_Toolkit_B1-30`: A Hitchhiker's Guide to the BIOS | Rev 1.1, 5 March 1990 | 78 | OCR, fair |
+| `Atari_GEMDOS_Reference_Manual_1990-03-07_Toolkit_B1-20`: GEMDOS Reference Manual | 4 April 1986 | 46 | OCR, fair |
+| `Atari_Pexec_Cookbook_1991-09-06_Toolkit_B1-21`: Pexec Cookbook | Third edition, 6 September 1991 | 24 | OCR, good |
+| `AHDI_3.00_Release_Notes_Apr_18_1990_text`: AHDI 3.00 Release Notes | 18 April 1990 | 20 | OCR, fair; offsets garbled |
+| `Atari-Compendium`: The Atari Compendium (Scott D. Sanders) | 1992 draft cover, 1994 text; marked "Not for Public Distribution" | 842 | Native |
+| `MC68901_Multi-Function_Peripheral_Jan84`: MC68901 MFP | Advance Information, Motorola January 1984 | 52 | OCR, good |
+| `SP-1051_NCR_5380-53C80_SCSI_Interface_Chip_Design_Manual_Mar86`: NCR 5380/53C80 SCSI Interface Chip Design Manual | SP-1051, March 1986 | 61 | OCR, good |
+| `ZiLOG_SCC_ESCC`: Zilog SCC/ESCC User's Manual | © 1998 | 315 | Native |
+| `PS011708-0115_Zilog_Z80C30_Z85C30_Product_Specification`: Z85C30 product specification | PS0117 rev 08, January 2015 | 84 | Native |
+| `MC146818_datasheet_revision_D`: MC146818 real-time clock plus RAM | Revision D, Motorola 1988 | 22 | Native |
+| `Motorola_MC6850_ACIA_1985_text`: MC6850 ACIA | Motorola, 1985 | 12 | OCR, good |
+| `Intelligent_Keyboard_ikbd_Protocol_Feb_26_1985_text`: Intelligent Keyboard (ikbd) Protocol | 26 February 1985 | 22 | OCR, good |
+| `WD1772_text`: WD1770/1772 floppy disk controller | Preliminary | 18 | OCR, poor |
+
+What the port uses:
+
+- **TT HW manual p.21-23, memory map:** ST RAM and ROM in
+  `0x00000000`-`0x00EFFFFF` (cacheable; ROM at `0x00E00000`), I/O in
+  `0x00FF8000`-`0x00FFFFFF` (not cacheable, also seen at `0xFFFF8000`),
+  TT RAM from `0x01000000` (up to 16 MB), VME A24 at `0xFE000000` and A16
+  at `0xFEFF0000`. The first 2 KB of RAM and the I/O area are
+  supervisor-only: user access is a bus error.
+- **TT HW p.9, bus timer:** an access that is not terminated within
+  16 µs is a bus error, so the kernel's bus-error probing (D25) works
+  without a setup step.
+- **TT HW p.8-9, 27, 29-30, interrupts:** level 6 is the two MFPs
+  (vectored from each MFP's vector register), level 5 the SCC (vectored),
+  levels 4 (VSYNC), 2 (HSYNC) and 1 (SCU) are autovectored, level 7 is VME
+  `SYSFAIL`. The SCU masks at `0xFF8E01`/`0xFF8E0D` are cleared at reset.
+  The table on p.29-30 gives each MFP input: on the second MFP, `GPIP7` is
+  the 5380, `GPIP6` the RTC (cleared by reading RTC register C) and `GPIP5`
+  the SCSI DMA.
+- **TT HW p.9-11, 25, DMA:** the SCSI DMA controller at `0xFF8700`
+  (pointer, count, residue and control on odd bytes) reaches ST and TT
+  RAM but not VME; the ACSI/floppy DMA at `0xFF8604`-`0xFF860D` reaches
+  ST RAM only, so disk buffers in TT RAM need bounce buffers. The 5380
+  must not be used in block-mode DMA, and the Developer's Notes p.2 say
+  the caches must be invalidated after DMA.
+- **MC68901 sections 3-6:** the MFP's interrupt registers, vector register
+  and end-of-interrupt modes, the timers (clock tick, M9) and the USART
+  (serial console). Both MFPs are clocked at 2.4576 MHz (TT HW p.15).
+- **NCR 5380 sections 6, 8, 10:** the registers (at `0xFF8781`, odd
+  bytes), interrupts and DMA modes for the disk driver (M10).
+- **Z85C30 (UM0109 1998 edition and PS0117):** the SCC at `0xFF8C81`-
+  `0xFF8C87` as a second console option; PCLK is 8 MHz (TT HW p.13-14).
+- **MC146818 p.11-16:** the RTC behind the register/data ports at
+  `0xFF8961`/`0xFF8963`; its 50 bytes of RAM are the TT's NVRAM.
+- **MC6850 and ikbd protocol:** the keyboard ACIA at `0xFFFC00`, 7812.5
+  bit/s (TT HW p.16).
+- **AHDI release notes p.3-7:** the root sector partition table (four
+  12-byte entries at `0x1C6`, `GEM`/`BGM`/`XGM` ids, big-endian) for M10.
+- **Pexec Cookbook p.5-9, GEMDOS Reference p.40-42:** the `.PRG` header,
+  fixups and flags, if the kernel loader (M9) is a TOS program.
+- **Hitchhiker's Guide p.32-38:** TOS system variables a loader reads
+  (`phystop` at `0x42E`, `_p_cookies`); TT RAM size is at `0x5A4` when
+  `0x5A8` holds `0x1357BD13` (NetBSD `sysinfo.c`).
+- **ST Engineering HW Spec p.20-23, 29-31:** ACSI and floppy DMA
+  programming, if ACSI or the floppy is used.
+
+Caveats:
+- The TT HW manual contradicts itself on the SCC port B ring indicator:
+  p.14 says second MFP `GPIP6`, the p.30 table and the Compendium say
+  `GPIP3` (`GPIP6` is the RTC). Use `GPIP3`.
+- The TT HW memory map (p.21) shows only 4 MB of TT RAM; p.4 and the
+  Developer's Notes say up to 16 MB.
+- The GEMDOS Reference p.40 puts the start of text at `0x1E`; it is
+  `0x1C` (Pexec Cookbook p.5).
+- TT HW p.8 says the motherboard's IRQ5/IRQ6 cannot be masked in the
+  SCU; the VME document p.2 says all interrupts can be.
+- No Atari document describes the ACSI DMA chip beyond the ST
+  specification. The 5380, MFP and SCC are documented; what the TT adds
+  around them is only in the TT HW manual and NetBSD
+  ([netbsd-references.md](netbsd-references.md)).
+- EmuTOS is GPL and is not a reference (D60); Hatari may be read for
+  emulator behaviour only.
