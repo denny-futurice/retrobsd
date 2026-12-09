@@ -66,6 +66,17 @@ docker run --rm -it retrobsd
 The container builds everything when it starts, which takes a few minutes, then boots to the
 login prompt.
 
+A runtime image without sources or compilers builds the system once, at image build time, and
+only carries QEMU, the kernel and the disk image (see
+[docker/Dockerfile.runtime](docker/Dockerfile.runtime)):
+
+```shell
+docker build -f docker/Dockerfile.runtime -t retrobsd-runtime .
+docker run --rm -it retrobsd-runtime            # or: ... retrobsd-runtime -m 32M
+```
+
+Each run boots a fresh copy of the disk image.
+
 `make` alone builds everything (`-j` is safe) and produces:
 
 | File | What it is |

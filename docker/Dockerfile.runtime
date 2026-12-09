@@ -1,0 +1,46 @@
+# Runtime image: boots a prebuilt RetroBSD kernel and disk image in QEMU
+# (virt, 68030). No sources or compilers; build it from the top of the tree:
+#
+#   docker build -f docker/Dockerfile.runtime -t retrobsd-runtime .
+#   docker run --rm -it retrobsd-runtime [-m MEM]
+#
+# Log in as root (no password); quit with Ctrl-A x. Each run starts from a
+# fresh copy of the disk image.
+
+# Build stage: the same dependencies as the development image (Dockerfile).
+FROM debian:stable AS build
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        gcc-m68k-linux-gnu binutils-m68k-linux-gnu \
+        gcc libc6-dev make byacc bison flex groff-base vim-tiny git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /retrobsd
+COPY . .
+RUN make cleanall >/dev/null \
+    && { make -j"$(nproc)" >/tmp/build.log 2>&1 || { tail -50 /tmp/build.log; exit 1; }; } \
+    && tools/fsutil/fsutil --check --partition=1 sdcard.img \
+    && gzip -9 sdcard.img
+
+# Runtime stage: QEMU, the kernel and the compressed disk image only.
+# qemu-system-misc carries many emulators; only the m68k one is kept.
+FROM debian:stable-slim
+
+LABEL org.opencontainers.image.title="RetroBSD m68k" \
+      org.opencontainers.image.description="RetroBSD (2.11BSD) for the 68030, booting in QEMU virt" \
+      org.opencontainers.image.source="https://github.com/denny-futurice/retrobsd" \
+      org.opencontainers.image.licenses="BSD-3-Clause"
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        qemu-system-misc \
+    && rm -rf /var/lib/apt/lists/* \
+    && find /usr/bin -name 'qemu-system-*' ! -name qemu-system-m68k -delete \
+    && useradd --system --no-create-home retrobsd
+
+COPY --from=build /retrobsd/sys/m68k/virt/unix.elf /retrobsd/sdcard.img.gz /opt/retrobsd/
+COPY docker/run.sh /usr/local/bin/retrobsd
+
+USER retrobsd
+ENTRYPOINT ["retrobsd"]
