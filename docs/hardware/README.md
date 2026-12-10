@@ -164,8 +164,10 @@ the NetBSD sources used instead (D60):
 - the SCSI DMA chips (DMAC in the A2091, SDMAC in the A3000): no public
   documentation found, NetBSD's `ahscreg.h` is the register reference;
 - the battery-backed clocks (MSM6242B, RP5C01): NetBSD's clock drivers;
-- Super Buster (the Zorro III bus controller) and the A3000/A4000
-  interrupt routing beyond Fat Gary's: deferred;
+- Super Buster (the Zorro III bus controller): needed only for a Zorro III
+  card (M16, M18); AutoConfig is in HRM appendix K and NetBSD's `zbus.c`.
+  The A3000 interrupt routing comes from the HRM (`INTREQ`), Fat Gary
+  (autovectors) and NetBSD's `ahsc.c` (SCSI on level 2) (D65);
 - 68030 accelerator boards: deferred, unless one is the target.
 
 ### WD33C93 SCSI controller

@@ -716,18 +716,25 @@ Requirements:
 
   Done (D63): WinUAE, the A3000 first; an A1200 with a full 68030 and
   Gayle IDE is a second board later.
-- [ ] Complete the chosen board's documentation in `docs/hardware/` on
+- [x] Complete the chosen board's documentation in `docs/hardware/` on
       the same licence terms, beyond the references above (for example
       Super Buster or the chosen accelerator board on the Amiga, or the
       ACSI DMA chip and VME on the Atari). Parts without a manual use the
       NetBSD sources in `docs/hardware/netbsd-references.md` (D60)
-- [ ] Evaluate the existing agent skills for m68k Atari and Amiga
+      Done (D65): no new manuals are needed for the A3000 in M9-M11. The
+      HRM, Fat Gary, Ramsey and WD33C93 manuals and NetBSD's `ahscreg.h`,
+      `ahsc.c`, `a34kbbc.c` and `zbus.c` cover the memory map, interrupt
+      routing, SCSI, the clock and AutoConfig. Super Buster is needed only
+      for a Zorro III card (M16, M18).
+- [x] Evaluate the existing agent skills for m68k Atari and Amiga
       development (what each covers, accuracy against the manuals,
       maintenance, licence) and decide which to add, matching the
       platform chosen above; record the decision. Add them to the
       repository where both Claude Code and Copilot CLI load them, flagged
       to the user as transferred content with source and licence (D52),
       and mention them in `CLAUDE.md`
+      Done (D65): the existing skills were reviewed and found lacking for
+      this port; none are added.
 - [x] Retarget M9-M17 to the choice: name the board and emulator in their
       tasks, and drop or retarget the Amiga-specific ones (RDB, custom
       chips) if the board is not the Amiga
@@ -836,8 +843,10 @@ console, clock and probing are per-board.
       loads, and the registers and boot information it passes); if so,
       use it unchanged (D52, flagged as transferred code) rather than
       writing one. Otherwise adapt it, or write a loader with it as the
-      reference, built with the port's GCC unless AmigaOS's executable
-      format or calling conventions need more. Keep the kernel's
+      reference. `m68k-linux-gnu-gcc` cannot write AmigaOS hunk
+      executables, so find how to build one (for example ELF to hunk
+      conversion, or another toolchain for the loader only); the hunk
+      constants are in the developer CD's `dos/doshunks.h`. Keep the kernel's
       boot-parameter entry per-board, since each loader passes different
       information
 - [ ] Put the CPU in a known state in `startup.S`, whatever the boot

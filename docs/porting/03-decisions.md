@@ -1492,3 +1492,19 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   rather than changing the A3000 work. "M17" in D53-D56 means the old
   milestone; the compiler tasks of D55 stay in M17 and the chipset tasks
   of D56 are now in M18.
+
+## D65: No new A3000 manuals or agent skills for M9-M11
+
+- **Context:** M7 ends with two open tasks: complete the chosen board's
+  documentation and evaluate the existing m68k agent skills.
+- **Decision:**
+  - The A3000 needs no new manuals for M9-M11. The HRM, the Fat Gary,
+    Ramsey and WD33C93 manuals and the NetBSD sources mapped in
+    `docs/hardware/netbsd-references.md` (D60) cover the memory map,
+    interrupt routing, the SDMAC, the RP5C01 clock and AutoConfig.
+    Super Buster is documented when a Zorro III card is targeted (M16,
+    M18). The AmigaOS hunk format is a toolchain question for the M9
+    loader task, not a hardware one.
+  - The existing m68k Atari and Amiga agent skills were reviewed and
+    found lacking for this port; none are added.
+- **Consequences:** M7 is complete; the next milestone is M8.
