@@ -17,15 +17,18 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   -fno-stack-protector -std=gnu99`. Hardware FPU is mandatory (D12): no soft float. Only the
   64-bit integer helpers come from `src/libc/runtime/`.
 - **No MMU**, fixed user region and whole-process swapping as on PIC32. Target is big-endian.
-- **Out of scope:** board hardware until the M7 platform choice (D49), and native on-target
+- **Bring-up platform (D63):** WinUAE, first board the Amiga 3000 (Fat Gary, Ramsey, SDMAC and
+  WD33C93 SCSI, RF5C01 clock); an A1200 with a full 68030 and Gayle IDE is a later second board.
+  The Atari TT030 is deferred with Hatari (D61).
+- **Out of scope:** board hardware beyond the A3000 and native on-target
   compilers/tools (`as`, `ld`, `cc`, `adb`, `aout`, `ccom`, `lcc`, `smlrc`, ...) until the M17
   native compiler tasks (D55).
 - **QEMU limits (D25):** QEMU's 68030 has no bus/address errors, FPU exceptions, `fsave`/`frestore`
   or PMMU. Write that code against the Motorola manuals and test it with hand-built frames; real
-  validation is M11 on the bring-up platform chosen in M7 (D49). Only stock WinUAE is evaluated
+  validation is M11 on WinUAE's A3000 (D63). Only stock WinUAE is evaluated
   (D61, results in `docs/porting/04-emulators.md`); Hatari and the TT030 are deferred. Debug it with
   `gdb-multiarch` (`set architecture m68k:68030`, `set endian big`) on its GDB stub. Its CPU
-  tests are in `make check` (D62); do not integrate other emulators before the choice.
+  tests are in `make check` (D62); do not integrate other emulators.
 - **Test:** `make check` (runs `sh docs/porting/smoke/run.sh`) runs the single-purpose smoke tests
   (toolchain/boot, FPU, the kernel `startup.S`, `machdep.c`, trap handling, the clock, system calls and
   a whole-kernel build and boot, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus a host test of `tools/fsutil`'s big-endian output

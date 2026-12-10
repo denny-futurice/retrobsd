@@ -660,7 +660,7 @@ Requirements:
       MC146818, MC6850, ikbd and WD1772 data sheets into
       `docs/hardware/pdf/atari/`; NetBSD's `sys/arch/atari` is mapped in
       `netbsd-references.md`. EmuTOS is GPL and not a reference (D60).
-- [ ] Evaluate each candidate against the requirements: version, how it
+- [x] Evaluate each candidate against the requirements: version, how it
       is installed or built on Debian, its debugger interface, and which
       D25 behaviours it emulates (probe where feasible). For the Amiga
       candidates probe whether Fat Gary's bus timeout in bus error
@@ -684,12 +684,14 @@ Requirements:
       bus errors on the A3000 chip set; the A1200 chip set gives none.
       It runs with no display through SDL's dummy drivers and the AROS
       ROM, and the probes, with `rte` format errors, run as `make check`
-      tests (D62). Left: the SDMAC/WD33C93 and Gayle IDE
+      tests (D62). The A3000 SDMAC and WD33C93 and the A600/A1200 Gayle
+      IDE are emulated: a WD33C93 register reads back on the A3000 chip
+      set and the Gayle ID reads `$D1` on the A1200.
 - [x] Run the CPU probes on WinUAE in `make check`: address error, Fat
       Gary bus error, PMMU fault, FPU exception, `fsave`/`frestore` and
       `rte` format error tests, skipped without `winuae` (D62)
       Done: the `uae-*` tests in `docs/porting/smoke/uae/`.
-- [ ] Decide the bring-up platform and first board, including the
+- [x] Decide the bring-up platform and first board, including the
       machine model; record it as a decision, superseding the WinUAE parts
       of D7 and D25 if the choice differs, and update `CLAUDE.md` and
       `docs/porting/README.md`. On the Amiga only the A3000 has a full
@@ -709,6 +711,9 @@ Requirements:
     chip set for M9-M10 is two MC68901 MFPs, the SCU, the NCR 5380 with
     Atari's SCSI DMA, the MC146818 clock, the Z85C30 SCC and the 6850
     keyboard ACIA, so the disk driver is SCSI
+
+  Done (D63): WinUAE, the A3000 first; an A1200 with a full 68030 and
+  Gayle IDE is a second board later.
 - [ ] Complete the chosen board's documentation in `docs/hardware/` on
       the same licence terms, beyond the references above (for example
       Super Buster or the chosen accelerator board on the Amiga, or the

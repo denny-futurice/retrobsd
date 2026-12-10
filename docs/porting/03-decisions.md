@@ -46,6 +46,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   board, as M6 work; it stays out of scope until then.
 - **Reopened by D49:** the first board follows from the bring-up platform
   chosen in the new M7.
+- **Superseded in part by D63:** the first board is the Amiga 3000 under
+  WinUAE.
 
 ## D8: Native on-target compilers and tools are out of scope
 - **Decision:** `as`, `ld`, `cc`, `adb`, `aout`, PCC/`ccom`, `lcc`, `lccom`,
@@ -418,6 +420,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Superseded in part by D62:** the CPU behaviour behind that code is
   now checked on WinUAE by `make check`; the handlers themselves are still
   tested on QEMU with hand-built frames until M11.
+- **Superseded in part by D63:** the validation platform is WinUAE with
+  the A3000.
 
 ## D26: User bus and address errors are not restarted
 - **Context:** a bus or address error leaves a format A or B frame (32 or
@@ -1163,6 +1167,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   ARAnyM are not evaluated.
 - **Superseded in part by D62:** WinUAE joins `make check` before the
   platform choice, for CPU tests only.
+- **Superseded in part by D63:** the choice is made: WinUAE and the
+  A3000.
 
 ## D50: Assess memory models before board work (new M8)
 
@@ -1438,3 +1444,25 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `$18`, which the 68881 manual leaves undefined. The D49 rule that no
   emulator but QEMU is integrated before the choice no longer holds for
   these tests.
+
+## D63: WinUAE and the A3000 are the bring-up platform
+
+- **Context:** the M7 evaluation (D61, `docs/porting/04-emulators.md`)
+  shows that WinUAE 6.1.1 runs headless on Linux, has a working GDB stub
+  and emulates the 68030 behaviour QEMU lacks (D25). Fat Gary's bus
+  timeout gives bus errors only on the A3000 chip set. The A3000 SDMAC
+  with the WD33C93 and the A600/A1200 Gayle IDE are both emulated. Only
+  the A3000 has a full 68030 (with PMMU) on the motherboard.
+- **Decision:**
+  - The bring-up platform is stock WinUAE; the first board is the A3000
+    (`sys/m68k/a3000/`): Fat Gary, Ramsey, the SDMAC and WD33C93 SCSI
+    controller and the RF5C01/RP5C01 clock. Its disk driver is SCSI.
+  - An A1200 with a full 68030 and Gayle IDE is a second board, later.
+    It needs an accelerator board on real hardware, and gives no bus
+    errors for accesses to nothing.
+  - The Atari TT030 stays deferred with Hatari (D61).
+- **Consequences:** M9-M17 are retargeted to the A3000 under WinUAE, and
+  the A1200 gets its own later tasks. Probing for absent hardware may
+  rely on bus errors on the A3000 only. D7, D25 and D49 are superseded in
+  part.
+

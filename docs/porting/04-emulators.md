@@ -44,8 +44,8 @@ supervisor mode at IPL 7, with the 68030 PMMU and a 68881 configured.
 | PMMU fault (TC enabled, invalid descriptor, TT0 over the low 16 MB) | Format B frame, vector 2, SSW `$0345` | - | Emulated |
 | Access to nothing | Read returns data, no exception | Read: format B, write: format A, vector 2, once Fat Gary's `0xDE0001` bit 7 is set; none when clear | A3000 only |
 | `rte` format error (format `$F`) | Format 0 frame, vector 14, PC of the `rte` | - | Emulated |
-| SDMAC and WD33C93 SCSI | - | - | Not probed |
-| Gayle IDE | - | - | Not probed |
+| SDMAC and WD33C93 SCSI | - | WD33C93 own ID register (SASR `0xDD0041`, SCMD `0xDD0043`) written `$05` and read back | Emulated (`a2091.cpp`, SDMAC with DMA) |
+| Gayle IDE | Gayle ID at `0xDE1000` shifts in `$D1` (A1200), with `chipset_compatible=A1200` | - | Emulated (`gayle.cpp`, `IDE_A600A1200`) |
 | Headless scripted run | Runs with no display and the AROS ROM, GDB loads and runs a test, exits on `SIGINT` | - | Works: `make check` (D62) |
 
 The A1200 behaviour for an access to nothing follows from the source
