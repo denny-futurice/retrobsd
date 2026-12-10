@@ -19,8 +19,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 - **No MMU**, fixed user region and whole-process swapping as on PIC32. Target is big-endian.
 - **Bring-up platform (D63):** WinUAE, first board the Amiga 3000 (Fat Gary, Ramsey, SDMAC and
   WD33C93 SCSI, RF5C01 clock); an A1200 with a full 68030 and Gayle IDE is a later second board.
-  The Atari TT030 is deferred with Hatari (D61).
-- **Out of scope:** board hardware beyond the A3000 and native on-target
+  The Atari TT030 is deferred with Hatari (D61). Keep board code per-board in `sys/m68k/<board>/`
+  so later boards fit (D64).
+- **Out of scope:** board hardware beyond the A3000 until M18 (D64), and native on-target
   compilers/tools (`as`, `ld`, `cc`, `adb`, `aout`, `ccom`, `lcc`, `smlrc`, ...) until the M17
   native compiler tasks (D55).
 - **QEMU limits (D25):** QEMU's 68030 has no bus/address errors, FPU exceptions, `fsave`/`frestore`

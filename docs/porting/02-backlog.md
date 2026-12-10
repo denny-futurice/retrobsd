@@ -9,6 +9,8 @@ Milestones from M6 on were reorganised (D49-D51, D53, D54): the PIC32
 cleanup (M6), bring-up platform (M7), memory model (M8) and networking
 (M16) milestones were inserted, and the old M6, "Optional / future", was
 split into M9-M17. "M6" in decisions D1-D48 means that old milestone.
+The old M17, "Future", was split into M17 (applications) and M18
+(hardware) (D64).
 
 ## M0: Project setup
 - [x] Create `retrobsd-68k` branch
@@ -726,9 +728,12 @@ Requirements:
       repository where both Claude Code and Copilot CLI load them, flagged
       to the user as transferred content with source and licence (D52),
       and mention them in `CLAUDE.md`
-- [ ] Retarget M9-M17 to the choice: name the board and emulator in their
+- [x] Retarget M9-M17 to the choice: name the board and emulator in their
       tasks, and drop or retarget the Amiga-specific ones (RDB, custom
       chips) if the board is not the Amiga
+      Done (D64): M9-M11 name the A3000 under WinUAE and keep board code
+      per-board; the Amiga chipset, A1200 and Atari TT030 tasks moved to
+      the new M18.
 
 ## M8: Memory models
 
@@ -792,123 +797,110 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
 
 ## M9: Board bring-up
 
-Bring up the board chosen in M7 next to QEMU `virt`, which stays the
-main test target and keeps passing `make check`.
+Bring up the Amiga 3000 under WinUAE (D63) next to QEMU `virt`, which
+stays the main test target and keeps passing `make check`. Other boards
+come later (the A1200 and the Atari TT030, M18), so board code stays in
+`sys/m68k/<board>/` behind kconfig and the machine-independent kernel
+makes no A3000 assumptions: the loader, memory map, interrupt dispatch,
+console, clock and probing are per-board.
 
-- [ ] Add the board's emulator to the development flow: install or build
-      steps in `docs/porting/README.md`, and a scripted headless boot in
+- [ ] Add WinUAE to the kernel development flow: install or build steps
+      in `docs/porting/README.md` (WinUAE is already in `make check`
+      for CPU tests, D62), and a scripted headless boot of the kernel in
       `make check` (console capture, exit on halt), starting with a
       single-purpose smoke test as in M0
 - [ ] Evaluate a test ROM workflow for short pieces of code: build a
-      custom boot ROM (replacing Kickstart or TOS, as AROS and EmuTOS do)
-      that contains only one test, boot it in the emulator and read the
-      result from the console or the debugger, with no OS or loader in the
-      way. Check what the emulator needs (ROM size, checksum, entry
-      layout) and how a test reports pass or fail and exits. If feasible,
-      add it to `make check` for single-purpose board tests (CPU state,
-      fault frames, PMMU probes, drivers); the M7 probes may start it
-- [ ] Add `sys/m68k/<board>/` with its `Config`, linker script and memory
+      custom boot ROM (replacing Kickstart, as AROS does) that contains
+      only one test, boot it in WinUAE and read the result from the
+      console or the debugger, with no OS or loader in the way. Check
+      what WinUAE needs (ROM size, checksum, entry layout) and how a test
+      reports pass or fail and exits. If feasible, add it to `make check`
+      for single-purpose board tests (CPU state, fault frames, PMMU
+      probes, drivers); it may replace the GDB-loaded `uae-*` tests (D62)
+- [ ] Add `sys/m68k/a3000/` with its `Config`, linker script and memory
       map: where the kernel, the vectors (VBR) and the user window go in
-      the board's RAM, and the devices' register ranges. On the A3000
-      chip RAM is at 0 (up to 2 MB) and motherboard fast RAM fills down
-      from `0x07FFFFFF` (Ramsey); the interrupts are autovectored (Fat
-      Gary), so each level's handler finds the source in `INTREQ` (and the
-      CIA `ICR` for levels 2 and 6). On the Atari TT ST RAM is at 0 (the
-      first 8 bytes are the ROM image, so the kernel is relocated above
-      them), TT RAM from `0x01000000` and I/O at `0xFF8000`; the two MFPs
-      (level 6) and the SCC (level 5) are vectored, the other levels
-      autovectored
-- [ ] Kernel loader: the Amiga and the Atari both boot from ROM into a
-      full OS (AmigaOS, TOS), so the kernel is started by a loader
-      program run from there (an AmigaOS executable, or a TOS `.PRG`/
-      `.TTP`). It reads the kernel from a file, finds the board's memory
-      and machine type, takes over the machine (OS interrupts and DMA
-      off, see the CPU state task below), copies the kernel into place
-      and jumps to it with the boot parameters. First check whether
-      NetBSD's existing loader for the board (`loadbsd`) works as is with
-      our kernel (the kernel format it loads, and the registers and boot
-      information it passes); if so, use it unchanged (D52,
-      flagged as transferred code) rather than writing one. On the Atari
-      it passes the memory sizes, boot flags and kernel length in
-      registers (`bsdstart.S`, see `netbsd-references.md`). Otherwise
-      adapt it, or write a loader with it as the reference, built with the
-      port's GCC unless the OS's executable format or calling conventions
-      need more
+      the board's RAM, and the devices' register ranges. Chip RAM is at 0
+      (up to 2 MB) and motherboard fast RAM fills down from `0x07FFFFFF`
+      (Ramsey); the interrupts are autovectored (Fat Gary), so each
+      level's handler finds the source in `INTREQ` (and the CIA `ICR` for
+      levels 2 and 6). Keep interrupt dispatch per-board, since other
+      boards mix vectored and autovectored interrupts, and do not assume
+      RAM at 0 is free for the kernel (the TT keeps ROM there)
+- [ ] Kernel loader: the A3000 boots from ROM into AmigaOS, so the kernel
+      is started by a loader program run from there (an AmigaOS
+      executable). It reads the kernel from a file, finds the board's
+      memory and machine type, takes over the machine (OS interrupts and
+      DMA off, see the CPU state task below), copies the kernel into
+      place and jumps to it with the boot parameters. First check whether
+      NetBSD's `loadbsd` works as is with our kernel (the kernel format it
+      loads, and the registers and boot information it passes); if so,
+      use it unchanged (D52, flagged as transferred code) rather than
+      writing one. Otherwise adapt it, or write a loader with it as the
+      reference, built with the port's GCC unless AmigaOS's executable
+      format or calling conventions need more. Keep the kernel's
+      boot-parameter entry per-board, since each loader passes different
+      information
 - [ ] Put the CPU in a known state in `startup.S`, whatever the boot
       firmware left: interrupts masked, VBR set, caches off (D34) and PMMU
-      translation off (`TC`, `TT0`, `TT1`; Atari TOS, for example, enables
-      transparent translation). On the A3000 also put Fat Gary's bus
+      translation off (`TC`, `TT0`, `TT1`). Also put Fat Gary's bus
       timeout in bus error mode (`0xDE0000` bit 7), so that probing an
-      absent device gives a bus error; the Atari TT's bus timer does this
-      without set-up. Check it on the emulator, through
-      its debugger, after the loader starts the kernel
-- [ ] Early polled console, and the clock interrupt from the board's
-      timer through its interrupt controller (`hardclock`, as on `virt`):
-      a CIA timer on the Amiga, Timer A of the first MFP on the Atari TT
+      absent device gives a bus error. Keep that probing per-board and
+      optional: an A1200 gives no bus error for an access to nothing
+      (D61), so boards without one need another way to find devices.
+      Check it on WinUAE, through its debugger, after the loader starts
+      the kernel
+- [ ] Early polled console, and the clock interrupt from a CIA timer
+      through Paula's interrupt registers (`hardclock`, as on `virt`)
 - [ ] Root filesystem on the board: a RAM disk (`md`) holding the root
       image, embedded in the kernel or passed by the loader if it can;
       root moves to the disk with the M10 disk driver
 
 ## M10: Board hardware support
 - [ ] Hardware serial ports: an interrupt-driven TTY driver for the
-      board's serial ports (on the Amiga the Paula UART, on the Atari TT
-      the MFP USART or the SCC), usable as the
-      console and for logins, with `etc/ttys` and `etc/MAKEDEV` entries
+      Paula UART, usable as the console and for logins, with `etc/ttys`
+      and `etc/MAKEDEV` entries
 - [ ] Console TTY on screen with keyboard input: a terminal on the
       board's display and keyboard, so a TTY session is shown on screen
       and the user types on the keyboard; usable as the console and for
       logins
-- [ ] Disk driver for the board's hard disk controller (on the Amiga the
-      Gayle IDE port, the A4000 IDE port at `0xDD2020`, or the A3000/A4000T
-      SCSI controller, on the Atari
-      ACSI, SCSI or IDE), so root mounts from the disk image the emulator
-      attaches instead of the M9 RAM disk. Find how to put `sdcard.img`
-      into the emulator's disk image format (a UAE hardfile, a Hatari
-      ACSI/SCSI/IDE image). If the controller is SCSI, check whether
-      2.11BSD upstream (the M8 reference submodule) has SCSI support that
-      RetroBSD removed and should be reintroduced, against a SCSI layer
-      from 4.4BSD or NetBSD (D52). Write the WD33C93 driver to the
-      33C93A's behaviour, with the B-only features off. A Zorro II DMA
-      controller (A2091/A590) reaches only the first 16 MB, so it needs
-      bounce buffers for fast RAM above that. On the Atari TT ACSI DMA
-      reaches only ST RAM and SCSI DMA into TT RAM is unreliable on some
-      boards (NetBSD's `NO_TTRAM_DMA`), so disk buffers bounce through ST
-      RAM; NetBSD has no ACSI disk driver
-- [ ] Amiga Rigid Disk Block (RDB) partitions, if the board is the Amiga
-      (after the disk driver): a parser next to the MBR one in
-      `sys/m68k/disklabel.c` (D36).
-      Partitioning and image tools for the Amiga are existing ones, not
-      `fsutil`
-- [ ] Atari AHDI partitions, if the board is the Atari (after the disk
-      driver): a parser for the root sector table and the `XGM` extended
-      partition chain next to the MBR one in `sys/m68k/disklabel.c` (D36),
-      after NetBSD's `disksubr.c`
-- [ ] Battery-backed real-time clock: read the board's clock chip for the
+- [ ] Disk driver for the A3000 SCSI controller (SDMAC and WD33C93), so
+      root mounts from the disk image WinUAE attaches instead of the M9
+      RAM disk. Find how to put `sdcard.img` into a UAE hardfile. Check
+      whether 2.11BSD upstream (the M8 reference submodule) has SCSI
+      support that RetroBSD removed and should be reintroduced, against a
+      SCSI layer from 4.4BSD or NetBSD (D52); keep the SCSI layer apart
+      from the controller driver, so other controllers can use it. Write
+      the WD33C93 driver to the 33C93A's behaviour, with the B-only
+      features off. Allow for DMA that reaches only part of memory, with
+      bounce buffers: a Zorro II controller (A2091/A590) reaches only the
+      first 16 MB, and other boards have the same kind of limit
+- [ ] Amiga Rigid Disk Block (RDB) partitions (after the disk driver): a
+      parser next to the MBR one in `sys/m68k/disklabel.c` (D36), chosen
+      per board, so other partition formats can be added. Partitioning
+      and image tools for the Amiga are existing ones, not `fsutil`
+- [ ] Battery-backed real-time clock: read the RF5C01/RP5C01 for the
       time of day at boot (`inittodr`, as RTC 2 on `virt`, D27) and write
-      it when the time is set (`settimeofday`, `date`). For example the
-      MSM6242B (A500/A2000) or RF5C01/RP5C01 (A3000/A4000) on the Amiga,
-      after NetBSD's `a2kbbc.c` and `a34kbbc.c`, the MC146818 on the
-      Atari TT
+      it when the time is set (`settimeofday`, `date`), after NetBSD's
+      `a34kbbc.c`; keep the clock chip driver per-board
 
 ## M11: Hardware validation
-- [ ] Fault validation (D25): on the M7 platform (and hardware where
+- [ ] Fault validation (D25): on WinUAE's A3000 (and hardware where
       available), recheck the code written against the manuals: bus and
       address error entry and frame trimming (format A/B), FPU exception
       entry, and `fsave`/`frestore` in the context switch and signal
       frame. QEMU's 68030 model emulates none of these. There is no PMMU
       code yet beyond turning translation off (M9); the PMMU code is
       validated with M12
-- [ ] 68030 cache management (D34), on the M7 platform: enable the
+- [ ] 68030 cache management (D34), on WinUAE's A3000: enable the
       instruction cache with burst fill and clear it after a process
       switch (`longjmp`), at the end of `exec_clear()` and after `ptrace`
       writes; decide on the data cache together with `CIIN` for device
       registers and clears after device input (TTY `READ_BUFFER`, virtio,
-      chip DMA, the M10 disk driver). On the A3000 Fat Gary already
-      inhibits caching for chip RAM and all I/O ranges (`CIIN`), so only
-      SCSI DMA into fast RAM needs clears; an accelerator board may not
-      do this. On the Atari TT probe whether the hardware inhibits caching
-      for I/O (NetBSD marks it uncached in its MMU tables instead), and
-      clear the caches after SCSI DMA (TT030 Developer's Notes)
+      chip DMA, the M10 disk driver). Fat Gary already inhibits caching
+      for chip RAM and all I/O ranges (`CIIN`), so only SCSI DMA into
+      fast RAM needs clears; an accelerator board may not do this. Keep
+      the cache-inhibit set-up per-board, since other boards need it in
+      the MMU tables instead
 
 ## M12: Virtual memory
 - [ ] Implement the virtual memory model planned in M8, as the tasks
@@ -993,29 +985,13 @@ is SLIP over the M10 serial ports and one Ethernet board per platform.
 - [ ] Pick the hardware: SLIP (`if_sl`) over the M10 serial ports, and one
       Ethernet board per platform: `virtio-net` on QEMU `virt` (next to
       the `virtio-blk` driver `vd`, D36) and one board for the M7
-      platform (for example an Am7990 LANCE card such as the A2065 on the
-      Amiga), with the emulator support each needs
+      platform, the A3000 (for example an Am7990 LANCE card such as the
+      A2065), with the emulator support each needs
 - [ ] Estimate the effort per part (stack, drivers, syscalls and libc,
       userland, tests) and decide whether to go ahead; record the decision
       with implementation tasks, or why not
 
-## M17: Future
-- [ ] Amiga chipset interface (analysis, D56): evaluate how to expose the
-      custom chips (graphics, copper, blitter, audio) and the CIAs to user
-      programs: system calls behind a userland library API, device files
-      in `/dev` that are written to (and read), or both. Cover chip RAM
-      allocation for DMA (bitplanes, copper lists and samples must be in
-      chip RAM), sharing with the kernel's own drivers (console, serial,
-      disk, M10), interrupts, permissions (root or a group, as `/dev/mem`
-      in D48), and the memory models (M8, M12: mapping registers into a
-      process under the PMMU). Record the decision with implementation
-      tasks
-- [ ] Implement the chosen chipset interface and its library, with a test
-      on the Amiga emulator (for example changing a colour register and
-      playing a sample)
-- [ ] Make `basic` a consumer of the chipset interface: `INP`/`OUT`
-      (PEEK/POKE, now `/dev/mem`, D48) or new statements on top of the
-      library, so BASIC programs can drive graphics and sound
+## M17: Future application features
 - [ ] Native C compiler (D55): evaluate porting vbcc or the maintained
       fork of PCC, both with a 68k backend. Compare code quality, the
       68881 FPU, compatibility with the GCC-built libc (calling
@@ -1034,3 +1010,87 @@ is SLIP over the M10 serial ports and one Ethernet board per platform.
       including floating point and a call into libc
 - [ ] Tooling for packaging larger applications installed under `/opt/`
       (to be designed; today each file is listed in `rootfs.manifest`)
+
+## M18: Future hardware support features
+
+Hardware beyond the first board (D63, D64). The M9-M11 tasks keep board
+code per-board, so these add a board rather than change the kernel.
+
+### Amiga chipset
+
+- [ ] Amiga chipset interface (analysis, D56): evaluate how to expose the
+      custom chips (graphics, copper, blitter, audio) and the CIAs to user
+      programs: system calls behind a userland library API, device files
+      in `/dev` that are written to (and read), or both. Cover chip RAM
+      allocation for DMA (bitplanes, copper lists and samples must be in
+      chip RAM), sharing with the kernel's own drivers (console, serial,
+      disk, M10), interrupts, permissions (root or a group, as `/dev/mem`
+      in D48), and the memory models (M8, M12: mapping registers into a
+      process under the PMMU). Record the decision with implementation
+      tasks
+- [ ] Implement the chosen chipset interface and its library, with a test
+      on the Amiga emulator (for example changing a colour register and
+      playing a sample)
+- [ ] Make `basic` a consumer of the chipset interface: `INP`/`OUT`
+      (PEEK/POKE, now `/dev/mem`, D48) or new statements on top of the
+      library, so BASIC programs can drive graphics and sound
+
+### Amiga 1200 with Gayle IDE (second board, D63)
+
+- [ ] Add `sys/m68k/a1200/` for an A1200 with a full 68030 (PMMU) and a
+      68881/68882 in WinUAE (`chipset_compatible=A1200`); a real machine
+      needs a 68030 accelerator board. Memory map: chip RAM at 0 (2 MB),
+      fast RAM from the accelerator; Gayle's ID at `0xDE1000` reads `$D1`
+- [ ] Device probing without bus errors: the A1200 gives none for an
+      access to nothing (D61), so find devices from Gayle's ID, the
+      AutoConfig chain and the memory list the loader passes
+- [ ] Gayle IDE disk driver (`IDE_A600A1200` in WinUAE, registers at
+      `0xDA0002 + 4n`, control at `0xDA101A`, interrupt through Gayle at
+      level 2), after NetBSD's
+      `wdc_amiga.c`, with root from a UAE hardfile; RDB partitions are
+      shared with the A3000 (M10)
+- [ ] Validate the A1200's cache-inhibit set-up: without Fat Gary,
+      decide whether chip RAM and I/O are inhibited through `CIIN`
+      (accelerator dependent) or the PMMU's transparent translation
+
+### Atari TT030 (deferred with Hatari, D61)
+
+- [ ] Re-evaluate Hatari for the TT030 once its CPU core is rebased on
+      WinUAE 6.1.1 (D61): the D25 behaviours, its debugger interface and
+      a headless run, as in `docs/porting/04-emulators.md`; check whether
+      an access to nothing gives a bus error (the TT's 16 µs bus timer),
+      whether the NCR 5380 with the TT's SCSI DMA, both MFPs and the SCC
+      are emulated, and whether TT RAM can be configured. Record the
+      result; the tasks below wait for it
+- [ ] Add Hatari to the development flow and `make check`, as WinUAE in
+      M9; consider a test ROM replacing TOS, as in M9 (EmuTOS is GPL and
+      not a reference, D60)
+- [ ] Add `sys/m68k/tt030/` (mirrors the M9 memory map task): ST RAM is
+      at 0 (the first 8 bytes are the ROM image, so the kernel is
+      relocated above them), TT RAM from `0x01000000` and I/O at
+      `0xFF8000`; the two MFPs (level 6) and the SCC (level 5) are
+      vectored, the other levels autovectored
+- [ ] Kernel loader (mirrors M9): a TOS `.PRG`/`.TTP`. Check NetBSD's
+      `loadbsd` for the Atari first (D52); it passes the memory sizes,
+      boot flags and kernel length in registers (`bsdstart.S`, see
+      `netbsd-references.md`)
+- [ ] CPU state (mirrors M9): TOS enables transparent translation, so
+      `TT0`/`TT1` must be cleared; the TT's bus timer gives bus errors for
+      absent devices without set-up
+- [ ] Early polled console and the clock from Timer A of the first MFP
+      (mirrors M9)
+- [ ] Serial ports (mirrors M10): the MFP USART or the SCC
+- [ ] Disk driver (mirrors M10): ACSI, the NCR 5380 SCSI or IDE, with a
+      Hatari ACSI/SCSI/IDE image. ACSI DMA reaches only ST RAM and SCSI
+      DMA into TT RAM is unreliable on some boards (NetBSD's
+      `NO_TTRAM_DMA`), so disk buffers bounce through ST RAM; NetBSD has
+      no ACSI disk driver
+- [ ] Atari AHDI partitions (mirrors M10): a parser for the root sector
+      table and the `XGM` extended partition chain next to the MBR and
+      RDB ones in `sys/m68k/disklabel.c` (D36), after NetBSD's
+      `disksubr.c`
+- [ ] Real-time clock (mirrors M10): the MC146818
+- [ ] Cache management (mirrors M11): probe whether the hardware inhibits
+      caching for I/O (NetBSD marks it uncached in its MMU tables
+      instead), and clear the caches after SCSI DMA (TT030 Developer's
+      Notes)

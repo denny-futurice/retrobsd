@@ -1313,6 +1313,7 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Consequences:** `/dev/mem` stays the generic PEEK/POKE path (D48); the
   chipset interface depends on the board work (M9, M10) and is designed
   with the memory models (M8, M12).
+- **Superseded in part by D64:** the chipset tasks are now in M18.
 
 ## D57: Hardware manuals are linked and fetched, not committed
 
@@ -1462,7 +1463,32 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     errors for accesses to nothing.
   - The Atari TT030 stays deferred with Hatari (D61).
 - **Consequences:** M9-M17 are retargeted to the A3000 under WinUAE, and
-  the A1200 gets its own later tasks. Probing for absent hardware may
+  the A1200 gets its own later tasks (in M18, D64). Probing for absent hardware may
   rely on bus errors on the A3000 only. D7, D25 and D49 are superseded in
   part.
 
+## D64: Split the future milestone; later boards in M18
+
+- **Context:** with the A3000 chosen (D63), the Atari TT030 alternatives
+  written into M9-M11 and the Amiga chipset tasks in M17 do not apply to
+  the first board, but are kept for later. The Atari text is not dropped.
+- **Decision:**
+  - M17, "Future", is split into M17, "Future application features"
+    (the native compiler, D55, and `/opt` packaging), and M18, "Future
+    hardware support features".
+  - M18 holds the Amiga chipset interface tasks (D56, with `basic` as its
+    consumer), the A1200 with Gayle IDE as the second board (D63), and
+    the Atari TT030 tasks moved out of M9-M11, behind a Hatari
+    re-evaluation (D61). Each Atari task names the M9-M11 task it
+    mirrors.
+  - M9-M11 name the A3000 under WinUAE, and state board-neutral
+    requirements where another board would differ: board code stays in
+    `sys/m68k/<board>/` behind kconfig; loader entry, interrupt dispatch,
+    clock chip and cache-inhibit set-up are per-board; device probing
+    must not need bus errors; partition parsers are chosen per board;
+    disk DMA allows bounce buffers for memory the controller cannot
+    reach; the SCSI layer is kept apart from the controller driver.
+- **Consequences:** a later board adds code under `sys/m68k/<board>/`
+  rather than changing the A3000 work. "M17" in D53-D56 means the old
+  milestone; the compiler tasks of D55 stay in M17 and the chipset tasks
+  of D56 are now in M18.
