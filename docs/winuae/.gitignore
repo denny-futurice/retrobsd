@@ -1,0 +1,4 @@
+roms/*.rom
+disks/*.adf
+disks/*.hdf
+disks/*.rdb
