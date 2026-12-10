@@ -17,7 +17,7 @@ and tools (until the M17 native compiler tasks, D55).
 | [02-backlog.md](02-backlog.md)         | Milestone task backlog (M0-M18)           |
 | [03-decisions.md](03-decisions.md)     | Decision record (D1-D65)                  |
 | [04-emulators.md](04-emulators.md)     | M7 emulator evaluation (D61, D63)         |
-| [05-memory-model.md](05-memory-model.md) | M8 inventory of the current memory model  |
+| [05-memory-model.md](05-memory-model.md) | M8 memory model inventory and study       |
 | [smoke/](smoke/)                       | Freestanding toolchain/QEMU smoke test    |
 | [../hardware/](../hardware/README.md)  | Hardware manuals, fetched (D57-D59)       |
 

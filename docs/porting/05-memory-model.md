@@ -123,3 +123,132 @@ it to choose the interface between the kernel and a memory model.
    slot; the PMMU keeps one link address for all.
 7. **`ps`, `w` and `pstat` read kernel structures** and depend on the
    `proc` fields and the window; they change with any new model.
+
+## Reference study
+
+Second M8 task: how the references split the machine-independent kernel
+from the memory model. Sources: 2.11BSD in `docs/BSD2.11` (patch level
+500); 4.4BSD-Lite2 from the `sergev/4.4BSD-Lite2` mirror
+(`usr/src/sys`); NetBSD `trunk` from `NetBSD/src`, with
+`pmap_motorola.c` at revision 1.115. Line numbers are as read and may move
+on NetBSD trunk.
+
+### 2.11BSD: segmentation inside the "machine-independent" kernel
+
+The split is incomplete: the PDP-11 segment set-up lives in
+`sys/sys/kern_mman.c`, next to `brk`.
+
+| Routine | Purpose | Where (`docs/BSD2.11/src/sys/`) |
+|---|---|---|
+| `estabur` | Check text, data and stack against the segment limits and `maxmem`, build the segment prototypes, call `sureg` | `sys/kern_mman.c:93-120, 156-212` |
+| `sureg` | Relocate the prototypes to the process's core addresses and load the user segment registers | `sys/kern_mman.c:216-246` |
+| `copyin`, `copyout`, `fubyte`, `subyte` | User access through machine code (`mfpd`/`mtpd`), not plain pointers | `pdp/mch_copy.s:27-59, 180-213` |
+| `mapin`, `mapout` | Map a buffer outside the kernel's address space for a moment | `pdp/mch_xxx.s:341-351, 375-425` |
+| `xalloc` | Shared text: allocate, share, swap | `sys/vm_text.c:139-216, 256-267` |
+| `swapin`, `swapout`, `swap` | Whole-process swapping of text, data, stack and u area | `sys/vm_swap.c:26-76, 94-148` |
+| `expand` | Grow data or stack, moving the image in core or through swap | `sys/vm_proc.c:29-108` |
+| `malloc`, `malloc3`, `mfree` on `coremap` | Allocate physical memory in extents | `sys/subr_rmap.c:48-104`, `sys/vm_swap.c:33-50` |
+| `newproc` | Copy the image in core if there is room, otherwise by swapping out a copy | `sys/kern_fork.c:225-273` |
+| `resume` with `KDSA6` | Map the next process's u area at the fixed u address (a register load, not a copy) | `pdp/mch_xxx.s:143-153` |
+
+RetroBSD kept the swapping, `newproc`'s swap path and the fixed u
+address, but dropped the segment registers, `coremap`, `expand`,
+`xalloc` and the in-core fork, and replaced `KDSA6` with copying `u`
+and `u0`. Its `copyin`/`copyout` are a range check and `bcopy`.
+
+### 4.4BSD: the `pmap` interface
+
+`vm/pmap.h:89-118` declares the whole machine-dependent interface:
+
+| Group | Functions |
+|---|---|
+| Start-up | `pmap_bootstrap`, `pmap_bootstrap_alloc`, `pmap_init` |
+| Lifecycle | `pmap_create`, `pmap_pinit`, `pmap_reference`, `pmap_release`, `pmap_destroy` |
+| Mappings | `pmap_enter`, `pmap_remove`, `pmap_extract`, `pmap_protect`, `pmap_page_protect`, `pmap_change_wiring`, `pmap_pageable`, `pmap_copy` |
+| Physical pages | `pmap_copy_page`, `pmap_zero_page`, `pmap_clear_modify`, `pmap_clear_reference`, `pmap_is_modified`, `pmap_is_referenced` |
+| Kernel | `pmap_map`, `pmap_phys_address`, `pmap_collect`, `pmap_update` |
+
+Above it the machine-independent VM (`vm_map`, `vm_object`, `vm_fault`,
+pagers) does all policy. The machine-dependent rest, on the hp300 (the
+68030 example):
+- **fork:** `vm_fork` calls `vmspace_fork`, wires a new u area and calls
+  `cpu_fork`, which copies the kernel stack and PCB (`vm/vm_glue.c:180-221`,
+  `hp300/hp300/vm_machdep.c:60-105`). The u area is wired and mapped at a
+  fixed address; swapping out makes it pageable (`vm_glue.c:353-368,
+  478-516`).
+- **switch:** `cpu_switch` loads the new user root pointer if the pmap
+  changed (`hp300/locore.s:1707-1724`, `pmap_activate`, `pmap.c:1538-1546`).
+- **user access:** `copyin`/`copyout` use `moves` with a fault recovery
+  handler (`hp300/locore.s:1360-1454`).
+- **raw I/O:** `vslock`/`vsunlock` wire the user range; `vmapbuf` maps
+  its physical pages into kernel space and `vunmapbuf` removes them
+  (`vm_glue.c:159-176`, `hp300/vm_machdep.c:250-305`). A kernel mapping
+  is not a DMA address.
+
+### NetBSD: one `pmap` for the 68851, 68030, 68040 and 68060
+
+- **Separate address spaces.** On the 68030 `TC.SRE` is set: the kernel
+  runs on SRP and processes on CRP; on the 68040 the kernel uses SRP and
+  processes URP (`m68k/include/pmap_motorola.h:117-167`,
+  `m68k/m68k/mmu_enable.s:58-116`, `m68k/m68k/mmu_subr.s:117-153`). A
+  supervisor dereference of a user address is therefore not a user access:
+  `copyin`/`copyout` use `moves` with SFC/DFC set to user data and a fault
+  handler (`m68k/m68k/copy.s:80-118`), and the trap code tells user-map
+  faults during a copy from kernel faults (`m68k/m68k/m68k_trap.c:982-1025`).
+- **Tables.** The 68851/68030 use two levels (4 KB pages: 10/10/12 bits;
+  8 KB: 8/11/13); the 68040/68060 use three hardware levels (4 KB:
+  7/7/6/12; 8 KB: 7/7/5/13) under the same two-level software structure.
+  Both families can use either page size (`pmap_motorola.h:133-155`,
+  `pte_motorola.h:76-92`).
+- **PTE bits.** Valid, write-protect, used and modified agree; the 68040
+  adds cache modes (copyback, write-through, non-cacheable) and
+  supervisor-only. `pmap_enter` picks the 68030 cache-inhibit bit or the
+  68040 mode (`pte_motorola.h:94-116`, `pmap_motorola.c:1382-1429`).
+- **Where the MMU type is tested** in `pmap_motorola.c`: the table index
+  macros (`:178-194`); bootstrap and init (`:421, 606-697`, which also
+  choose the root loader); `pmap_pinit` (`:751`); protection and entry
+  (`:1109, 1392-1418, 1502-1508`); page zero and copy (`:1894, 1953`);
+  removal and bit changes (`:2167, 2319, 2364, 2522`); page-table pages
+  (`:2582-2777`); cache attributes (`:2933, 2959`); static mappings
+  (`:3173, 3230`). All are table layout or cache handling.
+- **Root, TLB and cache.** `pmap_activate` calls `pmap_load_urp`: on the
+  68030 a user ATC flush and `pmove` to CRP, on the 68040 `pflusha` and
+  `movec` to URP (`pmap_motorola.c:830-854`, `mmu_subr.s:117-153`).
+  `TBIA`, `TBIS`, `TBIAS`, `TBIAU`, `ICIA`, `DCIA` and `DCIS` dispatch by
+  CPU (`m68k/m68k/cacheops.c`): `pflush` with function codes and CACR
+  on the 68030 (`include/cacheops_30.h:34-71`), other `pflush` forms,
+  `cinv` and `cpush` on the 68040 (`include/cacheops_40.h`).
+- **Faults.** 68030 formats A and B: the data fault address, or the PC
+  or stage B address for instruction faults, then `ptestr` to tell MMU
+  from bus faults (`m68k/m68k/buserr_2030.s:66-195`). 68040 format 7:
+  fault address and SSW, with a page-crossing adjustment and pending
+  writebacks (`buserr_4060.s:72-130`, `m68k_trap.c:296-335, 617-634`).
+  The 68040 `ptest` form was not checked.
+
+### Interface sketch for the next tasks
+
+A proposal for the "decide" task, not a decision: an opaque per-process
+address space handle with a small set of operations, without 4.4BSD's
+`vm_object`, pagers, reverse mappings, demand paging or copy-on-write,
+which do not fit a 512 KB kernel region. Everything 68030 or 68040
+specific (root pointers, descriptor layout, cache bits, `pmove` or
+`movec`, `pflush` forms, fault frame decoding) stays inside the PMMU model.
+
+| Operation | Current model | PMMU model |
+|---|---|---|
+| Create, commit at exec, destroy | Check the window, clear it, free swap | Allocate tables, map text, data and stack with protection, switch to the new image |
+| Duplicate at fork | `swapout(..., X_DONTFREE)` as today | Copy the pages at once; copy-on-write later. `vfork` hands the image over explicitly |
+| Resize (`brk`, stack growth) | Window and overlap checks, zero new memory | Map or unmap pages, zero them, keep the checks |
+| Activate at switch | The `u`/`u0` exchange and one process in core | Load the user root, flush the user ATC, switch the u area |
+| User access (`copyin`, `copyout`, `copyinstr`, `fu*`/`su*`, `uiomove` with `uio_segflg`) | Range check and `bcopy` | `moves` with a fault handler; a range check does not replace it |
+| Swap in and out | Whole-process swap as today | Whole-process swap at first; paging stays inside the model |
+| Pin a user buffer for I/O | Check and pin the one image; return physical spans or bounce | Fault in and wire the pages, return physical spans or bounce, keep the caches coherent |
+| u area | Fixed `u`/`u0`, copied | One wired u area per process, mapped at the fixed address at switch |
+| `/dev/mem` | Identity access with bounds | Map physical pages for a moment; `/dev/kmem` stays kernel addresses |
+
+Machine-independent code that has to change to go through it: the
+direct user pointer uses in the inventory (`uiomove`, `ioctl` arguments
+copied into a kernel buffer as 4.4BSD does, `symlink`, `ptrace`, exec
+argument copying, `namei`'s address test), raw I/O, the `proc` address
+fields and `sched`'s one-process rule, `fork`'s use of swap, exec, `brk`,
+stack growth and core dumps, and `ps`, `w` and `pstat`.

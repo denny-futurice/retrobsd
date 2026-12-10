@@ -771,7 +771,7 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       kernel uses user pointers as kernel pointers (`uiomove`, `ioctl`,
       raw I/O, `ptrace`), `proc` addresses mean core or swap by `SLOAD`,
       and `fork` goes through swap.
-- [ ] Study how the references split machine-independent code from the
+- [x] Study how the references split machine-independent code from the
       memory model: 2.11BSD (PDP-11 segmentation), 4.4BSD's `pmap`
       interface and NetBSD's `pmap_motorola.c` for the 68030. Find the
       smallest interface between the kernel and a memory model that both
@@ -782,6 +782,12 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       forms, the 68040 access error frame, cache push and invalidate) and
       keep those differences inside the model. No 68040 work is
       planned
+      Done: the "Reference study" in `docs/porting/05-memory-model.md`.
+      NetBSD and 4.4BSD keep user and kernel in separate address spaces
+      (CRP or URP for the process, SRP for the kernel) and reach user
+      memory only with `moves`; the 68030/68040 differences are table
+      layout, cache bits, root loading, TLB and cache operations and
+      fault frames, all inside `pmap`. An interface sketch is there.
 - [ ] Evaluate keeping several user processes in memory (assessment
       section 6): process slots without an MMU (relocation at load,
       `fork` shares the parent's slot) or PMMU virtualization (one
