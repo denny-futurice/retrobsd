@@ -1536,3 +1536,23 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   (M8) chooses between the two. How the kernel reaches user memory and
   how the kernel itself is mapped are left to the M8 decision task.
   `elf2aout` keeps dropping relocations.
+
+## D67: Separate supervisor and user address spaces in the PMMU model
+
+- **Context:** the PMMU model (D66) needs the kernel to reach user memory.
+  The 68030 can run the kernel on its own root (`TC.SRE` set: SRP for
+  supervisor accesses, CRP for user accesses), as NetBSD does, or share
+  one root with the process (`SRE` clear), with the kernel mapped
+  supervisor-only into every process's tables. See
+  `docs/porting/05-memory-model.md`, "The kernel's own address space".
+- **Decision:** separate roots. `TC.SRE` is set; the kernel uses SRP and
+  each process CRP, loaded at a switch with a user ATC flush. The kernel
+  reaches user memory only with `moves` (SFC/DFC set to user data) with
+  fault recovery, in `copyin`/`copyout`, `fu*`/`su*` and the other user
+  access routines of the interface.
+- **Consequences:** every direct kernel dereference of a user address
+  listed in the M8 inventory has to go through the user access routines
+  before the PMMU model runs; the no-MMU build implements them as today.
+  The user window can stay at `0x80000` in both builds. How the
+  supervisor space itself is mapped (tables or TT0/TT1, and the kernel
+  link address) is left to the M8 decide task.

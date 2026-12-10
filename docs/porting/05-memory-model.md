@@ -296,24 +296,33 @@ model's costs:
 2. Then mappings per page: growth without a fixed block, protection of
    text, then the M12 tasks (page faults, demand paging, page swapping).
 
-Two choices this leaves for the "decide" task:
-- **Kernel access to user memory.** NetBSD sets `TC.SRE`: the kernel runs
-  on its own root and reaches user memory only with `moves`. The
-  alternative is a shared root (`SRE` clear): the kernel is mapped
-  supervisor-only into every process's tables, so a kernel dereference of
-  a user address reaches the current process as today, and only the
-  `copyin`/`copyout` range checks need care. The shared root is the
-  smaller first step; `moves` with fault recovery is required before
-  demand paging, since a kernel access may then fault.
-- **The kernel mapping.** The transparent translation registers (TT0,
-  TT1) bypass the tables with a granularity of 16 MB (address bits
-  31-24). The kernel at 0 and the user window at `0x80000` are in the
-  same 16 MB, so a TT register cannot map one without the other: either
-  the kernel is mapped by the tables (identity, supervisor-only), or the
-  user window moves to a separate 16 MB range, which changes the link
-  address of every user program. On the A3000 the kernel is expected in
-  fast RAM near `0x07000000` (backlog M9), which puts it in another
-  16 MB block from the window anyway.
+The kernel's own address space:
+- **Kernel access to user memory (D67): separate roots.** As in NetBSD,
+  `TC.SRE` is set: the kernel runs on the supervisor root pointer (SRP)
+  and each process on the CPU root pointer (CRP). The kernel reaches user
+  memory only with `moves` (SFC/DFC set to user data) and fault
+  recovery, which demand paging needs anyway. The rejected alternative
+  was a shared root (`SRE` clear, the kernel mapped into every process's
+  tables), a smaller first step but one that M12 would replace.
+- **The kernel mapping (open, for the "decide" task).** With separate
+  roots the user window can stay at `0x80000`: a supervisor access
+  never reaches a user mapping. What is left is how the supervisor
+  space is mapped:
+  - The transparent translation registers (TT0, TT1) can be limited to
+    supervisor accesses (FC BASE and FC MASK, `MC68030UM.txt` around line
+    16777), but they never translate (logical address is physical), work
+    on 16 MB blocks and have one cache-inhibit bit per block. The first
+    16 MB of an Amiga holds chip RAM, the CIAs and the custom chips, so
+    it must be uncached; a kernel there would run uncached.
+  - The supervisor tables can map the kernel at a fixed virtual address
+    onto the fastest RAM of the machine (fast RAM regions differ in speed:
+    accelerator, motherboard, Zorro III) with caching per page, and
+    leave one TT register for the uncached chip, CIA and custom block.
+    The costs: kernel pages share the 22-entry ATC with user pages
+    (TT accesses use none), the start-up code must run at its physical
+    address until translation is on (check NetBSD Amiga's `locore`), and
+    the no-MMU build, which runs at a physical address, may then use a
+    different kernel link address.
 
 ### Assessment (D66)
 

@@ -805,7 +805,11 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       impact (whether the same a.out binaries and link address work under
       both models), the cost to the current model (size, speed), how
       both stay tested, and that the interface leaves room for a 68040
-      model. Record the decision with the implementation tasks
+      model. For the PMMU model also decide the kernel mapping under
+      separate roots (D67): the supervisor tables (a fixed kernel virtual
+      address on the fastest RAM, cached per page) against TT0/TT1, and
+      the effect on the kernel link address of each build (see
+      `05-memory-model.md`, "The kernel's own address space"). Record the decision with the implementation tasks
       below adjusted to it, or drop them if it is not feasible
 - [ ] Put the current model behind the chosen interface with no change in
       behaviour; `make check` passes unchanged
