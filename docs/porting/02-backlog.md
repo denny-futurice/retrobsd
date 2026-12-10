@@ -788,11 +788,17 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       memory only with `moves`; the 68030/68040 differences are table
       layout, cache bits, root loading, TLB and cache operations and
       fault frames, all inside `pmap`. An interface sketch is there.
-- [ ] Evaluate keeping several user processes in memory (assessment
+- [x] Evaluate keeping several user processes in memory (assessment
       section 6): process slots without an MMU (relocation at load,
       `fork` shares the parent's slot) or PMMU virtualization (one
       address space per process, with protection), as an intermediate
       model or a step towards full virtual memory
+      Done: "Several processes in memory" in
+      `docs/porting/05-memory-model.md` (D66). Slots are discarded (cost
+      against gain); the PMMU with one table set per process is
+      implemented, as the first step of M12; the current model stays as
+      the no-MMU build, for QEMU and for physical hardware without a
+      usable MMU.
 - [ ] Decide whether one codebase with a configuration-time memory model
       is feasible: the selection mechanism (a kconfig option and
       `files.kconf` entries, `machparam.h`), the kernel and userland

@@ -32,6 +32,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Decision:** Target `-mcpu=68030` but keep RetroBSD's current no-MMU model
   (fixed user region, whole-process swapping, no inter-process protection).
 - **Consequences:** Simplest port. PMMU protection is a possible later upgrade.
+- **Superseded in part by D66:** the PMMU is used on boards that have
+  it; this model stays as the no-MMU build.
 
 ## D6: First (and for now only) platform is QEMU `virt`
 - **Decision:** `qemu-system-m68k -M virt -cpu m68030`. Fall back to `m68040`
@@ -1508,3 +1510,29 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - The existing m68k Atari and Amiga agent skills were reviewed and
     found lacking for this port; none are added.
 - **Consequences:** M7 is complete; the next milestone is M8.
+
+## D66: Several processes in memory with the PMMU; keep a no-MMU build
+
+- **Context:** assessment section 6 left open how to keep more than one
+  user process in core: process slots without an MMU (6a) or the 68030
+  PMMU (6b). The M8 evaluation is in `docs/porting/05-memory-model.md`,
+  "Several processes in memory". M7 chose the A3000 (D63), which has a
+  full 68030 with its PMMU.
+- **Decision:**
+  - Process slots without an MMU are discarded. Lack of protection would
+    be acceptable, but relocatable a.out files, a new exec loader and a
+    `fork` unlike 2.11BSD's cost too much for what they give, and M12
+    would replace them.
+  - The PMMU model is implemented: each process gets its own memory and
+    translation tables mapping it at the same user address, `fork`
+    copies the image and whole-process swapping stays at first. It is
+    the first step of M12, not a separate model.
+  - The current model stays as the no-MMU build. It is the configuration
+    for QEMU `virt` and `make check`, and a supported build for physical
+    hardware without a usable MMU (68EC030 boards and accelerators) or
+    where the PMMU is not wanted.
+- **Consequences:** supersedes D5's "no MMU use" for PMMU boards; D5's
+  model lives on as the no-MMU build. The configuration-time selection
+  (M8) chooses between the two. How the kernel reaches user memory and
+  how the kernel itself is mapped are left to the M8 decision task.
+  `elf2aout` keeps dropping relocations.

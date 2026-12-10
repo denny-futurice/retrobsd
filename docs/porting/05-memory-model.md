@@ -252,3 +252,81 @@ copied into a kernel buffer as 4.4BSD does, `symlink`, `ptrace`, exec
 argument copying, `namei`'s address test), raw I/O, the `proc` address
 fields and `sched`'s one-process rule, `fork`'s use of swap, exec, `brk`,
 stack growth and core dumps, and `ps`, `w` and `pstat`.
+
+## Several processes in memory
+
+Third M8 task: assessment section 6 lists two ways to keep more than one
+user process in core. Since then M7 chose the A3000 under WinUAE (D63),
+which has a full 68030 with its PMMU, and the `uae-pmmu` test shows
+WinUAE raising a format B frame for a PMMU fault (`04-emulators.md`).
+
+### Why
+
+With swap on `md0` (D41) a switch between two user processes copies both
+images: up to 256 KB out and 256 KB in. On a 25 MHz 68030 a `bcopy` of
+that is in the order of 10-30 ms per switch, so pipelines and a shell
+waiting on a child pay it on every context switch. A process that stays
+in core costs only the register switch. Protection matters too: today a
+user program can write the kernel and the vector table.
+
+### Options
+
+| | Slots without an MMU (6a) | PMMU, one table set per process (6b) |
+|---|---|---|
+| Link address | One per slot: relocate at load (`--emit-relocs`, relocations kept by `elf2aout`, applied in `exec`) | Unchanged, every process at `USER_DATA_START` |
+| `fork` | Child shares the parent's slot and they swap against each other; only `exec` takes a free slot | Plain copy into new pages |
+| Growth (`brk`, stack) | Capped by the slot, memory fragments | Pages anywhere |
+| Protection | None | Between processes, and of the kernel |
+| Swapping | Must swap back in to the same slot | Anywhere; whole-process swap can stay at first |
+| Kernel user access | Range check plus `bcopy` per slot | `moves` with fault recovery, or a shared root (below) |
+| Testing | QEMU and WinUAE | WinUAE only (QEMU's 68030 has no PMMU, D25); QEMU's 68040 has an MMU of another format |
+| Hardware | Every 68030, including the 68EC030 | Full 68030 (the A3000) |
+| Toolchain and userland | `elf2aout`, a.out relocations, exec loader | No change |
+| Later virtual memory | A dead end: replaced, not extended | The first step of M12 |
+
+### An intermediate PMMU model
+
+The PMMU option can start small and grow into M12 without the slot
+model's costs:
+1. Give each process its own physical memory (one block of the window's
+   size at first) and its own tables mapping it at `USER_DATA_START`.
+   A switch loads the CPU root pointer and flushes the user ATC entries;
+   `fork` copies the image; whole-process swapping stays for when memory
+   runs out. Binaries, `elf2aout` and the libc do not change.
+2. Then mappings per page: growth without a fixed block, protection of
+   text, then the M12 tasks (page faults, demand paging, page swapping).
+
+Two choices this leaves for the "decide" task:
+- **Kernel access to user memory.** NetBSD sets `TC.SRE`: the kernel runs
+  on its own root and reaches user memory only with `moves`. The
+  alternative is a shared root (`SRE` clear): the kernel is mapped
+  supervisor-only into every process's tables, so a kernel dereference of
+  a user address reaches the current process as today, and only the
+  `copyin`/`copyout` range checks need care. The shared root is the
+  smaller first step; `moves` with fault recovery is required before
+  demand paging, since a kernel access may then fault.
+- **The kernel mapping.** The transparent translation registers (TT0,
+  TT1) bypass the tables with a granularity of 16 MB (address bits
+  31-24). The kernel at 0 and the user window at `0x80000` are in the
+  same 16 MB, so a TT register cannot map one without the other: either
+  the kernel is mapped by the tables (identity, supervisor-only), or the
+  user window moves to a separate 16 MB range, which changes the link
+  address of every user program. On the A3000 the kernel is expected in
+  fast RAM near `0x07000000` (backlog M9), which puts it in another
+  16 MB block from the window anyway.
+
+### Assessment (D66)
+
+- **Slots without an MMU are discarded.** Without protection they would
+  do the job, but the cost is too high for the gain: relocatable a.out
+  files, a new exec loader and `fork` semantics unlike 2.11BSD's, all
+  thrown away by M12. Their only extra reach is the 68EC030.
+- **The PMMU model is implemented** to keep several processes in memory,
+  in the intermediate form above, as the start of M12 rather than a
+  separate model. Its tests run on WinUAE.
+- **The current model stays as the no-MMU build**: one process in core,
+  whole-process swapping. It is the configuration for QEMU `virt` (no
+  PMMU on its 68030) and `make check`, and a supported build for physical
+  hardware without a usable MMU (68EC030 boards and accelerators) or where
+  the PMMU is not wanted. This is the case for the configuration-time
+  selection in the next task.

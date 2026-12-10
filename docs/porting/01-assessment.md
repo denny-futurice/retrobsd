@@ -97,6 +97,8 @@ Today one user process is in core: every process runs in the fixed window
 `USER_DATA_START`-`USER_DATA_END` and a switch swaps whole processes (D5).
 Swap to RAM (D41, M4) makes those switches cheap without changing the model.
 Two ways to go further are recorded here; the choice is an M8 evaluation task.
+Decided in D66: 6a is discarded, 6b is implemented (M12), and the
+current model stays as the no-MMU build.
 
 ### 6a. Process slots without an MMU
 
