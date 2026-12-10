@@ -760,13 +760,17 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       PDP-11 `/usr/src` tree imported in one commit at patch level 500
       (no per-patch history); noted in `CLAUDE.md` and
       `docs/porting/README.md`
-- [ ] Inventory what assumes the current model, with file and line: the
+- [x] Inventory what assumes the current model, with file and line: the
       fixed user window (`machparam.h`, `kernel.ld`, `src/elf32-m68k.ld`,
       `elf2aout`), `u`/`u0` at a fixed address, swapping (`vm_swap.c`,
       `vm_sched.c`, `swapin`/`swapout`, `md` swap), `fork`, the exec
       loaders, `brk`/`sbrk` and `MAXMEM`, `growstack`, the user address
       checks (`baduaddr`, `useracc`, `copyin`/`copyout`), `ptrace`,
       `/dev/mem`, and the context switch. Record it under `docs/porting/`
+      Done: `docs/porting/05-memory-model.md`. Besides the window, the
+      kernel uses user pointers as kernel pointers (`uiomove`, `ioctl`,
+      raw I/O, `ptrace`), `proc` addresses mean core or swap by `SLOAD`,
+      and `fork` goes through swap.
 - [ ] Study how the references split machine-independent code from the
       memory model: 2.11BSD (PDP-11 segmentation), 4.4BSD's `pmap`
       interface and NetBSD's `pmap_motorola.c` for the 68030. Find the
