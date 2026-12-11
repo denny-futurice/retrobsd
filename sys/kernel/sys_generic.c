@@ -176,7 +176,8 @@ ioctl()
         long    cmd;
         caddr_t cmarg;
     } *uap;
-    u_int com;
+    u_int com, size;
+    long data[(IOCPARM_MASK + 1) / sizeof(long)];
 
     uap = (struct a *)u.u_arg;
     fp = getf(uap->fdes);
@@ -187,14 +188,23 @@ ioctl()
         return;
     }
     com = (u_int) uap->cmd;
-    if (com & (IOC_IN | IOC_OUT)) {
-        /* Check user address. */
-        u_int nbytes = (com & ~(IOC_INOUT | IOC_VOID)) >> 16;
-        if (baduarange (uap->cmarg, nbytes)) {
-            u.u_error = EFAULT;
-            return;
-        }
-    }
+
+    /*
+     * Copy the parameter into the kernel, as 2.11BSD does: drivers get a
+     * kernel pointer and never touch user memory.
+     */
+    size = (com >> 16) & IOCPARM_MASK;
+    if (com & IOC_IN) {
+        if (size) {
+            u.u_error = copyin (uap->cmarg, (caddr_t) data, size);
+            if (u.u_error)
+                return;
+        } else
+            *(caddr_t *) data = uap->cmarg;
+    } else if ((com & IOC_OUT) && size) {
+        bzero ((caddr_t) data, size);
+    } else if (com & IOC_VOID)
+        *(caddr_t *) data = uap->cmarg;
 
     switch (com) {
     case FIOCLEX:
@@ -204,19 +214,25 @@ ioctl()
         u.u_pofile[uap->fdes] &= ~UF_EXCLOSE;
         return;
     case FIONBIO:
-        u.u_error = fset (fp, FNONBLOCK, *(int*) uap->cmarg);
+        u.u_error = fset (fp, FNONBLOCK, *(int*) data);
         return;
     case FIOASYNC:
-        u.u_error = fset (fp, FASYNC, *(int*) uap->cmarg);
+        u.u_error = fset (fp, FASYNC, *(int*) data);
         return;
     case FIOSETOWN:
-        u.u_error = fsetown (fp, *(int*) uap->cmarg);
+        u.u_error = fsetown (fp, *(int*) data);
         return;
     case FIOGETOWN:
-        u.u_error = fgetown (fp, (int*) uap->cmarg);
-        return;
+        u.u_error = fgetown (fp, (int*) data);
+        break;
+    default:
+        u.u_error = (*Fops[fp->f_type]->fo_ioctl) (fp, com, (caddr_t) data);
+        break;
     }
-    u.u_error = (*Fops[fp->f_type]->fo_ioctl) (fp, com, uap->cmarg);
+
+    /* Copy any result back to the user. */
+    if (u.u_error == 0 && (com & IOC_OUT) && size)
+        u.u_error = copyout ((caddr_t) data, uap->cmarg, size);
 }
 
 int nselcoll;
