@@ -110,6 +110,8 @@
 #        libmem   the per-process limit is the user window (D46): a 160 KB
 #                 program runs, sbrk stops at the stack with ENOMEM, a full
 #                 window survives fork, an a.out too big for it gets ENOMEM
+#        libexecargs exec copies argv and envp with copyin (M8): EFAULT for
+#                 a pointer outside the user region
 #        userland the top-level make: tools, kernel, userland and sdcard.img
 #                 (D45); every manifest file exists, fsutil --check is clean
 #        userland-e2e
@@ -176,7 +178,7 @@ expected() {
     kernel) echo "panic: No root filesystem found!" ;;
     rootfs) echo "rootfs ok: end of /etc/motd" ;;
     swap|mdswap) echo "swap ok" ;;
-    libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem) echo "$1 ok" ;;
+    libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem|libexecargs) echo "$1 ok" ;;
     uae-*) echo "$1 ok" ;;
     esac
 }
@@ -654,7 +656,7 @@ run_test() {
     [ "$name" = mdswap ] && { run_mdswap; return; }
     [ "$name" = userland ] && { run_userland; return; }
     case $name in userland-e2e|basic) run_console $name; return ;; esac
-    case $name in libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem) run_libc $name; return ;; esac
+    case $name in libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem|libexecargs) run_libc $name; return ;; esac
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
@@ -750,7 +752,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel rootfs swap mdswap \
-        libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem userland userland-e2e basic \
+        libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr}; do
     run_test "$t" || status=1
 done
