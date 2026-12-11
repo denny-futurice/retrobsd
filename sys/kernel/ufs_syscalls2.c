@@ -49,7 +49,7 @@ statfs()
     register struct nameidata *ndp = &nd;
     struct  mount   *mp;
 
-    NDINIT (ndp, LOOKUP, FOLLOW, uap->path);
+    NDINIT (ndp, LOOKUP, FOLLOW, UIO_USERSPACE, uap->path);
     ip = namei(ndp);
     if (! ip)
         return;
@@ -265,7 +265,7 @@ utimes()
         if (u.u_error)
             return;
     }
-    NDINIT (ndp, LOOKUP, FOLLOW, uap->fname);
+    NDINIT (ndp, LOOKUP, FOLLOW, UIO_USERSPACE, uap->fname);
     if ((ip = namei(ndp)) == NULL)
         return;
     vattr.va_atime = tv[0].tv_sec;

@@ -113,7 +113,7 @@ execve()
     struct exec_params eparam;
 
     DEBUG("execve ('%s', ['%s', '%s', ...])\n", uap->fname, uap->argp[0], uap->argp[1]);
-    NDINIT (ndp, LOOKUP, FOLLOW, uap->fname);
+    NDINIT (ndp, LOOKUP, FOLLOW, UIO_USERSPACE, uap->fname);
     ip = namei (ndp);
     if (ip == NULL) {
         DEBUG("execve: file '%s' not found\n", uap->fname);

@@ -210,16 +210,12 @@ namei (struct nameidata *ndp)
     if (flag == DELETE || lockparent)
         docache = 0;
     /*
-     * Copy the name into the buffer.  Names come from user space, except
-     * the interpreter name (exec_script.c) and the core file name
-     * (kern_sig.c), which are kernel buffers.
+     * Copy the name into the buffer.
      */
-    if (! baduaddr (ndp->ni_dirp))
+    if (ndp->ni_segflg == UIO_USERSPACE)
         error = copyinstr (ndp->ni_dirp, path, MAXPATHLEN, (u_int*) 0);
-    else if (! badkaddr (ndp->ni_dirp))
-        error = copystr (ndp->ni_dirp, path, MAXPATHLEN, (u_int*) 0);
     else
-        error = EFAULT;
+        error = copystr (ndp->ni_dirp, path, MAXPATHLEN, (u_int*) 0);
     if (error) {
         u.u_error = error;
         goto retNULL;

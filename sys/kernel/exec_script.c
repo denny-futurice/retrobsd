@@ -59,6 +59,7 @@ exec_script_check(struct exec_params *epp)
         return ENOEXEC;
     bzero(&nd, sizeof nd);
     ndp = &nd;
+    ndp->ni_segflg = UIO_SYSSPACE;
     ndp->ni_dirp = cp;
     while (*cp && *cp != ' ')
         cp++;

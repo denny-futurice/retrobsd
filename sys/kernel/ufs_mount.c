@@ -32,7 +32,7 @@ getmdev (dev_t *pdev, caddr_t fname)
 
     if (!suser())
         return (u.u_error);
-    NDINIT (ndp, LOOKUP, FOLLOW, fname);
+    NDINIT (ndp, LOOKUP, FOLLOW, UIO_USERSPACE, fname);
     ip = namei(ndp);
     if (ip == NULL) {
         if (u.u_error == ENOENT)
@@ -86,7 +86,7 @@ smount()
     u.u_error = getmdev (&dev, uap->fspec);
     if (u.u_error)
         return;
-    NDINIT (ndp, LOOKUP, FOLLOW, uap->freg);
+    NDINIT (ndp, LOOKUP, FOLLOW, UIO_USERSPACE, uap->freg);
     if ((ip = namei(ndp)) == NULL)
         return;
     if ((ip->i_mode&IFMT) != IFDIR) {

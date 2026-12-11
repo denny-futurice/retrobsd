@@ -19,6 +19,7 @@
  */
 struct nameidata {
     caddr_t ni_dirp;        /* pathname pointer */
+    enum uio_seg ni_segflg; /* address space of ni_dirp */
     short   ni_nameiop;     /* see below */
     short   ni_error;       /* error return if any */
     off_t   ni_endoff;      /* end of useful stuff in directory */
@@ -40,8 +41,9 @@ struct nameidata {
 #define FOLLOW      0x40    /* follow symbolic links */
 #define NOFOLLOW    0x0     /* don't follow symbolic links (pseudo) */
 
-#define NDINIT(ndp,op,flags,namep) {\
+#define NDINIT(ndp,op,flags,segflg,namep) {\
     (ndp)->ni_nameiop = op | flags; \
+    (ndp)->ni_segflg = segflg; \
     (ndp)->ni_dirp = namep; }
 
 /*
