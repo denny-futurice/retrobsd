@@ -799,7 +799,7 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       implemented, as the first step of M12; the current model stays as
       the no-MMU build, for QEMU and for physical hardware without a
       usable MMU.
-- [ ] Decide whether one codebase with a configuration-time memory model
+- [x] Decide whether one codebase with a configuration-time memory model
       is feasible: the selection mechanism (a kconfig option and
       `files.kconf` entries, `machparam.h`), the kernel and userland
       impact (whether the same a.out binaries and link address work under
@@ -809,15 +809,29 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       separate roots (D67): the supervisor tables (a fixed kernel virtual
       address on the fastest RAM, cached per page) against TT0/TT1, and
       the effect on the kernel link address of each build (see
-      `05-memory-model.md`, "The kernel's own address space"). Record the decision with the implementation tasks
-      below adjusted to it, or drop them if it is not feasible
-- [ ] Put the current model behind the chosen interface with no change in
-      behaviour; `make check` passes unchanged
-- [ ] Add the configuration-time selection, with the current model as
-      the default; a second configuration builds with the virtual memory
-      model as a stub
-- [ ] Build both configurations in `make check` (the virtual memory one
-      build-only until it is implemented)
+      `05-memory-model.md`, "The kernel's own address space"). Record the
+      decision with the implementation tasks below adjusted to it, or
+      drop them if it is not feasible.
+      Done: feasible, D68. A kconfig option per model (`MMU_NONE`,
+      `PMMU_68030`), one configuration directory per board and model;
+      the PMMU kernel is linked at 0 and mapped by the supervisor tables
+      as NetBSD/amiga does, without TT0/TT1; the same user binaries run
+      under both.
+- [ ] Put the current model behind the chosen interface (D68) with no
+      change in behaviour: the user access routines (`copyin`,
+      `copyout`, `copyinstr`, `fu*`/`su*`, `uiomove` honouring
+      `uio_segflg`) and the address space operations of the
+      `05-memory-model.md` sketch, as macros or inline functions over
+      today's code. Route the inventory's direct user dereferences
+      through them. `make check` passes unchanged; compare the `virt`
+      kernel's `size` before and after and account for any growth
+- [ ] Add the configuration-time selection (D68): the `MMU_NONE` and
+      `PMMU_68030` options, the model files `optional` on them in
+      `files.kconf`, a `machparam.h` error unless exactly one is set,
+      `MMU_NONE` in `sys/m68k/virt/Config`, and a build-only
+      `sys/m68k/virt-pmmu/` configuration with the PMMU model as a stub
+- [ ] Build both configurations in `make check` (the PMMU one
+      build-only until M12 runs it on WinUAE)
 - [ ] Plan the virtual memory implementation (68030 PMMU `pmap`, page
       tables, page faults, protection, then demand paging and swapping
       pages) as tasks in M12, tested on the M7 platform

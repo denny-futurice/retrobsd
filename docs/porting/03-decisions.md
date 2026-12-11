@@ -1556,3 +1556,44 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   The user window can stay at `0x80000` in both builds. How the
   supervisor space itself is mapped (tables or TT0/TT1, and the kernel
   link address) is left to the M8 decide task.
+
+## D68: One codebase, memory model chosen at configuration time
+
+- **Context:** D66 keeps the no-MMU model and adds a PMMU model; D67
+  gives the PMMU model separate supervisor and user roots. M8 asks
+  whether one codebase can build both, selected at configuration time,
+  and how the PMMU kernel itself is mapped. NetBSD/amiga's start-up was
+  read in the `docs/NetBSD` submodule (`netbsd-10`); see
+  `docs/porting/05-memory-model.md`, "The kernel's own address space".
+- **Decision:**
+  - **Selection.** One kconfig option per model: `MMU_NONE` or
+    `PMMU_68030` (a later `PMMU_68040` fits the same scheme). An option
+    without a value both defines `-D<name>` and satisfies `optional
+    <name>` in `files.kconf`, so model files are selected there.
+    `machparam.h` stops the build unless exactly one is set. Each board
+    and model pair is its own configuration directory, since kconfig
+    writes the Makefile there; until the A3000 exists a build-only
+    `sys/m68k/virt-pmmu/` holds the PMMU stub.
+  - **Kernel mapping.** As NetBSD/amiga: the PMMU kernel stays linked
+    at 0 and is mapped by the supervisor tables onto the RAM the loader
+    chose (the fastest on the machine), cached. Start-up runs
+    position-independent until translation is on. Chip RAM and devices
+    are mapped through the tables, cache-inhibited. TT0 and TT1 are not
+    used: one cache setting per 16 MB block cannot cover both the kernel
+    and the Amiga's chip and device block.
+  - **Userland.** The same a.out binaries run under both models, linked
+    at `USER_DATA_START` (`0x80000`).
+  - **Cost.** The interface is macros or inline functions over today's
+    code in the no-MMU build. Its kernel size is compared before and
+    after; the only growth expected is from the direct user
+    dereferences that now go through the access routines.
+  - **Testing.** The no-MMU build keeps running in `make check` on QEMU.
+    The PMMU build is build-only there until M12, which runs it on
+    WinUAE.
+  - **68040.** The interface stays MMU-neutral; each MMU type has its
+    own `pmap` file.
+- **Consequences:** the M8 implementation tasks are adjusted to this.
+  The no-MMU build of a board links the kernel where that board has RAM
+  for it; the PMMU build links at 0 on every board. The kernel's direct
+  user dereferences go through the user access routines (D67) in both
+  builds.

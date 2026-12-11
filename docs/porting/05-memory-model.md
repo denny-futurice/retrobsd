@@ -304,7 +304,7 @@ The kernel's own address space:
   recovery, which demand paging needs anyway. The rejected alternative
   was a shared root (`SRE` clear, the kernel mapped into every process's
   tables), a smaller first step but one that M12 would replace.
-- **The kernel mapping (open, for the "decide" task).** With separate
+- **The kernel mapping (D68).** With separate
   roots the user window can stay at `0x80000`: a supervisor access
   never reaches a user mapping. What is left is how the supervisor
   space is mapped:
@@ -323,6 +323,22 @@ The kernel's own address space:
     address until translation is on (check NetBSD Amiga's `locore`), and
     the no-MMU build, which runs at a physical address, may then use a
     different kernel link address.
+  - NetBSD/amiga (`docs/NetBSD`, `netbsd-10`) links the kernel at
+    virtual 0 (`amiga/include/param.h` `KERNBASE`, `TEXTADDR` in
+    `amiga/conf/Makefile.amiga`). `loadbsd` puts it anywhere in fast
+    RAM; the start-up code runs PC-relative, with `%a5` as the load
+    base (`amiga/amiga/locore.s` `RELOC`, `start`). `start_c` builds
+    the supervisor tables and maps chip RAM, the CIAs, the custom chips
+    and Zorro II space through them (`amiga/amiga/amiga_init.c`
+    `CHIPMEMADDR`, `CIAADDR`, `CUSTOMADDR`, `ZTWOROMADDR`). TT registers
+    are used only on the DraCo. The 68030 `TC` is `0x82d08b00`: `SRE`,
+    8 KB pages, 8-bit A and 11-bit B levels. The code that turns the MMU
+    on is copied to chip RAM at its link address, so it runs at the same
+    address before and after (`LMMUenable_start`).
+  - Decided: as NetBSD/amiga. The PMMU kernel stays linked at 0 and is
+    mapped by the supervisor tables onto the RAM the loader chose,
+    cached; chip RAM and devices are mapped through the tables,
+    cache-inhibited; TT0 and TT1 are not used.
 
 ### Assessment (D66)
 
