@@ -825,9 +825,12 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       today's code. Route the inventory's direct user dereferences
       through them. `make check` passes unchanged; compare the `virt`
       kernel's `size` before and after and account for any growth
-- [ ] Add the configuration-time selection (D68): the `MMU_NONE` and
-      `PMMU_68030` options, the model files `optional` on them in
-      `files.kconf`, a `machparam.h` error unless exactly one is set,
+- [ ] Add the configuration-time selection (D68, D69): the `MMU_NONE`
+      and `PMMU_68030` options, the model files `optional` on them in
+      `files.kconf`; kconfig derives the compiler's `-mcpu` from the
+      `cpu` line (replacing the fixed `-mcpu=68030` in `Makefile.kconf`)
+      and accepts `cpu` names in `optional`; `machparam.h` stops the
+      build unless exactly one model is set and it is valid for the CPU;
       `MMU_NONE` in `sys/m68k/virt/Config`, and a build-only
       `sys/m68k/virt-pmmu/` configuration with the PMMU model as a stub
 - [ ] Build both configurations in `make check` (the PMMU one
@@ -858,7 +861,10 @@ console, clock and probing are per-board.
       reports pass or fail and exits. If feasible, add it to `make check`
       for single-purpose board tests (CPU state, fault frames, PMMU
       probes, drivers); it may replace the GDB-loaded `uae-*` tests (D62)
-- [ ] Add `sys/m68k/a3000/` with its `Config`, linker script and memory
+- [ ] Add the A3000 board directory `sys/m68k/a3000/` (board sources,
+      linker scripts) and its build configurations (D69), at least
+      `sys/m68k/a3000-030/` (`PMMU_68030`; a no-MMU build may follow),
+      with their `Config`, and the memory
       map: where the kernel, the vectors (VBR) and the user window go in
       the board's RAM, and the devices' register ranges. Chip RAM is at 0
       (up to 2 MB) and motherboard fast RAM fills down from `0x07FFFFFF`
@@ -1080,7 +1086,9 @@ code per-board, so these add a board rather than change the kernel.
 
 ### Amiga 1200 with Gayle IDE (second board, D63)
 
-- [ ] Add `sys/m68k/a1200/` for an A1200 with a full 68030 (PMMU) and a
+- [ ] Add the board directory `sys/m68k/a1200/` and its build
+      configurations (D69), a no-MMU one (68EC030 accelerators) and a
+      `PMMU_68030` one, for an A1200 with a 68030 and a
       68881/68882 in WinUAE (`chipset_compatible=A1200`); a real machine
       needs a 68030 accelerator board. Memory map: chip RAM at 0 (2 MB),
       fast RAM from the accelerator; Gayle's ID at `0xDE1000` reads `$D1`
@@ -1093,8 +1101,20 @@ code per-board, so these add a board rather than change the kernel.
       `wdc_amiga.c`, with root from a UAE hardfile; RDB partitions are
       shared with the A3000 (M10)
 - [ ] Validate the A1200's cache-inhibit set-up: without Fat Gary,
-      decide whether chip RAM and I/O are inhibited through `CIIN`
-      (accelerator dependent) or the PMMU's transparent translation
+      decide how chip RAM and I/O are cache-inhibited: through `CIIN`
+      (accelerator dependent) in the no-MMU build, through the PMMU
+      tables in the PMMU build (D68)
+
+### 68040 (D69)
+
+- [ ] 68040 build configurations: `cpu "M68040"` with `MMU_NONE`, and a
+      `PMMU_68040` model (`movec` URP/SRP, three-level tables, `pflush`
+      and `ptest` forms, `cinv`/`cpush`, the format 7 access error
+      frame), for example `sys/m68k/a3000-040/`
+- [ ] Integrate the 68040 floating point support package (FPSP) for the
+      68881 instructions the 68040 does not implement, so the same
+      userland runs on both CPUs; check NetBSD's `m68k/fpsp` first (D52;
+      Motorola's own licence, the notice in `copyright.s` must be kept)
 
 ### Atari TT030 (deferred with Hatari, D61)
 

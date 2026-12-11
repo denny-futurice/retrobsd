@@ -19,7 +19,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 - **Memory models (D66):** the current no-MMU model (fixed user region, whole-process swapping as
   on PIC32) stays as the no-MMU build for QEMU and MMU-less hardware; several processes in memory
   come with the 68030 PMMU (M12, tested on WinUAE), with separate supervisor and user roots (D67).
-  The model is a kconfig option, `MMU_NONE` or `PMMU_68030` (D68). Target is big-endian.
+  The model is a kconfig option, `MMU_NONE` or `PMMU_68030` (D68); a board can have several
+  build configurations, one directory per board, CPU and model (D69). Target is big-endian.
 - **Bring-up platform (D63):** WinUAE, first board the Amiga 3000 (Fat Gary, Ramsey, SDMAC and
   WD33C93 SCSI, RF5C01 clock); an A1200 with a full 68030 and Gayle IDE is a later second board.
   The Atari TT030 is deferred with Hatari (D61). Keep board code per-board in `sys/m68k/<board>/`

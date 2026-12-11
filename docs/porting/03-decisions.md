@@ -1597,3 +1597,38 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   for it; the PMMU build links at 0 on every board. The kernel's direct
   user dereferences go through the user access routines (D67) in both
   builds.
+- **Amended by D69:** build directories are per board, CPU and model;
+  kconfig derives `-mcpu` from `cpu` and selects files by CPU.
+
+## D69: Several CPU and memory model builds per board
+
+- **Context:** a board must be buildable for more than one CPU and
+  memory model, for example an A1200 no-MMU and 68030 build, or an A3000
+  68030 and 68040 build. One kernel binary for several CPUs is not
+  required; each is a build-time choice. D68 gave one configuration
+  directory per board and model, but `Makefile.kconf` passes a fixed
+  `-mcpu=68030` (the `cpu` line only adds `-DM68030`), `files.kconf`
+  cannot select files by CPU, and CPU-specific code is not only the MMU
+  (caches: `CACR` against `cinv`/`cpush`; exception frames such as the
+  68040's format 7; FPU state).
+- **Decision:** amends D68:
+  - A board has one source directory, `sys/m68k/<board>/` (board
+    sources, linker scripts), and one build directory per CPU and model,
+    `sys/m68k/<board>-<variant>/` with its `Config`, for example
+    `a3000-030`, `a3000-040`, `a1200-nommu`. The `ldscript` line already
+    names scripts relative to `sys/m68k`.
+  - kconfig derives the compiler's `-mcpu` from the `cpu` line; the
+    fixed flag in `Makefile.kconf` goes.
+  - kconfig's `optional` also matches `cpu` names, so CPU-specific files
+    are selected in `files.kconf` as model files are.
+  - `machparam.h` stops the build on an invalid pair: the 68030 takes
+    `MMU_NONE` or `PMMU_68030`, the 68EC030 only `MMU_NONE`, the 68040
+    `MMU_NONE` or `PMMU_68040`. The 68LC040 and 68EC040 have no FPU and
+    stay excluded (D12).
+  - The 68040's FPU lacks some 68881 instructions (`fsin` and others).
+    Integrating Motorola's FPSP, so that one userland runs on both CPUs,
+    is wanted but deferred; it and the 68040 builds are M18 tasks.
+- **Consequences:** the M8 selection task includes the kconfig changes.
+  The A3000 (M9) and A1200 (M18) tasks name board and build directories.
+  The QEMU `virt` directory keeps its name until a second build of it
+  exists; `virt-pmmu` follows the new scheme.
