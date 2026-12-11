@@ -666,3 +666,20 @@ int copyin (caddr_t from, caddr_t to, u_int nbytes)
     bcopy(from, to, nbytes);
     return 0;
 }
+
+int
+fubyte(caddr_t addr)
+{
+    if (baduaddr(addr))
+        return -1;
+    return *(u_char *) addr;
+}
+
+int
+subyte(caddr_t addr, int byte)
+{
+    if (baduaddr(addr))
+        return -1;
+    *addr = byte;
+    return 0;
+}

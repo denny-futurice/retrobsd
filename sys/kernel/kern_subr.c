@@ -29,10 +29,19 @@ uiomove (caddr_t cp, u_int n, struct uio *uio)
         }
         if (cnt > n)
             cnt = n;
-        if (uio->uio_rw == UIO_READ)
-            bcopy ((caddr_t) cp, iov->iov_base, cnt);
-        else
-            bcopy (iov->iov_base, (caddr_t) cp, cnt);
+        if (uio->uio_segflg == UIO_USERSPACE) {
+            if (uio->uio_rw == UIO_READ)
+                error = copyout (cp, iov->iov_base, cnt);
+            else
+                error = copyin (iov->iov_base, cp, cnt);
+            if (error)
+                break;
+        } else {
+            if (uio->uio_rw == UIO_READ)
+                bcopy ((caddr_t) cp, iov->iov_base, cnt);
+            else
+                bcopy (iov->iov_base, (caddr_t) cp, cnt);
+        }
         iov->iov_base += cnt;
         iov->iov_len -= cnt;
         uio->uio_resid -= cnt;
@@ -60,7 +69,11 @@ again:
         uio->uio_iov++;
         goto again;
     }
-    *iov->iov_base = c;
+    if (uio->uio_segflg == UIO_USERSPACE) {
+        if (subyte (iov->iov_base, c) < 0)
+            return (EFAULT);
+    } else
+        *iov->iov_base = c;
 
     iov->iov_base++;
     iov->iov_len--;
@@ -90,7 +103,12 @@ again:
             return (-1);
         goto again;
     }
-    c = (u_char) *iov->iov_base;
+    if (uio->uio_segflg == UIO_USERSPACE) {
+        c = fubyte (iov->iov_base);
+        if (c < 0)
+            return (-1);
+    } else
+        c = (u_char) *iov->iov_base;
 
     iov->iov_base++;
     iov->iov_len--;
@@ -105,12 +123,14 @@ again:
 int
 uiofmove(caddr_t cp, int n, struct uio *uio, struct iovec *iov)
 {
-    if (uio->uio_rw == UIO_READ) {
-        /* From kernel to user. */
-        bcopy(cp, iov->iov_base, n);
-    } else {
-        /* From user to kernel. */
-        bcopy(iov->iov_base, cp, n);
+    if (uio->uio_segflg == UIO_USERSPACE) {
+        if (uio->uio_rw == UIO_READ)
+            return copyout(cp, iov->iov_base, n);
+        return copyin(iov->iov_base, cp, n);
     }
+    if (uio->uio_rw == UIO_READ)
+        bcopy(cp, iov->iov_base, n);
+    else
+        bcopy(iov->iov_base, cp, n);
     return(0);
 }

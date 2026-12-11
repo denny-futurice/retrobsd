@@ -79,7 +79,7 @@ int exec_aout_check(struct exec_params *epp)
     DEBUG("reading a.out image\n");
     error = rdwri (UIO_READ, epp->ip,
                (caddr_t)epp->data.vaddr, epp->hdr.aout.a_data,
-               sizeof(struct exec) + epp->hdr.aout.a_text, IO_UNIT, 0);
+               sizeof(struct exec) + epp->hdr.aout.a_text, UIO_USERSPACE, IO_UNIT, 0);
     if (error)
         DEBUG("read image returned error=%d\n", error);
     if (error) {

@@ -69,7 +69,7 @@ int exec_check(struct exec_params *epp)
     epp->hdr.sh[0] = '\0';      /* for zero length files */
     error = rdwri (UIO_READ, epp->ip,
                (caddr_t) &epp->hdr, sizeof(epp->hdr),
-               (off_t)0, IO_UNIT, &r);
+               (off_t)0, UIO_SYSSPACE, IO_UNIT, &r);
     if (error)
         return error;
     epp->hdr_len = sizeof(epp->hdr) - r;

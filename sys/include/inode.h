@@ -202,8 +202,9 @@ int closei (struct inode *ip, int flag);
 struct inode *namei (struct nameidata *ndp);
 
 enum uio_rw;
+enum uio_seg;
 int rdwri (enum uio_rw rw, struct inode *ip, caddr_t base, int len,
-    off_t offset, int ioflg, int *aresid);
+    off_t offset, enum uio_seg segflg, int ioflg, int *aresid);
 
 struct uio;
 int rwip (struct inode *ip, struct uio *uio, int ioflag);

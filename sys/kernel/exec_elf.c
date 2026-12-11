@@ -126,7 +126,7 @@ exec_elf_check(struct exec_params *epp)
         printf("can't alloc ph[] sz=%d\n", phsize);
         return ENOEXEC;
     }
-    if ((error = rdwri(UIO_READ, epp->ip, (caddr_t)ph, phsize, epp->hdr.elf.e_phoff, IO_UNIT, 0)) != 0)
+    if ((error = rdwri(UIO_READ, epp->ip, (caddr_t)ph, phsize, epp->hdr.elf.e_phoff, UIO_SYSSPACE, IO_UNIT, 0)) != 0)
         return ENOEXEC;
 
     epp->text.len = epp->data.len = epp->bss.len = epp->stack.len = epp->heap.len = 0;
@@ -189,7 +189,7 @@ exec_elf_check(struct exec_params *epp)
             || ph[i].p_filesz >= ph[i].p_memsz || ph[i].p_filesz <= 0) {
             return ENOEXEC;
         }
-        error = rdwri(UIO_READ, epp->ip, (caddr_t)ph[i].p_vaddr, ph[i].p_filesz, ph[i].p_offset, IO_UNIT, 0);
+        error = rdwri(UIO_READ, epp->ip, (caddr_t)ph[i].p_vaddr, ph[i].p_filesz, ph[i].p_offset, UIO_USERSPACE, IO_UNIT, 0);
     }
 
     exec_clear(epp);

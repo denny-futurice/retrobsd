@@ -130,7 +130,8 @@ const struct fileops inodeops = {
 };
 
 int
-rdwri (enum uio_rw rw, struct inode *ip, caddr_t base, int len, off_t offset, int ioflg, register int *aresid)
+rdwri (enum uio_rw rw, struct inode *ip, caddr_t base, int len, off_t offset,
+    enum uio_seg segflg, int ioflg, register int *aresid)
 {
     struct uio auio;
     struct iovec aiov;
@@ -143,6 +144,7 @@ rdwri (enum uio_rw rw, struct inode *ip, caddr_t base, int len, off_t offset, in
     auio.uio_rw = rw;
     auio.uio_resid = len;
     auio.uio_offset = offset;
+    auio.uio_segflg = segflg;
     error = rwip(ip, &auio, ioflg);
     if (aresid)
         *aresid = auio.uio_resid;

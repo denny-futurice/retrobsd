@@ -330,7 +330,7 @@ symlink()
     if (ip == NULL)
         return;
     u.u_error = rdwri (UIO_WRITE, ip, uap->target, nc, (off_t) 0,
-                IO_UNIT, (int*) 0);
+                UIO_USERSPACE, IO_UNIT, (int*) 0);
     /* handle u.u_error != 0 */
     iput(ip);
 }
@@ -480,7 +480,7 @@ readlink()
         goto out;
     }
     u.u_error = rdwri (UIO_READ, ip, uap->buf, uap->count, (off_t) 0,
-                IO_UNIT, &resid);
+                UIO_USERSPACE, IO_UNIT, &resid);
 out:
     iput(ip);
     u.u_rval = uap->count - resid;
@@ -1019,7 +1019,7 @@ rename()
             dp->i_flag |= ICHG;
             error = rdwri (UIO_READ, xp, (caddr_t) &dirbuf,
                     sizeof(struct dirtemplate), (off_t) 0,
-                    IO_UNIT, (int*) 0);
+                    UIO_SYSSPACE, IO_UNIT, (int*) 0);
 
             if (error == 0) {
                 if (dirbuf.dotdot_namlen != 2 ||
@@ -1032,7 +1032,7 @@ rename()
                         (caddr_t) &dirbuf,
                         sizeof(struct dirtemplate),
                         (off_t) 0,
-                        IO_UNIT | IO_SYNC, (int*) 0);
+                        UIO_SYSSPACE, IO_UNIT | IO_SYNC, (int*) 0);
                     cacheinval(dp);
                 }
             }
@@ -1181,7 +1181,7 @@ mkdir()
     dirtemplate.dot_ino = ip->i_number;
     dirtemplate.dotdot_ino = dp->i_number;
     u.u_error = rdwri (UIO_WRITE, ip, (caddr_t) &dirtemplate,
-        sizeof (dirtemplate), (off_t) 0, IO_UNIT | IO_SYNC, (int*) 0);
+        sizeof (dirtemplate), (off_t) 0, UIO_SYSSPACE, IO_UNIT | IO_SYNC, (int*) 0);
     if (u.u_error) {
         dp->i_nlink--;
         dp->i_flag |= ICHG;

@@ -920,7 +920,7 @@ direnter(struct inode *ip, struct nameidata *ndp)
         ndp->ni_dent.d_reclen = DIRBLKSIZ;
         error = rdwri (UIO_WRITE, dp, (caddr_t)&ndp->ni_dent,
                 newentrysize, ndp->ni_offset,
-                IO_UNIT|IO_SYNC, (int *)0);
+                UIO_SYSSPACE, IO_UNIT|IO_SYNC, (int *)0);
         dp->i_size = roundup(dp->i_size, DIRBLKSIZ);
         iput(dp);
         return (error);
@@ -1027,7 +1027,7 @@ dirremove (struct nameidata *ndp)
         ndp->ni_dent.d_ino = 0;
         (void) rdwri (UIO_WRITE, dp, (caddr_t) &ndp->ni_dent,
                 (int) DIRSIZ(&ndp->ni_dent), ndp->ni_offset,
-                IO_UNIT | IO_SYNC, (int*) 0);
+                UIO_SYSSPACE, IO_UNIT | IO_SYNC, (int*) 0);
     } else {
         /*
          * Collapse new free space into previous entry.
@@ -1053,7 +1053,7 @@ dirrewrite(struct inode *dp, struct inode *ip, struct nameidata *ndp)
     ndp->ni_dent.d_ino = ip->i_number;
     u.u_error = rdwri (UIO_WRITE, dp, (caddr_t) &ndp->ni_dent,
             (int) DIRSIZ(&ndp->ni_dent), ndp->ni_offset,
-            IO_UNIT | IO_SYNC, (int*) 0);
+            UIO_SYSSPACE, IO_UNIT | IO_SYNC, (int*) 0);
     iput(dp);
 }
 
@@ -1077,7 +1077,7 @@ dirempty (struct inode *ip, ino_t parentino)
 
     for (off = 0; off < ip->i_size; off += dp->d_reclen) {
         error = rdwri (UIO_READ, ip, (caddr_t) dp, MINDIRSIZ,
-            off, IO_UNIT, &count);
+            off, UIO_SYSSPACE, IO_UNIT, &count);
         /*
          * Since we read MINDIRSIZ, residual must
          * be 0 unless we're at end of file.
@@ -1136,7 +1136,7 @@ checkpath (struct inode *source, struct inode *target)
         }
         error = rdwri (UIO_READ, ip, (caddr_t) &dirbuf,
                 sizeof(struct dirtemplate), (off_t) 0,
-                IO_UNIT, (int*) 0);
+                UIO_SYSSPACE, IO_UNIT, (int*) 0);
         if (error != 0)
             break;
         if (dirbuf.dotdot_namlen != 2 ||

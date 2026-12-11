@@ -85,6 +85,7 @@ read()
     auio.uio_iov = &aiov;
     auio.uio_iovcnt = 1;
     auio.uio_rw = UIO_READ;
+    auio.uio_segflg = UIO_USERSPACE;
     rwuio (&auio);
 }
 
@@ -106,6 +107,7 @@ readv()
     auio.uio_iov = aiov;
     auio.uio_iovcnt = uap->iovcnt;
     auio.uio_rw = UIO_READ;
+    auio.uio_segflg = UIO_USERSPACE;
     u.u_error = copyin ((caddr_t)uap->iovp, (caddr_t)aiov,
         uap->iovcnt * sizeof (struct iovec));
     if (u.u_error)
@@ -130,6 +132,7 @@ write()
     auio.uio_iov = &aiov;
     auio.uio_iovcnt = 1;
     auio.uio_rw = UIO_WRITE;
+    auio.uio_segflg = UIO_USERSPACE;
     aiov.iov_base = uap->cbuf;
     aiov.iov_len = uap->count;
     rwuio (&auio);
@@ -153,6 +156,7 @@ writev()
     auio.uio_iov = aiov;
     auio.uio_iovcnt = uap->iovcnt;
     auio.uio_rw = UIO_WRITE;
+    auio.uio_segflg = UIO_USERSPACE;
     u.u_error = copyin ((caddr_t)uap->iovp, (caddr_t)aiov,
         uap->iovcnt * sizeof (struct iovec));
     if (u.u_error)

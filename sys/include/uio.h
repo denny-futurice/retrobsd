@@ -51,11 +51,18 @@ struct iovec {
 
 enum    uio_rw { UIO_READ, UIO_WRITE };
 
+/* Segment flag values: where iov_base points. */
+enum    uio_seg {
+    UIO_USERSPACE,      /* user memory, reached through copyin/copyout */
+    UIO_SYSSPACE,       /* kernel memory */
+};
+
 struct uio {
     struct  iovec *uio_iov;
     int     uio_iovcnt;
     off_t   uio_offset;
     u_int   uio_resid;
+    enum    uio_seg uio_segflg;
     enum    uio_rw uio_rw;
 };
 

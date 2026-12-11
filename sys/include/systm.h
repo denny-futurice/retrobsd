@@ -153,6 +153,13 @@ int copyin (const caddr_t from, caddr_t to, u_int nbytes);
 int copyinstr (caddr_t from, caddr_t to, u_int maxlength, u_int *lencopied);
 
 /*
+ * Fetch or store one byte of user memory.  fubyte() returns the byte, or
+ * -1 if the address is bad; subyte() returns 0, or -1 if it is bad.
+ */
+int fubyte (caddr_t addr);
+int subyte (caddr_t addr, int byte);
+
+/*
  * Check if gid is a member of the group set.
  */
 int groupmember (gid_t gid);
