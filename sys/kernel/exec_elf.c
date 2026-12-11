@@ -163,7 +163,8 @@ exec_elf_check(struct exec_params *epp)
     /*
      * Save arglist
      */
-    exec_save_args(epp);
+    if ((error = exec_save_args(epp)) != 0)
+        return error;
 
     /*
      * Establish memory

@@ -310,11 +310,11 @@ symlink()
     tp = uap->target;
     nc = 0;
     for (;;) {
-        if (baduaddr (tp)) {
+        c = fubyte (tp);
+        if (c < 0) {
             u.u_error = EFAULT;
             return;
         }
-        c = (u_char) *tp;
         if (c == 0)
             break;
         tp++;

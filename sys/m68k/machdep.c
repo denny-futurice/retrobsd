@@ -683,3 +683,12 @@ subyte(caddr_t addr, int byte)
     *addr = byte;
     return 0;
 }
+
+int
+suword(caddr_t addr, int word)
+{
+    if (baduarange(addr, sizeof(int)))
+        return -1;
+    *(int *) addr = word;
+    return 0;
+}

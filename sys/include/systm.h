@@ -159,6 +159,9 @@ int copyinstr (caddr_t from, caddr_t to, u_int maxlength, u_int *lencopied);
 int fubyte (caddr_t addr);
 int subyte (caddr_t addr, int byte);
 
+/* Store one int in user memory: 0, or -1 if the address is bad. */
+int suword (caddr_t addr, int word);
+
 /*
  * Check if gid is a member of the group set.
  */

@@ -87,7 +87,7 @@
  */
 void exec_setupstack(unsigned entryaddr, struct exec_params *epp)
 {
-    int i;
+    int i, error;
     u_int len;
     char *ucp;
     char **argp, **envp, ***topp;
@@ -95,42 +95,38 @@ void exec_setupstack(unsigned entryaddr, struct exec_params *epp)
     DEBUG("exec_setupstack:\n");
 
     /*
-     * Set up top of stack structure as above
-     * This depends on that kernel and user spaces
-     * map to the same addresses.
+     * Set up top of stack structure as above.  The arguments are kernel
+     * copies; everything goes to the user stack through suword/copyout.
      */
     topp = (char ***)(epp->stack.vaddr + epp->stack.len - NBPW);            /* Last word of RAM */
     ucp = (char *)((unsigned)topp - roundup(epp->envbc + epp->argbc,NBPW)); /* arg string space */
     envp = (char **)(ucp - (epp->envc+1)*NBPW); /* Make place for envp[...], +1 for the 0 */
     argp = envp - (epp->argc+1);                /* Make place for argv[...] */
-    *(int *)(argp - 1) = epp->argc;
+    error = suword((caddr_t)(argp - 1), epp->argc);
     u.u_frame->tf_regs[15] = (int)(argp - 1);   /* sp := &argc */
-    *topp = argp;                               /* for /bin/ps */
+    error |= suword((caddr_t)topp, (int)argp);  /* for /bin/ps */
 
     /*
      * copy the arguments into the structure
      */
-    //nc = 0;
     for (i = 0; i < epp->argc; i++) {
-        argp[i] = (caddr_t)ucp;
-        if (copystr((caddr_t)epp->argp[i], (caddr_t)ucp, (caddr_t)topp-ucp, &len) == 0) {
-            //nc += len;
-            ucp += len;
-        }
+        len = strlen(epp->argp[i]) + 1;
+        error |= suword((caddr_t)&argp[i], (int)ucp);
+        error |= copyout(epp->argp[i], ucp, len);
+        ucp += len;
     }
-    argp[epp->argc] = NULL;
+    error |= suword((caddr_t)&argp[epp->argc], 0);
 
     for (i = 0; i < epp->envc; i++) {
-        envp[i] = ucp;
-        if (copystr((caddr_t)epp->envp[i], (caddr_t)ucp, (caddr_t)topp-ucp, &len) == 0) {
-            //nc += len;
-            ucp += len;
-        }
+        len = strlen(epp->envp[i]) + 1;
+        error |= suword((caddr_t)&envp[i], (int)ucp);
+        error |= copyout(epp->envp[i], ucp, len);
+        ucp += len;
     }
-    envp[epp->envc] = NULL;
+    error |= suword((caddr_t)&envp[epp->envc], 0);
 
     ucp = (caddr_t)roundup((unsigned)ucp, NBPW);
-    if ((caddr_t)ucp != (caddr_t)topp) {
+    if (error || (caddr_t)ucp != (caddr_t)topp) {
         DEBUG("Copying of arg list went wrong, ucp=%#x, topp=%#x\n", ucp, topp);
         panic("exec check");
     }
@@ -141,7 +137,10 @@ void exec_setupstack(unsigned entryaddr, struct exec_params *epp)
     /*
      * Remember file name for accounting.
      */
-    (void) copystr(argp[0], u.u_comm, MAXCOMLEN, 0);
+    if (epp->argc > 0)
+        (void) copystr(epp->argp[0], u.u_comm, MAXCOMLEN, 0);
+    else
+        u.u_comm[0] = 0;
 }
 
 /*
@@ -250,22 +249,71 @@ int exec_estab(struct exec_params *epp)
 
 
 /*
+ * Copy one argument string into the exec buffers: from user memory, or
+ * from the kernel for the interpreter name and argument.  Returns 0,
+ * EFAULT, or -1 when the buffers are full (the list is cut short).
+ */
+static int exec_copyarg(caddr_t ap, enum uio_seg seg, struct exec_params *epp,
+    char **cpp, unsigned *lenp)
+{
+    caddr_t cp;
+    int l, c;
+
+    if (seg == UIO_USERSPACE) {
+        for (l = 0; (c = fubyte(ap + l)) != 0; l++)
+            if (c < 0)
+                return EFAULT;
+        l++;
+    } else
+        l = strlen(ap) + 1;
+    if ((cp = exec_alloc(l, 1, epp)) == NULL)
+        return -1;
+    if (seg == UIO_USERSPACE) {
+        if (copyinstr(ap, cp, l, lenp) != 0)
+            return EFAULT;
+    } else if (copystr(ap, cp, l, lenp) != 0)
+        return -1;
+    *cpp = cp;
+    return 0;
+}
+
+/*
+ * Count the entries of a user argv[] or envp[] array.
+ */
+static int exec_countargs(char **argp, int *argcp)
+{
+    char *ap;
+    int argc = 0;
+
+    if (argp != NULL) {
+        for (;; argc++) {
+            if (copyin((caddr_t)&argp[argc], (caddr_t)&ap, sizeof ap))
+                return EFAULT;
+            if (ap == NULL)
+                break;
+        }
+    }
+    *argcp = argc;
+    return 0;
+}
+
+/*
  * Save argv[] and envp[]
  */
-void exec_save_args(struct exec_params *epp)
+int exec_save_args(struct exec_params *epp)
 {
     unsigned len;
     caddr_t cp;
-    int argc, i, l;
+    int argc, error, i;
     char **argp, *ap;
+    enum uio_seg seg;
 
     epp->argc = epp->envc = 0;
     epp->argbc = epp->envbc = 0;
 
-    argc = 0;
-    if ((argp = epp->userargp) != NULL)
-        while (argp[argc])
-            argc++;
+    argp = epp->userargp;
+    if ((error = exec_countargs(argp, &argc)) != 0)
+        return error;
     if (epp->sh.interpreted) {
         argc++;
         if (epp->sh.interparg[0])
@@ -273,7 +321,7 @@ void exec_save_args(struct exec_params *epp)
     }
     if (argc != 0) {
         if ((epp->argp = (char **)exec_alloc(argc * sizeof(char *), NBPW, epp)) == NULL)
-            return;
+            return 0;
         for (;;) {
             /*
              * For a interpreter script, the arg list is changed to
@@ -283,54 +331,53 @@ void exec_save_args(struct exec_params *epp)
              * arg[2 or 1] - script name
              * arg[3 or 2...] - script arg[1...]
              */
-            if (argp)
-                ap = *argp++;
-            else
-                ap = NULL;
+            ap = NULL;
+            seg = UIO_USERSPACE;
+            if (argp) {
+                if (copyin((caddr_t)argp, (caddr_t)&ap, sizeof ap))
+                    return EFAULT;
+                argp++;
+            }
 
             if (epp->sh.interpreted) {
-                if (epp->argc == 0)
+                if (epp->argc == 0) {
                     ap = epp->sh.interpname;
-                else if (epp->argc == 1 && epp->sh.interparg[0]) {
+                    seg = UIO_SYSSPACE;
+                } else if (epp->argc == 1 && epp->sh.interparg[0]) {
                     ap = epp->sh.interparg;
-                    --argp;
+                    seg = UIO_SYSSPACE;
+                    if (argp)
+                        --argp;
                 } else if ((epp->argc == 1 || (epp->argc == 2 && epp->sh.interparg[0]))) {
                     ap = epp->userfname;
-                    --argp;
+                    if (argp)
+                        --argp;
                 }
             }
             if (ap == 0)
                 break;
-            l = strlen(ap)+1;
-            if ((cp = exec_alloc(l, 1, epp)) == NULL)
-                return;
-            if (copystr(ap, cp, l, &len) != 0)
-                return;
+            error = exec_copyarg(ap, seg, epp, &cp, &len);
+            if (error)
+                return error < 0 ? 0 : error;
             epp->argp[epp->argc++] = cp;
-            epp->argbc += len;;
+            epp->argbc += len;
         }
     }
-    argc = 0;
-    if ((argp = epp->userenvp) != NULL)
-        while (argp[argc])
-            argc++;
-    epp->envc = 0;
-    epp->envbc = 0;
+    argp = epp->userenvp;
+    if ((error = exec_countargs(argp, &argc)) != 0)
+        return error;
     if (argc != 0) {
         if ((epp->envp = (char **)exec_alloc(argc * sizeof(char *), NBPW, epp)) == NULL)
-            return;
+            return 0;
         for (;;) {
-            if (argp)
-                ap = *argp++;
-            else
-                ap = NULL;
+            if (copyin((caddr_t)argp, (caddr_t)&ap, sizeof ap))
+                return EFAULT;
+            argp++;
             if (ap == 0)
                 break;
-            l = strlen(ap)+1;
-            if ((cp = exec_alloc(l, 1, epp)) == NULL)
-                return;
-            if (copystr(ap, cp, l, &len) != 0)
-                return;
+            error = exec_copyarg(ap, UIO_USERSPACE, epp, &cp, &len);
+            if (error)
+                return error < 0 ? 0 : error;
             epp->envp[epp->envc++] = cp;
             epp->envbc += len;
         }
@@ -341,6 +388,7 @@ void exec_save_args(struct exec_params *epp)
 
     for (i = 0; i < epp->envc; i++)
         DEBUG("env[%d] = \"%s\"\n", i, epp->envp[i]);
+    return 0;
 }
 
 void exec_clear(struct exec_params *epp)

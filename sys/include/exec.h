@@ -77,7 +77,7 @@ void exec_setupstack(unsigned entryaddr, struct exec_params *epp);
 void exec_alloc_freeall(struct exec_params *epp);
 void *exec_alloc(int size, int ru, struct exec_params *epp);
 int exec_estab(struct exec_params *epp);
-void exec_save_args(struct exec_params *epp);
+int exec_save_args(struct exec_params *epp);
 void exec_clear(struct exec_params *epp);
 
 #else /* KERNEL */
