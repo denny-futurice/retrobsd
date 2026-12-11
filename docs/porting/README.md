@@ -46,8 +46,21 @@ Submodules are included as references sources for Agents to use as additional do
 |----------------|-----------------------------------------------------------------------|
 | `docs/qemu/`   | QEMU checked out at the version used for testing                      |
 | `docs/BSD2.11` | The upstream pdp11 BSD2.11 `/usr/src/` tree at the latest patch level |
+| `docs/NetBSD`  | NetBSD's `netbsd-10` branch, sparse: only `sys/arch/amiga` and `sys/arch/m68k` |
 
 Source code in submodules should not be modified, it's only intended as a reference source.
+
+Git does not record a submodule's sparse checkout, so after cloning set up `docs/NetBSD` by hand
+to avoid checking out the whole NetBSD tree:
+
+```shell
+git clone --depth 1 --filter=blob:none --no-checkout --branch netbsd-10 \
+    https://github.com/NetBSD/src.git docs/NetBSD
+git -C docs/NetBSD sparse-checkout set --cone sys/arch/amiga sys/arch/m68k
+git submodule init docs/NetBSD
+git submodule absorbgitdirs docs/NetBSD
+git submodule update --force --depth 1 docs/NetBSD
+```
 
 
 ## Editor setup (clangd)

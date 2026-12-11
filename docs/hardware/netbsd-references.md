@@ -3,7 +3,9 @@
 Where the manuals in this directory are missing, incomplete or contradicted by the shipped
 hardware, the reference is NetBSD's source (D52). Linux and other GPL sources are not used
 (D60). The table maps each part to the NetBSD files that document it, with the revision read
-(NetBSD `trunk`, browsable at <https://github.com/NetBSD/src>). Re-check the revision when
+(NetBSD `trunk`, browsable at <https://github.com/NetBSD/src>). Files under `sys/arch/amiga` and
+`sys/arch/m68k` are also in the `docs/NetBSD` submodule (`netbsd-10` branch, which may be older
+than the revisions listed). Re-check the revision when
 citing a file; code copied from it follows D52 (keep the notice, name the file, tell the user).
 
 ## Amiga

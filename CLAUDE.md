@@ -54,6 +54,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   (`v11.1.2`, D29), for checking emulator behaviour; read it instead of fetching QEMU sources.
 - Do not push to a remote unless asked.
 - **BSD 2.11 source:** `docs/BSD2.11` is a submodule containing the upstream pdp11 BSD2.11 /usr/src/ tree. It can be used as a reference and copying code from it is permissable after confirming with the user. Never touch this tree itself.
+- **NetBSD source:** `docs/NetBSD` is a shallow, sparse submodule of NetBSD's `netbsd-10` branch
+  with only `sys/arch/amiga` and `sys/arch/m68k` (setup in docs/porting/README.md). Read it
+  instead of fetching NetBSD sources; copying follows D52. Never touch this tree itself.
 
 ### Working rules
 
