@@ -1,5 +1,6 @@
 PARAM = -DQEMU_VIRT
 PARAM += -DM68030
+CPU = M68030
 PARAM += -DGFTTY_ENABLED
 PARAM += -DVD_ENABLED
 PARAM += -DVD1_ENABLED
@@ -7,6 +8,7 @@ PARAM += -DMD_ENABLED
 PARAM += -DCONS_MINOR=0
 PARAM += -DCONS_MAJOR=UART_MAJOR
 PARAM += -DFPU_NO_FSAVE
+PARAM += -DMMU_NONE
 LDSCRIPT = "virt/kernel.ld"
 #
 # Makefile for RetroBSD, m68k target (GCC, see docs/porting decision D14)
@@ -18,7 +20,20 @@ LDSCRIPT = "virt/kernel.ld"
 CROSS           ?= m68k-linux-gnu-
 
 AS              = $(CROSS)gcc ${DEBUG}
-CC              = $(CROSS)gcc -mcpu=68030 -m68881 -std=gnu99 -ffreestanding \
+# The compiler's -mcpu follows the "cpu" line of Config, which kconfig writes
+# as CPU (D69).  GCC has no -mcpu for the 68EC030; it is a 68030 without MMU.
+# The 68LC040 and 68EC040 have no FPU and are not supported (D12).
+MCPU_M68030     = 68030
+MCPU_M68EC030   = 68030
+MCPU_M68040     = 68040
+ifneq ($(words $(CPU)),1)
+$(error exactly one cpu line is needed in Config, have: $(CPU))
+endif
+ifeq ($(MCPU_$(CPU)),)
+$(error unsupported cpu "$(CPU)" in Config)
+endif
+
+CC              = $(CROSS)gcc -mcpu=$(MCPU_$(CPU)) -m68881 -std=gnu99 -ffreestanding \
                   -fno-pic -fno-pie -fno-stack-protector \
                   ${DEBUG} -nostdinc -fno-builtin -Werror -Wall
 CPP             = $(CROSS)cpp

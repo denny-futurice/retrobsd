@@ -144,6 +144,7 @@ void read_files()
     register struct device *dp;
     struct device *save_dp = 0;
     register struct opt *op;
+    struct cputype *cp;
     char *wd, *this, *needs, *special;
     char fname[32];
     int nreqs, first = 1, isdup, std, filetype;
@@ -244,6 +245,14 @@ nextparam:
     }
     for (op = opt; op != 0; op = op->op_next)
         if (op->op_value == 0 && opteq(op->op_name, wd)) {
+            if (nreqs == 1) {
+                free(needs);
+                needs = 0;
+            }
+            goto nextparam;
+        }
+    for (cp = cputype; cp != 0; cp = cp->cpu_next)
+        if (opteq(cp->cpu_name, wd)) {
             if (nreqs == 1) {
                 free(needs);
                 needs = 0;
@@ -469,6 +478,10 @@ void makefile()
     for (cp = cputype; cp; cp = cp->cpu_next) {
         fprintf(ofp, "PARAM += -D%s\n", cp->cpu_name);
     }
+    fprintf(ofp, "CPU =");
+    for (cp = cputype; cp; cp = cp->cpu_next)
+        fprintf(ofp, " %s", cp->cpu_name);
+    fprintf(ofp, "\n");
     for (dp = dtab; dp != 0; dp = dp->d_next) {
         if (dp->d_unit <= 0)
             fprintf(ofp, "PARAM += -D%s_ENABLED\n", raise(dp->d_name));

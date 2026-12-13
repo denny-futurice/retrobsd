@@ -10,10 +10,28 @@
 #ifdef KERNEL
 
 /*
- * Only the no-MMU model exists so far; the configuration-time choice
- * between MMU_NONE and PMMU_68030 is the next M8 task.
+ * The model is a kconfig option (D68), the CPU the "cpu" line (D69).
+ * Exactly one of each, and the pair must be one the CPU can run: the
+ * 68EC030 has no MMU, and the 68040 PMMU model does not exist yet (M18).
  */
+#if (defined(MMU_NONE) + defined(PMMU_68030) + defined(PMMU_68040)) != 1
+#error "exactly one memory model option is needed: MMU_NONE or PMMU_68030"
+#endif
+#if (defined(M68030) + defined(M68EC030) + defined(M68040)) != 1
+#error "exactly one cpu is needed: M68030, M68EC030 or M68040"
+#endif
+#if defined(PMMU_68030) && !defined(M68030)
+#error "PMMU_68030 needs cpu M68030"
+#endif
+#if defined(PMMU_68040)
+#error "PMMU_68040 is not implemented yet (M18)"
+#endif
+
+#if defined(MMU_NONE)
 #include <machine/vm_nommu.h>
+#elif defined(PMMU_68030)
+#include <machine/pmap.h>
+#endif
 
 struct proc;
 struct exec_params;

@@ -30,6 +30,9 @@ device          vd1
 # Memory disk for swap (D41)
 device          md0
 
+# Memory model (D68): no MMU, QEMU's 68030 has no PMMU (D25)
+options         "MMU_NONE"
+
 # QEMU's 68030 has no fsave/frestore: save only the FPU registers (D28)
 options         "FPU_NO_FSAVE"
 
