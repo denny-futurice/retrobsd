@@ -33,8 +33,8 @@ Debian has no `m68k-elf` or `qemu-system-m68k` package: the compiler is the
 also need a host `gcc` for the tools, and `fsutil` a host C compiler for its reader (`cc`, or set `HOSTCC`). Verified versions are listed in
 decision D10. Run `make check` to validate the setup.
 
-The `uae-*` tests also need WinUAE 6.1.1 or later, built from source with
-its GDB stub, `gdb-multiarch` and `ss`; without them they are skipped
+The `uae-*` tests also need WinUAE 6.1.1 or later (the `docs/winuae` submodule pins the
+version used), built from source with its GDB stub, `gdb-multiarch` and `ss`; without them they are skipped
 (D62). They use WinUAE's built-in AROS ROM, so no Kickstart is needed.
 
 
@@ -47,6 +47,7 @@ Submodules are included as references sources for Agents to use as additional do
 | `docs/qemu/`   | QEMU checked out at the version used for testing                      |
 | `docs/BSD2.11` | The upstream pdp11 BSD2.11 `/usr/src/` tree at the latest patch level |
 | `docs/NetBSD`  | NetBSD's `netbsd-10` branch, sparse: only `sys/arch/amiga` and `sys/arch/m68k` |
+| `docs/winuae`  | WinUAE at commit `91fade1`, the version the `uae-*` tests and WinUAE runs are built from |
 
 Source code in submodules should not be modified, it's only intended as a reference source.
 
