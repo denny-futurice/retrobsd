@@ -78,6 +78,8 @@
 #                 bsdread.c reads back, past block 65535 and through ".."
 #        kernel   the whole kernel boots to the M2 root filesystem panic
 #                 when it has no disk
+#        kernel-pmmu  build only: the virt-pmmu configuration (D68) builds,
+#                 with the PMMU model's stub pmap.c in place of vm_nommu.c
 #        rootfs   the kernel mounts an fsutil image as root on vd0a, runs
 #                 its /sbin/init (rootinit.S through elf2aout), which
 #                 copies /etc/motd, past the direct blocks, to the console
@@ -139,7 +141,8 @@
 # ttest.c; the exec, pipe, ptrace, signal and tty tests also link the one
 # kernel file they test, and the tty tests get QEMU input on stdin.  The
 # vd tests get two disk images (see vdstub.h).  The kernel test builds sys/m68k/virt/unix.elf with the board Makefile (in place, like a
-# developer build; the products are gitignored) and boots it.
+# developer build; the products are gitignored) and boots it; kernel-pmmu builds
+# sys/m68k/virt-pmmu/unix.elf the same way.
 set -e
 
 verbose=
@@ -228,9 +231,11 @@ check_result() {
 
 board=$top/sys/m68k/virt
 build_kernel() {
-    if ! make -C "$board" -j"$(nproc)" CROSS="$CROSS" unix.elf >"$out/kernel-build.log" 2>&1; then
-        echo "FAIL $1: kernel build failed, see $out/kernel-build.log" >&2
-        tail -20 "$out/kernel-build.log" >&2
+    klog=$out/kernel-build.log
+    [ -z "$2" ] || klog=$out/$1-build.log
+    if ! make -C "${2:-$board}" -j"$(nproc)" CROSS="$CROSS" unix.elf >"$klog" 2>&1; then
+        echo "FAIL $1: kernel build failed, see $klog" >&2
+        tail -20 "$klog" >&2
         return 1
     fi
 }
@@ -238,6 +243,20 @@ build_kernel() {
 run_kernel() {
     build_kernel kernel || return 1
     check_result kernel "$(run_qemu "$board/unix.elf")" halts
+}
+
+# kernel-pmmu: QEMU's 68030 has no PMMU (D25), so the PMMU configuration is
+# only built until M12 runs it on WinUAE.  The stub's panic message shows
+# that pmap.c, not vm_nommu.c, is the model linked in.
+run_kernel_pmmu() {
+    pmmu=$top/sys/m68k/virt-pmmu
+    build_kernel kernel-pmmu "$pmmu" || return 1
+    if grep -q 'vm_exec: no PMMU model' "$pmmu/unix.elf"; then
+        echo "PASS kernel-pmmu"
+    else
+        echo "FAIL kernel-pmmu: the PMMU model is not linked in" >&2
+        return 1
+    fi
 }
 
 # fsutil_clean name image: a clean --check prints the five phase headers
@@ -649,6 +668,7 @@ run_test() {
     name=$1
     case $name in uae-*) run_uae $name; return ;; esac
     [ "$name" = kernel ] && { run_kernel; return; }
+    [ "$name" = kernel-pmmu ] && { run_kernel_pmmu; return; }
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
     [ "$name" = rootfs ] && { run_rootfs; return; }
@@ -752,7 +772,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
-        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel rootfs swap mdswap \
+        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel kernel-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr}; do
     run_test "$t" || status=1

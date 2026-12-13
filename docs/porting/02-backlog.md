@@ -839,8 +839,10 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       (done: kconfig writes `CPU`, `Makefile.kconf` maps it to `-mcpu`;
       `vm_nommu.c`/`vm_swap.c` on `mmu_none`, the stub `pmap.c` on
       `pmmu_68030`; `virt` text unchanged)
-- [ ] Build both configurations in `make check` (the PMMU one
-      build-only until M12 runs it on WinUAE)
+- [x] Build both configurations in `make check` (the PMMU one
+      build-only until M12 runs it on WinUAE) (done: the `kernel-pmmu`
+      smoke test builds `sys/m68k/virt-pmmu` and checks the stub `pmap.c`
+      is linked in; top-level `make clean` cleans it too)
 - [ ] Plan the virtual memory implementation (68030 PMMU `pmap`, page
       tables, page faults, protection, then demand paging and swapping
       pages) as tasks in M12, tested on the M7 platform. Include lifting
