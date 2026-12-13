@@ -5,7 +5,7 @@
 #include "ttest.h"
 #include <sys/kernel.h>
 #include <sys/vmmeter.h>
-#include <machine/virt.h>
+#include <machine/virt/virt.h>
 
 void
 got_signal(int sig)

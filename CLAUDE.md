@@ -102,13 +102,15 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
     every commit links.
 - `target.mk` and the kernel template `sys/m68k/Makefile.kconf` are
   converted to m68k GCC (D14). `tools/kconfig` accepts
-  `architecture "m68k"` and reads `sys/m68k/{files,devices,Makefile}.kconf`. The linker scripts
+  `architecture "m68k"` and reads `sys/m68k/{files,devices,Makefile}.kconf`, then the board's
+  `sys/m68k/<board>/files.kconf` (D72). The common code reaches the board through
+  `sys/m68k/board.h` (D72). The linker scripts
   are `src/elf32-m68k.ld` (userland, linked at `USER_DATA_START`) and `sys/m68k/virt/kernel.ld`
   (vectors at 0, `u0`/`u` at the top of the kernel region). The `Config` `cpu` line sets
   `-mcpu` (through `CPU` in `Makefile.kconf`) and the memory model is an option, `MMU_NONE` or
   `PMMU_68030`, checked in `sys/include/vmmodel.h` (D68, D69); `sys/m68k/virt-pmmu/` is a
   build-only PMMU configuration whose `pmap.c` is a stub until M12. The kernel builds and boots
-  (`make -C sys/m68k/virt`), with root on `vd0a` and swap on the memory disk `md0` (D41);
+  (`make -C sys/m68k/virt-nommu`), with root on `vd0a` and swap on the memory disk `md0` (D41);
   `elf2aout` converts big-endian m68k ELF (D39); `src/crt0.o`, `src/libc.a` and `src/libm.a` build
   (D42, the string routines are NetBSD's; FP fixes in D44, where `double` results may keep
   the 68881's extended precision, so tests store them to `volatile`). The top-level `make` builds the
@@ -123,14 +125,14 @@ swapped whole (no demand paging); and almost every source file is historic BSD C
 kept working rather than modernized.
 
 A build produces `sdcard.img` (disk image) at the top level and the kernel `unix.elf` in
-`sys/m68k/virt/`.
+`sys/m68k/virt-nommu/`.
 
 ## Build
 
 ```shell
 make              # everything: tools, kernel, userland, sdcard.img — `-j` is safe
 make check        # the smoke tests in docs/porting/smoke/ on QEMU
-make clean        # object files in tools, src, sys/m68k/virt
+make clean        # object files in tools, src, sys/m68k/virt-nommu, sys/m68k/virt-pmmu
 make cleanall     # also removes installed binaries in bin/ sbin/ libexec/ games/ and sdcard.img
 ```
 
@@ -142,7 +144,7 @@ Host tools: `m68k-linux-gnu-gcc`, `qemu-system-misc`, a host `gcc`, `byacc`, `bi
 
 ### Build order (top-level Makefile)
 
-`tools` → `kernel` (`sys/m68k/virt`) → `src` (libs then commands) → `make -C src install` → `fs`.
+`tools` → `kernel` (`sys/m68k/virt-nommu`) → `src` (libs then commands) → `make -C src install` → `fs`.
 
 The install step is unusual: `DESTDIR` defaults to `TOPSRC`, so cross-compiled target binaries are
 installed **back into the working tree** (`bin/`, `sbin/`, `libexec/`, `games/`, `share/`). `fsutil`
@@ -165,31 +167,35 @@ then `tools/elf2aout` converts the ELF to an a.out named `prog` and the `.elf` i
 
 ## Kernel configuration (kconfig)
 
-Machines live in `sys/m68k/<machine>/` (currently `virt`). Each has a `Config` file declaring
-the architecture, options and devices. [tools/kconfig](tools/kconfig) reads `Config` together with
-[sys/m68k/files.kconf](sys/m68k/files.kconf), [sys/m68k/devices.kconf](sys/m68k/devices.kconf) and
-the `Makefile.kconf` template, and generates the machine's `Makefile`, `ioconf.c` and `swapunix.c`.
+A board's sources live in `sys/m68k/<board>/` (currently `virt`), with its own `files.kconf`;
+each build of it has a directory `sys/m68k/<board>-<variant>/` (`virt-nommu`, `virt-pmmu`, D69,
+D72) with a `Config` file declaring the board, CPU, options and devices.
+[tools/kconfig](tools/kconfig) reads `Config` together with
+[sys/m68k/files.kconf](sys/m68k/files.kconf), the board's `files.kconf`,
+[sys/m68k/devices.kconf](sys/m68k/devices.kconf) and the `Makefile.kconf` template, and generates
+the build's `Makefile`, `ioconf.c` and `swapunix.c`.
 
 **The generated `Makefile` is committed to git.** After editing a `Config`, `files.kconf` or
 `devices.kconf`, regenerate it:
 
 ```shell
-make -C sys/m68k/virt reconfig
+make -C sys/m68k/virt-nommu reconfig
 ```
 
 Adding a kernel source file means adding it to `files.kconf` and regenerating — the object lists in
 the machine Makefile are generated output, not hand-edited.
 
-Kernel build products in `sys/m68k/virt/`: `unix.elf`, `unix.bin`, `unix.dis` (annotated
+Kernel build products in the build directory, e.g. `sys/m68k/virt-nommu/`: `unix.elf`, `unix.bin`, `unix.dis` (annotated
 disassembly), `unix.nm` (sorted symbols).
 
 ## Source layout
 
 - `sys/kernel/` — machine-independent kernel: 2.11BSD-style `kern_*`, `ufs_*`, `vm_*`, `sys_*`,
   `tty*`, `exec_*`. `sys/include/` are the kernel headers.
-- `sys/m68k/` — machine-dependent layer and drivers (`machdep.c`, `startup.S`, `trap.c`, the
-  Goldfish tty `gftty.c`, virtio disk `vd.c`, memory disk `md.c`, ...); `sys/m68k/virt/` holds the
-  QEMU `virt` `Config`, generated `Makefile` and `kernel.ld`.
+- `sys/m68k/` — machine-dependent layer (`machdep.c`, `startup.S`, `trap.c`, memory disk `md.c`,
+  ...) and the board interface `board.h`; `sys/m68k/virt/` holds the QEMU `virt` board
+  (`board.c`, `clock.c`, Goldfish tty `gftty.c`, virtio disk `vd.c`, `kernel.ld`), and
+  `sys/m68k/virt-nommu/` and `virt-pmmu/` its `Config`s and generated `Makefile`s.
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
   `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.
 - `include/` — target userland headers (`machine` is a symlink). Distinct from `sys/include/`.

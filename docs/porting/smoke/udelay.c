@@ -6,7 +6,7 @@
  */
 #include <sys/param.h>
 #include <sys/systm.h>
-#include <machine/virt.h>
+#include <machine/virt/virt.h>
 #include "ktest.h"
 
 static unsigned

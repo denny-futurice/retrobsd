@@ -17,7 +17,7 @@
 #include <sys/dk.h>
 #include <sys/ioctl.h>
 #include <sys/errno.h>
-#include <machine/vd.h>
+#include <machine/virt/vd.h>
 #include <machine/disklabel.h>
 
 #define DISKA           2048

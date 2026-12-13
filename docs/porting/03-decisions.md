@@ -1662,6 +1662,9 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   The A3000 (M9) and A1200 (M18) tasks name board and build directories.
   The QEMU `virt` directory keeps its name until a second build of it
   exists; `virt-pmmu` follows the new scheme.
+- **Amended by D72:** with `virt-pmmu` as the second build, the virt
+  sources are in `sys/m68k/virt/` and its build directories are
+  `virt-nommu` and `virt-pmmu`.
 - **Amended:** the pair check is in `sys/include/vmmodel.h`, not
   `machparam.h` (see the M8 amendment of D68).
 - **Amended (M8, selection):** kconfig does not derive `-mcpu` itself:
@@ -1773,3 +1776,43 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   seconds each. The tests and the kernel's test exit depend on WinUAE's
   uaelib and are emulator-only, which is intended. The ROM image is also a
   route to short board tests (CPU state, drivers) with no loader.
+
+## D72: Board interface and the virt source directory
+
+- **Context:** the A3000 (M9) is the second board. The QEMU `virt` code
+  sat in common files: the bootinfo walk, the PIC masking, the halt and
+  reset and `udelay` in `machdep.c`, the Goldfish PIC dispatch in
+  `trap.c`, and the Goldfish RTC clock, tty and virtio disk next to them
+  in `sys/m68k/`. `sys/m68k/virt/` was a build directory, and D69 asked
+  for a source directory per board with build directories beside it.
+- **Decision:**
+  - `sys/m68k/board.h` is the interface the common code calls:
+    `board_startup()` (mask the interrupt sources, size the memory into
+    `physmem`, early console), `board_identify()` (the CPU and memory
+    line in `kconfig()`), `board_intr(tf, level)` (levels 1 to 7, entered
+    with interrupts masked) and `board_halt()`/`board_reset()`. The clock
+    entry points (`clkstart`, `clockintr`, `udelay`, `sc_msec`,
+    `inittodr`) are the board's too and keep their kernel declarations.
+  - `trap.c` keeps the autovector range check and the interrupt count,
+    then calls `board_intr()`. Vectored interrupts (64 and up) stay
+    stray until a board needs them.
+  - `sys/m68k/virt/` becomes the source directory: `board.c` (the code
+    moved out of `machdep.c` and `trap.c`), `clock.c`, `gftty.*`,
+    `vd.*`, `virt.h`, `virtio.h`, `kernel.ld` and a `files.kconf`.
+    Headers are included as `<machine/virt/virt.h>`.
+  - kconfig reads `../<board>/files.kconf` after `../files.kconf`, with
+    the `board` line in lower case as the directory name (it read
+    `files.<BOARD>` in the build directory before). The board name is
+    `VIRT` (`-DVIRT`), no longer `QEMU_VIRT`.
+  - The build directories are `virt-nommu` (the old `virt`, booted by
+    `make check` and the top-level build) and `virt-pmmu`.
+  - `board_reset()` waits for the reset. Before, `boot()` went on to the
+    halt, and QEMU handles a shutdown request before a reset request
+    (`main_loop_should_exit`), so `reboot` stopped QEMU instead of
+    restarting it.
+- **Consequences:** a board is a directory with its `files.kconf`,
+  `board.c` and drivers. `disklabel.c` (MBR) and `md.c` stay common. The
+  no-MMU kernel grows by about 130 bytes of text (the call through
+  `board_intr` and the reset loop). The smoke tests that link `machdep.c`
+  also link `virt/board.c`; `ktest.c` gives a weak `clockintr()` for
+  those that do not link the clock.

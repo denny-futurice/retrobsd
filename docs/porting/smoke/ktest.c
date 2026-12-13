@@ -7,12 +7,16 @@
 #include <sys/systm.h>
 #include <sys/kconfig.h>
 #include <sys/reboot.h>
-#include <machine/virt.h>
+#include <machine/virt/virt.h>
 #include "ktest.h"
 
 size_t physmem;
 int boothowto;
 __attribute__((weak)) int noproc;       /* kern_clock.c, if linked */
+
+/* The virt board's interrupt dispatch; clock.c, if linked, has the real one. */
+struct trapframe;
+__attribute__((weak)) void clockintr(struct trapframe *tf) {}
 dev_t rootdev, dumpdev = NODEV;
 struct conf_ctlr conf_ctlr_init[1];
 struct conf_device conf_device_init[1];

@@ -93,11 +93,11 @@ the port will use.
 The tests from `startup` on link with the kernel's `sys/m68k/startup.S`, `sys/m68k/locore.S`
 and `sys/m68k/virt/kernel.ld` instead of `crt.S` and `l.ld`; `run.sh` pre-fills a test's
 `smoke_bss` array through QEMU's loader device so a missing BSS clear is caught.
-The machdep tests (`bootinfo` to `mdio`) also link the kernel's `sys/m68k/machdep.c`, with
-`ktest.c` standing in for the rest of the kernel, and are built with the `virt` board's
+The machdep tests (`bootinfo` to `mdio`) also link the kernel's `sys/m68k/machdep.c` and the
+virt board's `sys/m68k/virt/board.c` (D72), with `ktest.c` standing in for the rest of the kernel, and are built with the `virt` board's
 `FPU_NO_FSAVE` (D28); they stop QEMU through `boot(RB_HALT)`, and
 `run.sh` checks that `halt` makes QEMU exit by itself with status 0.
-The trap tests (`ktrap` to `vdbytes`) add the kernel's `sys/m68k/trap.c`, `sys/m68k/clock.c`,
+The trap tests (`ktrap` to `vdbytes`) add the kernel's `sys/m68k/trap.c`, `sys/m68k/virt/clock.c`,
 `sys/kernel/kern_clock.c` and `ttest.c`, which stubs the scheduler and signal calls
 (`psignal()` calls the test's `got_signal()`), enters user mode with `rte`, and pushes
 hand-built exception frames for what QEMU does not raise (D25). The system call tests define
@@ -118,7 +118,7 @@ partitions, and QEMU's `blkdebug` fails reads of one of its sectors; disk B is r
 without an MBR. A `virtio-rng-device` sits in a slot between them, so the scan must skip it.
 A test with no expected output in `run.sh` fails.
 Build steps are logged to `$OUT/<test>-build.log`; a failed step fails the test.
-The `kernel` test is not a source file: it builds `sys/m68k/virt/unix.elf` with the board
+The `kernel` test is not a source file: it builds `sys/m68k/virt-nommu/unix.elf` with the board
 `Makefile` (in place and incremental, like a developer build; the build log goes to
 `$OUT/kernel-build.log`) and boots it without a disk. Without a root filesystem (D20) the kernel panics, and
 `panic()` halts QEMU, so the test expects the panic message and exit status 0.
@@ -206,8 +206,8 @@ console output, with QEMU's exit status, before its result.
 Build the kernel in its board directory and boot it:
 
 ```shell
-make -C sys/m68k/virt -j$(nproc)
-qemu-system-m68k -M virt -cpu m68030 -m 16M -kernel sys/m68k/virt/unix.elf -nographic
+make -C sys/m68k/virt-nommu -j$(nproc)
+qemu-system-m68k -M virt -cpu m68030 -m 16M -kernel sys/m68k/virt-nommu/unix.elf -nographic
 ```
 
 To attach a disk, add `-drive file=disk.img,if=none,format=raw,id=d0 -device
@@ -241,16 +241,16 @@ Makefile with `kconfig -g`, without changing the committed Makefile; `make clean
 objects built without `-g` are not rebuilt otherwise (and again afterwards to drop `-g`):
 
 ```shell
-make -C sys/m68k/virt clean
-make -C sys/m68k/virt -j$(nproc) DEBUG=-g
+make -C sys/m68k/virt-nommu clean
+make -C sys/m68k/virt-nommu -j$(nproc) DEBUG=-g
 ```
 
 Start QEMU stopped at the first instruction (`-S`) with a GDB server on port 1234 (`-s`), and
 attach `gdb-multiarch` from a second terminal. GDB takes the architecture from the ELF:
 
 ```shell
-qemu-system-m68k -M virt -cpu m68030 -m 16M -kernel sys/m68k/virt/unix.elf -nographic -s -S
-gdb-multiarch -ex "target remote :1234" sys/m68k/virt/unix.elf
+qemu-system-m68k -M virt -cpu m68030 -m 16M -kernel sys/m68k/virt-nommu/unix.elf -nographic -s -S
+gdb-multiarch -ex "target remote :1234" sys/m68k/virt-nommu/unix.elf
 ```
 
 ```

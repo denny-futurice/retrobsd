@@ -137,11 +137,12 @@
 #        uae-serial   the harness alone: ROM start, serial result, ExitEmu
 #
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
-# machdep tests add sys/m68k/machdep.c and ktest.c, which stubs the rest of
-# the kernel; the trap tests also add trap.c, clock.c, kern_clock.c and
+# machdep tests add sys/m68k/machdep.c, the virt board's board.c and
+# ktest.c, which stubs the rest of the kernel; the trap tests also add
+# trap.c, the board's clock.c, kern_clock.c and
 # ttest.c; the exec, pipe, ptrace, signal and tty tests also link the one
 # kernel file they test, and the tty tests get QEMU input on stdin.  The
-# vd tests get two disk images (see vdstub.h).  The kernel test builds sys/m68k/virt/unix.elf with the board Makefile (in place, like a
+# vd tests get two disk images (see vdstub.h).  The kernel test builds sys/m68k/virt-nommu/unix.elf with the board Makefile (in place, like a
 # developer build; the products are gitignored) and boots it; kernel-pmmu builds
 # sys/m68k/virt-pmmu/unix.elf the same way.
 set -e
@@ -165,7 +166,7 @@ CFLAGS="-mcpu=68030 -m68881 -ffreestanding -nostdlib -nostdinc -fno-pic -fno-pie
 mkdir -p "$out/inc"
 ln -sfn "$top/sys/include" "$out/inc/sys"
 ln -sfn "$top/sys/m68k" "$out/inc/machine"
-KCFLAGS="$CFLAGS -fno-builtin -DKERNEL -DM68030 -DMMU_NONE -DFPU_NO_FSAVE -I$out/inc"
+KCFLAGS="$CFLAGS -fno-builtin -DKERNEL -DVIRT -DM68030 -DMMU_NONE -DFPU_NO_FSAVE -I$out/inc"
 
 expected() {
     case "$1" in
@@ -230,7 +231,7 @@ check_result() {
     esac
 }
 
-board=$top/sys/m68k/virt
+board=$top/sys/m68k/virt-nommu
 build_kernel() {
     klog=$out/kernel-build.log
     [ -z "$2" ] || klog=$out/$1-build.log
@@ -691,12 +692,13 @@ run_test() {
             cflags="$cflags -DVD_ENABLED" ;;
         esac
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/machdep.c" -o "$out/machdep.o"
+        build ${CROSS}gcc $cflags -c "$top/sys/m68k/virt/board.c" -o "$out/board.o"
         build ${CROSS}gcc $cflags -c "$here/ktest.c" -o "$out/ktest.o"
-        objs="$objs $out/machdep.o $out/ktest.o"
+        objs="$objs $out/machdep.o $out/board.o $out/ktest.o"
     fi
     if [ $class = trap ]; then
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/trap.c" -o "$out/trap.o"
-        build ${CROSS}gcc $cflags -c "$top/sys/m68k/clock.c" -o "$out/clock.o"
+        build ${CROSS}gcc $cflags -c "$top/sys/m68k/virt/clock.c" -o "$out/clock.o"
         build ${CROSS}gcc $cflags -c "$top/sys/kernel/kern_clock.c" -o "$out/kern_clock.o"
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/vm_nommu.c" -o "$out/vm_nommu.o"
         build ${CROSS}gcc $cflags -c "$here/ttest.c" -o "$out/ttest.o"
@@ -708,9 +710,9 @@ run_test() {
     pipe2) extra=kernel/sys_pipe ;;
     ptrace) extra=kernel/sys_process ;;
     sigframe|sigreturn|sigfpu|sigfault) extra=m68k/signal ;;
-    ttyrx|ttyrxopen|intrnest) extra=m68k/gftty ;;
+    ttyrx|ttyrxopen|intrnest) extra=m68k/virt/gftty ;;
     consdev|errmsg|nlist) extra="kernel/kern_sysctl m68k/sysctl" ;;
-    vd*) extra="m68k/vd m68k/disklabel" ;;
+    vd*) extra="m68k/virt/vd m68k/disklabel" ;;
     mdio) extra=m68k/md ;;
     *) extra= ;;
     esac

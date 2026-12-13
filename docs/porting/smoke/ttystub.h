@@ -5,8 +5,8 @@
  * in one file per test.
  */
 #include <sys/tty.h>
-#include <machine/virt.h>
-#include <machine/gftty.h>
+#include <machine/virt/virt.h>
+#include <machine/virt/gftty.h>
 
 #define INPUT   300                     /* bytes run.sh feeds: 'a' + i % 26 */
 

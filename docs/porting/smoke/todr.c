@@ -4,7 +4,7 @@
  */
 #include "ttest.h"
 #include <sys/kernel.h>
-#include <machine/virt.h>
+#include <machine/virt/virt.h>
 
 #define SEC     1000000000              /* RTC 2 is set to SEC + 250 ms */
 

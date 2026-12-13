@@ -4,7 +4,7 @@
  */
 #include "ttest.h"
 #include <sys/kernel.h>
-#include <machine/virt.h>
+#include <machine/virt/virt.h>
 
 void sc_msec(void);
 

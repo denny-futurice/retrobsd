@@ -92,7 +92,7 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 | File | What it is |
 | --- | --- |
 | `sdcard.img` | Disk image: root filesystem, swap and `/u` partitions |
-| `sys/m68k/virt/unix.elf` | Kernel for QEMU `virt` |
+| `sys/m68k/virt-nommu/unix.elf` | Kernel for QEMU `virt` |
 
 `make check` runs the smoke tests in [docs/porting/smoke/](docs/porting/smoke/) on QEMU.
 
@@ -101,7 +101,7 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 | Directory | Contents |
 | --- | --- |
 | `sys/kernel` | Machine-independent kernel: processes, signals, filesystem, tty |
-| `sys/m68k` | 68030 support; one subdirectory per machine (`virt`) |
+| `sys/m68k` | 68030 support; a source directory per board (`virt`) and a build directory per configuration (`virt-nommu`, `virt-pmmu`) |
 | `src/cmd` | User commands — shell, editors, `vi`, `awk`, and the rest |
 | `src/games` | BSD games, from `adventure` to `rogue` and `trek` |
 | `src/lib*` | Target libraries: libc, libm, curses, readline, termlib and friends |
@@ -121,18 +121,18 @@ target MIPS and are not built; they are kept until the native compiler work in m
 ## Rebuilding parts
 
 ```shell
-make -C sys/m68k/virt                 # just the kernel
+make -C sys/m68k/virt-nommu           # just the kernel
 make -C src/cmd/ls                    # just one utility
 make fs                               # just repack sdcard.img
 make clean                            # object files
 make cleanall                         # also installed binaries and sdcard.img
 ```
 
-The kernel configuration is described by `sys/m68k/virt/Config`. After editing it, regenerate
+The kernel configuration is described by `sys/m68k/virt-nommu/Config`. After editing it, regenerate
 the makefile:
 
 ```shell
-make -C sys/m68k/virt reconfig
+make -C sys/m68k/virt-nommu reconfig
 ```
 
 ## Adding your own application
