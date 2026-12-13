@@ -1447,6 +1447,12 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `$18`, which the 68881 manual leaves undefined. The D49 rule that no
   emulator but QEMU is integrated before the choice no longer holds for
   these tests.
+- **Amended (M9):** the test configurations write Paula's serial port to
+  a file (`unix.serial_port=<file>`, which `od-unix/serial.cpp` opens and
+  appends to), and `uae-serial` checks that file instead of a GDB result
+  string. This is the console capture for the headless kernel boot. WinUAE
+  writes serial output only on a scan line, so a test waits a few lines
+  after the last byte before stopping at `done`.
 
 ## D63: WinUAE and the A3000 are the bring-up platform
 

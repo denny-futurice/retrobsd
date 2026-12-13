@@ -134,6 +134,7 @@
 #                     next FPU instruction
 #        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
 #        uae-fmterr   RTE of an unknown frame format: format error
+#        uae-serial   Paula's serial port at 9600 baud, captured to a file
 #
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
 # machdep tests add sys/m68k/machdep.c and ktest.c, which stubs the rest of
@@ -629,7 +630,10 @@ run_uae() {
     fi
     cfg=a1200
     [ "$src" = buserr ] && cfg=a3000
-    sed "s/@PORT@/$uae_port/" "$here/uae/$cfg.uae" >"$out/$name.uae"
+    serial=$out/$name-serial.txt
+    rm -f "$serial"
+    sed -e "s/@PORT@/$uae_port/" -e "s|@SERIAL@|$serial|" \
+        "$here/uae/$cfg.uae" >"$out/$name.uae"
     cat >"$out/$name.gdb" <<EOF
 set architecture m68k:68030
 set endian big
@@ -661,6 +665,11 @@ EOF
     done
     kill -KILL $pid 2>/dev/null || true
     wait $pid 2>/dev/null || true
+    # uae-serial: the result is what reached the serial port.
+    if [ "$src" = serial ] && [ "$result" = sent ]; then
+        result=$(head -1 "$serial" 2>/dev/null)
+        result=${result:-nothing reached $serial}
+    fi
     check_result "$name" "${result:-no result, see $out/$name-uae.log}"
 }
 
@@ -774,7 +783,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel kernel-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial}; do
     run_test "$t" || status=1
 done
 exit $status

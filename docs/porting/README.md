@@ -35,7 +35,9 @@ decision D10. Run `make check` to validate the setup.
 
 The `uae-*` tests also need WinUAE 6.1.1 or later (the `docs/winuae` submodule pins the
 version used), built from source with its GDB stub, `gdb-multiarch` and `ss`; without them they are skipped
-(D62). They use WinUAE's built-in AROS ROM, so no Kickstart is needed.
+(D62). They use WinUAE's built-in AROS ROM, so no Kickstart is needed. The serial port is
+written to a file (`unix.serial_port=<file>`; plain `serial_port` is not accepted on Linux), which
+`uae-serial` checks; this is the console capture for the A3000 kernel boot.
 
 
 ## Git setup

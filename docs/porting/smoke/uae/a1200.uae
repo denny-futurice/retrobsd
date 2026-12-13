@@ -17,3 +17,4 @@ cpu_threaded=false
 nr_floppies=0
 debugging_features=gdbserver
 gdb_port=@PORT@
+unix.serial_port=@SERIAL@
