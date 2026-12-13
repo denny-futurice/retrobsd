@@ -27,10 +27,10 @@
 #include <sys/disk.h>
 #include <sys/ioctl.h>
 #include <sys/kconfig.h>
-#include <machine/virt.h>
-#include <machine/virtio.h>
+#include <machine/virt/virt.h>
+#include <machine/virt/virtio.h>
 #include <machine/disklabel.h>
-#include <machine/vd.h>
+#include <machine/virt/vd.h>
 
 #define NVD             2
 #define vdunit(dev)     ((minor(dev) & 8) >> 3)

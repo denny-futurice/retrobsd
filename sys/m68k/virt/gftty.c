@@ -19,8 +19,8 @@
 #include <sys/tty.h>
 #include <sys/systm.h>
 #include <sys/kconfig.h>
-#include <machine/virt.h>
-#include <machine/gftty.h>
+#include <machine/virt/virt.h>
+#include <machine/virt/gftty.h>
 
 #define GFTTY_REG(r)    VIRT_REG(VIRT_GF_TTY_BASE + (r))
 

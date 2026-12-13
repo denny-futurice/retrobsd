@@ -21,7 +21,8 @@
 /*
  * data that doesn't need to be referenced while the process is swapped.
  * The user block is USIZE bytes long and resides at the fixed kernel address
- * of u (see sys/m68k/virt/kernel.ld); contains the system stack per user;
+ * of u (see the board's kernel.ld, as sys/m68k/virt/kernel.ld); contains
+ * the system stack per user;
  * is cross referenced with the proc structure for the same process.
  */
 #define MAXCOMLEN   MAXNAMLEN   /* <= MAXNAMLEN, >= sizeof(ac_comm) */

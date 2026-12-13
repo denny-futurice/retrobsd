@@ -54,13 +54,11 @@ kernel/vm_swp.c                 standard
 
 #
 # m68k platform.  Machine-dependent files are added here as they are
-# written (M2 onwards); only files that exist are listed.
+# written (M2 onwards); only files that exist are listed.  The board's
+# own files are in <board>/files.kconf (D72).
 #
-m68k/clock.c                    standard
 m68k/cons.c                     standard
 m68k/devsw.c                    standard
-m68k/gftty.c                    optional gftty
-m68k/vd.c                       optional vd
 m68k/disklabel.c                optional vd
 m68k/md.c                       optional md
 m68k/machdep.c                  standard

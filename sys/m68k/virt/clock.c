@@ -8,7 +8,7 @@
 #include <sys/user.h>
 #include <sys/proc.h>
 #include <machine/frame.h>
-#include <machine/virt.h>
+#include <machine/virt/virt.h>
 
 #define TICK_NS         (1000000000 / HZ)
 #define RTC(base, reg)  VIRT_REG((base) + (reg))

@@ -11,14 +11,7 @@
 #include <sys/vmmeter.h>
 #include <sys/vmmodel.h>
 #include <machine/frame.h>
-#include <machine/virt.h>
-#ifdef GFTTY_ENABLED
-#   include <sys/tty.h>
-#   include <machine/gftty.h>
-#endif
-#ifdef VD_ENABLED
-#   include <machine/vd.h>
-#endif
+#include <machine/board.h>
 
 /*
  * locore.S uses these offsets.  C99 has no _Static_assert: a false
@@ -258,48 +251,25 @@ nosys()
 }
 
 /*
- * Interrupt.  Levels 1 to 6 come from the Goldfish PICs (autovectors 25
- * to 30): run the handler of every pending source.  A source without a
- * handler is disabled, so that it cannot interrupt again.  Handlers run
- * with all interrupts masked, so they do not nest (D33); the return from
- * the exception restores the interrupted level.
+ * Interrupt.  Autovectors 25 to 31 are levels 1 to 7, which the board
+ * dispatches to the pending sources (D72).  Handlers run with all
+ * interrupts masked, so they do not nest (D33); the return from the
+ * exception restores the interrupted level.
  */
 static void
 intr(struct trapframe *tf, int vec)
 {
     int level = vec - T_SPURIOUS;
-    u_int pending;
-    int src;
 
 #ifdef UCB_METER
     cnt.v_intr++;
 #endif
-    if (level < 1 || level > 6) {
+    if (level < 1 || level > 7) {
         printf("*** stray interrupt, vector %d\n", vec);
         return;
     }
     splhigh();
-    pending = VIRT_REG(GF_PIC_ADDR(level, GF_PIC_IRQ_PENDING));
-    for (src = 1; pending; src++, pending >>= 1) {
-        if (! (pending & 1))
-            continue;
-        if (level == VIRT_RTC_TICK_LEVEL && src == VIRT_RTC_TICK_SRC) {
-            clockintr(tf);
-            continue;
-        }
-#ifdef GFTTY_ENABLED
-        if (level == VIRT_GF_TTY_LEVEL && src == VIRT_GF_TTY_SRC) {
-            gfttyintr(0);
-            continue;
-        }
-#endif
-#ifdef VD_ENABLED
-        if (vdintr(level, src))
-            continue;
-#endif
-        printf("*** stray interrupt, level %d, source %d\n", level, src);
-        VIRT_REG(GF_PIC_ADDR(level, GF_PIC_DISABLE)) = GF_PIC_BIT(src);
-    }
+    board_intr(tf, level);
 }
 
 /*

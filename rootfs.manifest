@@ -526,6 +526,7 @@ filemode 0664
 dir /include
 dir /include/arpa
 dir /include/machine
+dir /include/machine/virt
 dir /include/readline
 dir /include/sys
 file /include/alloca.h
@@ -551,13 +552,13 @@ file /include/machine/endian.h
 file /include/machine/float.h
 file /include/machine/fpu.h
 file /include/machine/frame.h
-file /include/machine/gftty.h
 file /include/machine/limits.h
 file /include/machine/machparam.h
 file /include/machine/md.h
-file /include/machine/vd.h
-file /include/machine/virt.h
-file /include/machine/virtio.h
+file /include/machine/virt/gftty.h
+file /include/machine/virt/vd.h
+file /include/machine/virt/virt.h
+file /include/machine/virt/virtio.h
 file /include/math.h
 file /include/mtab.h
 file /include/ndbm.h

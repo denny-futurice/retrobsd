@@ -11,7 +11,7 @@
 #
 architecture    "m68k"
 cpu             "M68030"                    # Processor variant
-board           "QEMU_VIRT"                 # Board type
+board           "VIRT"                      # Board type, sources in ../virt
 ldscript        "virt/kernel.ld"            # Linker script
 
 # Root filesystem at /dev/vd0a, the first MBR partition of the first

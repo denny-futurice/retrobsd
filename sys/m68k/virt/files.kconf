@@ -1,0 +1,7 @@
+#
+# QEMU virt board (D72): read by kconfig after ../files.kconf.
+#
+m68k/virt/board.c               standard
+m68k/virt/clock.c               standard
+m68k/virt/gftty.c               optional gftty
+m68k/virt/vd.c                  optional vd

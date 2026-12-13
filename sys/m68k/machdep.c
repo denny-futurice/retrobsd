@@ -1,5 +1,6 @@
 /*
- * Machine dependent code for the Motorola 68030 on QEMU virt.
+ * Machine dependent code for the Motorola 68030; the board's part is in
+ * sys/m68k/<board>/ (D72).
  * Ported from sys/pic32/machdep.c.
  *
  * Copyright (c) 1986 Regents of the University of California.
@@ -25,10 +26,7 @@
 #include <sys/conf.h>
 #include <sys/kconfig.h>
 #include <sys/tty.h>
-#include <machine/virt.h>
-#ifdef GFTTY_ENABLED
-#   include <machine/gftty.h>
-#endif
+#include <machine/board.h>
 
 int     hz = HZ;
 int     usechz = (1000000L + HZ - 1) / HZ;
@@ -71,9 +69,6 @@ struct map  swapmap[1] = {
 
 int waittime = -1;
 
-/* CPU and FPU type bits from the bootinfo records, 0 if absent. */
-static unsigned bi_cputype, bi_fputype;
-
 static int
 nodump(dev_t dev)
 {
@@ -87,68 +82,14 @@ dev_t   pipedev;
 daddr_t dumplo = (daddr_t) 1024;
 
 /*
- * Walk the bootinfo records QEMU left after the kernel image.
- * This must run before anything uses the memory past _end.
- * Only the first memory chunk counts: virt has one.
- */
-static void
-read_bootinfo()
-{
-    extern char _end[];
-    struct bi_record *rec;
-
-    rec = (struct bi_record*) (((unsigned) _end + 1) & ~1);
-    while (rec->bi_tag != BI_LAST) {
-        switch (rec->bi_tag) {
-        case BI_CPUTYPE:
-            bi_cputype = rec->bi_data[0];
-            break;
-        case BI_FPUTYPE:
-            bi_fputype = rec->bi_data[0];
-            break;
-        case BI_MEMCHUNK:
-            if (physmem == 0)
-                physmem = rec->bi_data[1];
-            break;
-        }
-        if (rec->bi_size < sizeof(*rec))
-            break;
-        rec = (struct bi_record*) ((char*) rec + rec->bi_size);
-    }
-}
-
-/*
  * Machine dependent startup code.  startup.S has already masked
- * interrupts, set the VBR and cleared .bss; QEMU loaded .data in place.
+ * interrupts, set the VBR and cleared .bss; the loader put .data in place.
  */
 void
 startup()
 {
-    int level;
-
-    /* Mask every interrupt source; drivers enable their own. */
-    for (level = 1; level <= 6; level++)
-        VIRT_REG(GF_PIC_ADDR(level, GF_PIC_DISABLE_ALL)) = 0;
-
-    read_bootinfo();
-    if (physmem == 0)
-        physmem = USER_DATA_END;
-
-    /*
-     * Early setup for console devices.
-     */
-#if defined(GFTTY_ENABLED) && CONS_MAJOR == UART_MAJOR
-    gfttyinit();
-#endif
-
+    board_startup();
     boothowto = 0;
-}
-
-static void
-cpuidentify()
-{
-    printf("cpu: MC68030 (bootinfo cpu %x fpu %x), %u kbytes of RAM\n",
-        bi_cputype, bi_fputype, physmem >> 10);
 }
 
 /*
@@ -183,7 +124,7 @@ void kconfig()
     struct conf_ctlr *ctlr;
     struct conf_device *dev;
 
-    cpuidentify();
+    board_identify();
 
     /* Probe and initialize controllers first. */
     for (ctlr = conf_ctlr_init; ctlr->ctlr_driver; ctlr++) {
@@ -219,12 +160,6 @@ idle()
 
     /* Restore previous SPL. */
     splx(x);
-}
-
-static void
-virt_ctrl(unsigned cmd)
-{
-    VIRT_REG(VIRT_CTRL_BASE + VIRT_CTRL_CMD) = cmd;
 }
 
 void
@@ -270,40 +205,11 @@ boot(dev_t dev, int howto)
              */
             (*dump)(dumpdev);
         }
-        /* Restart the machine; QEMU reloads the kernel. */
-        virt_ctrl(VIRT_CTRL_CMD_RESET);
+        board_reset();
     }
     printf("halted\n");
-
-    /* Stop QEMU.  It exits asynchronously, so wait for it. */
-    virt_ctrl(VIRT_CTRL_CMD_HALT);
-    for (;;)
-        __asm__ volatile ("stop #0x2700");
+    board_halt();
     /*NOTREACHED*/
-}
-
-/*
- * Microsecond delay routine.
- *
- * Busy-waits on the Goldfish RTC 1, which counts nanoseconds.  Only the
- * low word is used: the signed difference is valid for waits under 2 s,
- * so longer delays are done in one-second steps.
- */
-void
-udelay(u_int usec)
-{
-    volatile unsigned *rtc_low = &VIRT_REG(VIRT_RTC_TICK + GF_RTC_TIME_LOW);
-    unsigned final, chunk;
-
-    while (usec > 0) {
-        chunk = (usec > 1000000) ? 1000000 : usec;
-        usec -= chunk;
-        final = *rtc_low + chunk * 1000;
-
-        /* This comparison is valid only when using a signed type. */
-        while ((int) (*rtc_low - final) < 0)
-            continue;
-    }
 }
 
 /*

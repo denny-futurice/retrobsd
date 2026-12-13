@@ -1,7 +1,11 @@
 QEMU "virt" board (qemu-system-m68k -M virt -cpu m68030).
 
-Holds Config, the Makefile generated from it by kconfig, and the kernel
-linker script kernel.ld (see docs/porting/, decision D13).
+The board's sources (D72): board.c (bootinfo, interrupt dispatch, udelay,
+halt and reset), clock.c, the Goldfish tty and virtio disk drivers, their
+headers, files.kconf (read by kconfig after ../files.kconf) and the kernel
+linker script kernel.ld.
 
-Build with "make" here; the kernel is unix.elf. Booting it on QEMU and
-debugging it with GDB are described in docs/porting/README.md.
+The kernels are built in ../virt-nommu (no MMU, booted by "make check")
+and ../virt-pmmu (PMMU memory model, build only), each with a Config and
+the Makefile generated from it by kconfig (D69).  Booting on QEMU and
+debugging with GDB are described in docs/porting/README.md.

@@ -39,9 +39,8 @@ and other system parameters for one kernel configuration.
 .El
 .Pp
 .Nm Kconfig
-should be run from the architecture and board specific
-subdirectory of the system source (like
-.Pa sys/m68k/virt ) .
+should be run from a kernel build directory of the system source (like
+.Pa sys/m68k/virt-nommu ) .
 .Nm Kconfig
 places all output files in the current directory.
 The output of
@@ -82,6 +81,10 @@ are likely to fail.
 generic makefile for the platform
 .It Pa ../files.kconf
 list of files kernel is built from
+.It Pa ../<board>/files.kconf
+files of the board named by the
+.Cm board
+line, in lower case
 .It Pa ../devices.kconf
 name to major device mapping file
 .El

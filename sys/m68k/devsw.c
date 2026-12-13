@@ -28,10 +28,10 @@
 #   include <sys/pty.h>
 #endif
 #ifdef GFTTY_ENABLED
-#   include <machine/gftty.h>
+#   include <machine/virt/gftty.h>
 #endif
 #ifdef VD_ENABLED
-#   include <machine/vd.h>
+#   include <machine/virt/vd.h>
 #endif
 #ifdef MD_ENABLED
 #   include <machine/md.h>

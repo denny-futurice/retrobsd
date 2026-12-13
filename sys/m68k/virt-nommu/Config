@@ -4,14 +4,14 @@
 # qemu-system-m68k -M virt -cpu m68030 (see docs/porting/).
 #
 # To build the kernel, use:
-#   cd sys/m68k/virt
+#   cd sys/m68k/virt-nommu
 #   ../../../tools/kconfig/kconfig Config
 #   make clean
 #   make
 #
 architecture    "m68k"
 cpu             "M68030"                    # Processor variant
-board           "QEMU_VIRT"                 # Board type
+board           "VIRT"                      # Board type, sources in ../virt
 ldscript        "virt/kernel.ld"            # Linker script
 
 # Root filesystem at /dev/vd0a, the first MBR partition of the first

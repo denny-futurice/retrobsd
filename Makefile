@@ -47,7 +47,7 @@ check:
 
 .PHONY: kernel
 kernel: $(CONFIG) tools
-		$(MAKE) -C sys/m68k/virt all
+		$(MAKE) -C sys/m68k/virt-nommu all
 
 .PHONY: tools
 
@@ -73,7 +73,7 @@ $(CONFIG):
 
 clean:
 		rm -f *~
-		for dir in tools src sys/m68k/virt sys/m68k/virt-pmmu; do $(MAKE) -C $$dir -k clean; done
+		for dir in tools src sys/m68k/virt-nommu sys/m68k/virt-pmmu; do $(MAKE) -C $$dir -k clean; done
 
 cleanall:       clean
 		rm -f bin/* sbin/* libexec/*

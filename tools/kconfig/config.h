@@ -182,6 +182,7 @@ extern int maxusers;
 char *get_word(FILE *);
 char *get_quoted_word(FILE *);
 char *raise(char *);
+char *lower(char *);
 dev_t nametodev(char *, int);
 char *devtoname(dev_t);
 void init_dev(struct device *);

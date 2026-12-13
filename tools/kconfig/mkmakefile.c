@@ -146,7 +146,7 @@ void read_files()
     register struct opt *op;
     struct cputype *cp;
     char *wd, *this, *needs, *special;
-    char fname[32];
+    char fname[128];
     int nreqs, first = 1, isdup, std, filetype;
 
     ftab = 0;
@@ -164,8 +164,9 @@ next:
     if (wd == (char *)EOF) {
     eof:
         (void)fclose(fp);
-        if (first == 1) {
-            (void)sprintf(fname, "files.%s", raise(board));
+        if (first == 1 && board) {
+            /* Then the board's own list, in its source directory (D72). */
+            (void)snprintf(fname, sizeof(fname), "../%s/files.kconf", lower(board));
             first++;
             fp = fopen(fname, "r");
             if (fp != 0)
@@ -544,6 +545,22 @@ void makefile()
     }
     (void)fclose(ifp);
     (void)fclose(ofp);
+}
+
+/*
+ * Convert a name to lowercase.
+ * Return a pointer to a static buffer.
+ */
+char *lower(char *str)
+{
+    static char buf[100];
+    register char *cp = buf;
+
+    while (*str && cp < buf + sizeof(buf) - 1) {
+        *cp++ = isupper(*str) ? tolower(*str++) : *str++;
+    }
+    *cp = 0;
+    return buf;
 }
 
 /*
