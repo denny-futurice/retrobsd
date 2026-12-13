@@ -15,6 +15,7 @@
 #include <sys/exec.h>
 #include <sys/dir.h>
 #include <sys/uio.h>
+#include <sys/vmmodel.h>
 #include <machine/debug.h>
 
 /*
@@ -236,10 +237,7 @@ int exec_estab(struct exec_params *epp)
     u.u_prof.pr_scale = 0;
     if (u.u_procp->p_flag & SVFORK)
         endvfork();
-    u.u_procp->p_dsize = epp->data.len + epp->bss.len;
-    u.u_procp->p_daddr = (size_t)epp->data.vaddr;
-    u.u_procp->p_ssize = epp->stack.len;
-    u.u_procp->p_saddr = (size_t)epp->stack.vaddr;
+    vm_exec(epp);
 
     DEBUG("core allocation: \n");
     DEBUG("daddr =%#x..%#x\n", u.u_procp->p_daddr, u.u_procp->p_daddr + u.u_procp->p_dsize);
@@ -395,14 +393,6 @@ void exec_clear(struct exec_params *epp)
 {
     char *cp;
     int cc;
-
-    /* clear BSS  */
-    if (epp->bss.len > 0)
-        bzero((void *)epp->bss.vaddr, epp->bss.len);
-    if (epp->heap.len > 0)
-        bzero((void *)epp->heap.vaddr, epp->heap.len);
-    /* Clear stack */
-    bzero((void *)epp->stack.vaddr, epp->stack.len);
 
     /*
      * set SUID/SGID protections, if no tracing

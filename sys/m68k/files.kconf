@@ -70,3 +70,4 @@ m68k/swap.c                     standard
 m68k/sysctl.c                   standard
 m68k/locore.S                   standard
 m68k/trap.c                     standard
+m68k/vm_nommu.c                 standard

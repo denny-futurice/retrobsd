@@ -22,6 +22,7 @@
 #include <sys/namei.h>
 #include <sys/stat.h>
 #include <sys/kconfig.h>
+#include <sys/vmmodel.h>
 
 u_int   swapstart, nswap;   /* start and size of swap space */
 size_t  physmem;            /* total amount of physical memory */
@@ -199,18 +200,14 @@ main()
     /* Child process with pid 1: init. */
     s = splhigh();
     p = u.u_procp;
-    p->p_dsize = icodeend - icode;
-    p->p_daddr = USER_DATA_START;
-    p->p_ssize = 1024;              /* one kbyte of stack */
-    p->p_saddr = USER_DATA_END - 1024;
-    bcopy ((caddr_t) icode, (caddr_t) USER_DATA_START, icodeend - icode);
+    vm_init1 (p, icodeend - icode);
+    if (copyout ((caddr_t) icode, (caddr_t) USER_DATA_START, icodeend - icode))
+        panic ("init icode");
 
     /* Start in single user more, if asked. */
     if (boothowto & RB_SINGLE) {
-        char *iflags = (char*) USER_DATA_START + (initflags - icode);
-
         /* Call /sbin/init with option '-s'. */
-        iflags[1] = 's';
+        subyte ((caddr_t) USER_DATA_START + (initflags - icode) + 1, 's');
     }
 
     /*

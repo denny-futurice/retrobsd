@@ -8,6 +8,7 @@
 #include <sys/signalvar.h>
 #include <sys/user.h>
 #include <sys/proc.h>
+#include <sys/vmmodel.h>
 #include <machine/frame.h>
 
 /*
@@ -49,18 +50,14 @@ sendsig(sig_t p, int sig, long mask)
         sfp = (struct sigframe *) tf->tf_sp;
     sfp--;
     if (! (u.u_sigstk.ss_flags & SA_ONSTACK)) {
-        if ((caddr_t) sfp < (caddr_t) u.u_procp->p_daddr + u.u_dsize) {
+        if ((caddr_t) sfp < (caddr_t) u.u_procp->p_daddr + u.u_dsize ||
+            vm_resize(u.u_dsize, USER_DATA_END - (u_int) sfp) != 0) {
             /*
              * Process has trashed its stack; give it an illegal
              * instruction violation to halt it in its tracks.
              */
             fatalsig(SIGILL);
             return;
-        }
-        if (u.u_procp->p_ssize < USER_DATA_END - (u_int) sfp) {
-            u.u_procp->p_ssize = USER_DATA_END - (u_int) sfp;
-            u.u_procp->p_saddr = (u_int) sfp;
-            u.u_ssize = u.u_procp->p_ssize;
         }
     }
 

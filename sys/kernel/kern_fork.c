@@ -13,6 +13,7 @@
 #include <sys/vm.h>
 #include <sys/kernel.h>
 #include <sys/syslog.h>
+#include <sys/vmmodel.h>
 
 int mpid;                   /* generic for unique process id's */
 struct forkstat forkstat;
@@ -143,29 +144,7 @@ again:
         return(1);
     }
 
-    child->p_dsize = parent->p_dsize;
-    child->p_ssize = parent->p_ssize;
-    child->p_daddr = parent->p_daddr;
-    child->p_saddr = parent->p_saddr;
-
-    /*
-     * Partially simulate the environment of the new process so that
-     * when it is actually created (by copying) it will look right.
-     */
-    u.u_procp = child;
-
-    /*
-     * Swap out the current process to generate the copy.
-     * The live FPU state goes into u first, for the child.
-     */
-    savefpu();
-    parent->p_stat = SIDL;
-    child->p_addr = parent->p_addr;
-    child->p_stat = SRUN;
-    swapout (child, X_DONTFREE, X_OLDSIZE, X_OLDSIZE);
-    child->p_flag |= SSWAP;
-    parent->p_stat = SRUN;
-    u.u_procp = parent;
+    vm_fork (parent, child, isvfork);
 
     if (isvfork) {
         /*
@@ -173,20 +152,13 @@ again:
          * RetroBSD: to make this work, significant
          * changes in scheduler are required.
          */
-        parent->p_dsize = 0;
-        parent->p_ssize = 0;
         child->p_flag |= SVFORK;
         parent->p_flag |= SVFPRNT;
         while (child->p_flag & SVFORK)
             sleep ((caddr_t)child, PSWP+1);
         if ((child->p_flag & SLOAD) == 0)
             panic ("newproc vfork");
-        u.u_dsize = parent->p_dsize = child->p_dsize;
-        parent->p_daddr = child->p_daddr;
-        child->p_dsize = 0;
-        u.u_ssize = parent->p_ssize = child->p_ssize;
-        parent->p_saddr = child->p_saddr;
-        child->p_ssize = 0;
+        vm_vforkreturn (parent, child);
         child->p_flag |= SVFDONE;
         wakeup ((caddr_t) parent);
         parent->p_flag &= ~SVFPRNT;

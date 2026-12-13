@@ -11,6 +11,7 @@
 #include <sys/systm.h>
 #include <sys/vm.h>
 #include <sys/uio.h>
+#include <sys/vmmodel.h>
 
 /*
  * swap I/O
@@ -95,6 +96,8 @@ physio(void (*strat) (struct buf*), struct buf *bp, dev_t dev, int rw, struct ui
 {
     int error = 0, s, c, allocbuf = 0;
     register struct iovec *iov;
+    caddr_t base;
+    u_int len;
 
     if (! bp) {
         allocbuf++;
@@ -108,15 +111,14 @@ physio(void (*strat) (struct buf*), struct buf *bp, dev_t dev, int rw, struct ui
             break;
         }
         /*
-         * Check that transfer is either entirely in the
-         * data or in the stack: that is, either
-         * the end is in the data or the start is in the stack
-         * (remember wraparound was already checked).
+         * Make the user buffer safe for the driver's transfer
+         * (wraparound was already checked).
          */
-        if (baduarange (iov->iov_base, iov->iov_len)) {
-            error = EFAULT;
+        base = iov->iov_base;
+        len = iov->iov_len;
+        error = vslock (base, len);
+        if (error)
             break;
-        }
         if (! allocbuf) {
             s = splbio();
             while (bp->b_flags & B_BUSY) {
@@ -149,6 +151,7 @@ physio(void (*strat) (struct buf*), struct buf *bp, dev_t dev, int rw, struct ui
             if (bp->b_resid || (bp->b_flags & B_ERROR))
                 break;
         }
+        vsunlock (base, len);
         bp->b_flags &= ~(B_BUSY | B_WANTED);
         error = geterror(bp);
         /* temp kludge for tape drives */

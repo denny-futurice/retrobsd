@@ -9,6 +9,7 @@
 #include <sys/signal.h>
 #include <sys/signalvar.h>
 #include <sys/vmmeter.h>
+#include <sys/vmmodel.h>
 #include <machine/frame.h>
 #include <machine/virt.h>
 #ifdef GFTTY_ENABLED
@@ -194,12 +195,7 @@ growstack(struct trapframe *tf)
 
     if (sp < u.u_procp->p_daddr + u.u_dsize)
         return 0;
-    if (u.u_procp->p_ssize < USER_DATA_END - sp) {
-        u.u_procp->p_ssize = USER_DATA_END - sp;
-        u.u_procp->p_saddr = sp;
-        u.u_ssize = u.u_procp->p_ssize;
-    }
-    return 1;
+    return vm_resize(u.u_dsize, USER_DATA_END - sp) == 0;
 }
 
 /*
