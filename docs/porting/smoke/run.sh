@@ -161,7 +161,7 @@ CFLAGS="-mcpu=68030 -m68881 -ffreestanding -nostdlib -nostdinc -fno-pic -fno-pie
 mkdir -p "$out/inc"
 ln -sfn "$top/sys/include" "$out/inc/sys"
 ln -sfn "$top/sys/m68k" "$out/inc/machine"
-KCFLAGS="$CFLAGS -fno-builtin -DKERNEL -DFPU_NO_FSAVE -I$out/inc"
+KCFLAGS="$CFLAGS -fno-builtin -DKERNEL -DM68030 -DMMU_NONE -DFPU_NO_FSAVE -I$out/inc"
 
 expected() {
     case "$1" in

@@ -828,7 +828,7 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       (done: `sys/include/vmmodel.h`, `sys/m68k/vm_nommu.{h,c}`; the
       larger operations are functions, not macros; text +1124 bytes,
       see `05-memory-model.md`)
-- [ ] Add the configuration-time selection (D68, D69): the `MMU_NONE`
+- [x] Add the configuration-time selection (D68, D69): the `MMU_NONE`
       and `PMMU_68030` options, the model files `optional` on them in
       `files.kconf`; kconfig derives the compiler's `-mcpu` from the
       `cpu` line (replacing the fixed `-mcpu=68030` in `Makefile.kconf`)
@@ -836,6 +836,9 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       build unless exactly one model is set and it is valid for the CPU;
       `MMU_NONE` in `sys/m68k/virt/Config`, and a build-only
       `sys/m68k/virt-pmmu/` configuration with the PMMU model as a stub
+      (done: kconfig writes `CPU`, `Makefile.kconf` maps it to `-mcpu`;
+      `vm_nommu.c`/`vm_swap.c` on `mmu_none`, the stub `pmap.c` on
+      `pmmu_68030`; `virt` text unchanged)
 - [ ] Build both configurations in `make check` (the PMMU one
       build-only until M12 runs it on WinUAE)
 - [ ] Plan the virtual memory implementation (68030 PMMU `pmap`, page

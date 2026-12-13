@@ -1653,3 +1653,10 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   exists; `virt-pmmu` follows the new scheme.
 - **Amended:** the pair check is in `sys/include/vmmodel.h`, not
   `machparam.h` (see the M8 amendment of D68).
+- **Amended (M8, selection):** kconfig does not derive `-mcpu` itself:
+  it writes the `cpu` line into the generated Makefile as `CPU`, and
+  `sys/m68k/Makefile.kconf` maps it (`MCPU_M68030 = 68030`,
+  `MCPU_M68EC030 = 68030`, as GCC has no `-mcpu=68ec030`;
+  `MCPU_M68040 = 68040`), stopping on an unknown CPU or more than one.
+  This keeps kconfig free of m68k knowledge. `vmmodel.h` also checks
+  that exactly one CPU is set, and rejects `PMMU_68040` until M18.
