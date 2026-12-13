@@ -1599,6 +1599,25 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   builds.
 - **Amended by D69:** build directories are per board, CPU and model;
   kconfig derives `-mcpu` from `cpu` and selects files by CPU.
+- **Amended (M8, model header):** the model is chosen in a
+  machine-independent `sys/include/vmmodel.h`, not in `machparam.h`. It
+  declares the address-space operations and is the one place with a
+  model conditional: it includes the model's header (`sys/m68k/vm_nommu.h`
+  with today's code as macros and inline functions, later
+  `sys/m68k/pmap.h` for the PMMU) and stops the build unless exactly one
+  model is set. The model headers, `machparam.h` and the kernel `.c`
+  files test no model; model `.c` files are selected in `files.kconf`.
+  The operations use the historical BSD `vm_` prefix (a thinner layer
+  than 4.4BSD's `vm_map` machinery): `vm_exec`, `vm_resize`, `vm_fork`,
+  `vm_vforkreturn`, `vm_init1`; `swapin`/`swapout` and 4.4BSD's
+  `vslock`/`vsunlock` keep their names. The PMMU code under them uses
+  `pmap_`. The header's body is under `#ifdef KERNEL`.
+  Deferred to M12: `sched`'s rule of one user process in core becomes
+  the no-MMU model's `VM_ONECORE`; the PMMU model may use it only until
+  M12 lifts it, never as its long-term mode. `/dev/mem` gets a separate
+  implementation per model, chosen at build time. BASIC's `INP`/`OUT`
+  through `/dev/mem` and its smoke test may be broken or disabled if
+  they block that work.
 
 ## D69: Several CPU and memory model builds per board
 
@@ -1632,3 +1651,5 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   The A3000 (M9) and A1200 (M18) tasks name board and build directories.
   The QEMU `virt` directory keeps its name until a second build of it
   exists; `virt-pmmu` follows the new scheme.
+- **Amended:** the pair check is in `sys/include/vmmodel.h`, not
+  `machparam.h` (see the M8 amendment of D68).

@@ -829,7 +829,7 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       and `PMMU_68030` options, the model files `optional` on them in
       `files.kconf`; kconfig derives the compiler's `-mcpu` from the
       `cpu` line (replacing the fixed `-mcpu=68030` in `Makefile.kconf`)
-      and accepts `cpu` names in `optional`; `machparam.h` stops the
+      and accepts `cpu` names in `optional`; `vmmodel.h` stops the
       build unless exactly one model is set and it is valid for the CPU;
       `MMU_NONE` in `sys/m68k/virt/Config`, and a build-only
       `sys/m68k/virt-pmmu/` configuration with the PMMU model as a stub
@@ -837,7 +837,9 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       build-only until M12 runs it on WinUAE)
 - [ ] Plan the virtual memory implementation (68030 PMMU `pmap`, page
       tables, page faults, protection, then demand paging and swapping
-      pages) as tasks in M12, tested on the M7 platform
+      pages) as tasks in M12, tested on the M7 platform. Include lifting
+      `VM_ONECORE` in the PMMU model and a per-model `/dev/mem` (D68,
+      amended); BASIC's `INP`/`OUT` test may be disabled for it
 
 ## M9: Board bring-up
 
