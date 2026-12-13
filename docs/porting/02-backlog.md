@@ -817,7 +817,7 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       the PMMU kernel is linked at 0 and mapped by the supervisor tables
       as NetBSD/amiga does, without TT0/TT1; the same user binaries run
       under both.
-- [ ] Put the current model behind the chosen interface (D68) with no
+- [x] Put the current model behind the chosen interface (D68) with no
       change in behaviour: the user access routines (`copyin`,
       `copyout`, `copyinstr`, `fu*`/`su*`, `uiomove` honouring
       `uio_segflg`) and the address space operations of the
@@ -825,6 +825,9 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       today's code. Route the inventory's direct user dereferences
       through them. `make check` passes unchanged; compare the `virt`
       kernel's `size` before and after and account for any growth
+      (done: `sys/include/vmmodel.h`, `sys/m68k/vm_nommu.{h,c}`; the
+      larger operations are functions, not macros; text +1124 bytes,
+      see `05-memory-model.md`)
 - [ ] Add the configuration-time selection (D68, D69): the `MMU_NONE`
       and `PMMU_68030` options, the model files `optional` on them in
       `files.kconf`; kconfig derives the compiler's `-mcpu` from the

@@ -22,6 +22,10 @@ it to choose the interface between the kernel and a memory model.
 
 ## Inventory
 
+Line numbers are those of the original inventory. The section "The
+current model behind the interface" at the end of this document lists
+which rows have since been routed through the interface.
+
 ### Window layout and limits
 
 | Where | What it assumes |
@@ -355,3 +359,68 @@ The kernel's own address space:
   hardware without a usable MMU (68EC030 boards and accelerators) or where
   the PMMU is not wanted. This is the case for the configuration-time
   selection in the next task.
+
+## The current model behind the interface
+
+Fifth M8 task (D68): the no-MMU model is unchanged, but the
+machine-independent kernel now reaches user memory and the address space
+only through the access routines and the `vm_` operations.
+
+### User access
+
+| Change | Inventory rows it addresses |
+|---|---|
+| `uio_segflg` tags every `uio`; `uiomove` and `uiofmove` use `copyin`/`copyout` for user space and `bcopy` for kernel space; `rdwri` takes the segment | `kern_subr.c` |
+| `fubyte`, `subyte` and `suword` in `machdep.c` | exec stack setup, `symlink`, process 1 |
+| `ioctl` copies the argument into a 256-byte buffer on the kernel stack and back out, as 2.11BSD and 4.4BSD do; drivers never see the user pointer | `sys_generic.c` `ioctl` and the drivers it names |
+| `nameidata.ni_segflg` (4.4BSD's `NDINIT`) picks `copyinstr` or `copystr`, instead of the address | `ufs_namei.c` |
+| `symlink` reads the target with `fubyte` | `ufs_syscalls.c` |
+| `ptrace` `PT_READ_D`/`PT_WRITE_D` use `copyin`/`copyout` | `sys_process.c` (the u area access stays) |
+| exec copies `argv`/`envp` with `copyin`, `fubyte` and `copyinstr` and fails with `EFAULT` on a bad pointer; the stack is written with `suword`/`copyout` | `exec_subr.c:102-130` |
+
+### Address space operations
+
+Declared in `sys/include/vmmodel.h`, the only file that will choose the
+model. The no-MMU model is `sys/m68k/vm_nommu.h` and `vm_nommu.c`.
+
+| Operation | Caller | No-MMU implementation |
+|---|---|---|
+| `vm_exec` | `exec_estab` | Commit the sizes and addresses, clear bss, heap and stack (moved from `exec_clear`) |
+| `vm_resize` | `brk`, `growstack`, `sendsig` | `MAXMEM` check, clear data growth |
+| `vm_fork`, `vm_vforkreturn` | `fork` | `swapout(X_DONTFREE)` and the `vfork` hand-over, moved from `kern_fork.c` |
+| `vm_init1` | `main` (process 1) | Sizes and addresses; `icode` goes in with `copyout`, `-s` with `subyte` |
+| `vslock`, `vsunlock` | `physio` | Macros: `baduarange` check, nothing to unlock |
+
+D68 proposed macros or inline functions. Only `vslock`/`vsunlock` are
+macros: the others are functions, because inline versions would need
+`proc.h`, `user.h` (which has no include guard) and `exec.h` in the
+model header.
+
+Not yet behind the interface: the switch (`u`/`u0` exchange in
+`locore.S`), `swapin`/`swapout` and `sched`'s one-process rule (to be
+`VM_ONECORE`, M12), the `proc` address fields, core dumps, `/dev/mem`
+(per model, M12), and `ps`, `w` and `pstat`.
+
+### Size
+
+`virt` kernel, `m68k-linux-gnu-size unix.elf`. Data (1352) and bss
+(24748) did not change.
+
+| Step | Commit | Text | Growth |
+|---|---|---|---|
+| Before | `7ab937b` | 90341 | |
+| `uio_segflg`, `fubyte`/`subyte` | `d87c413` | 90645 | +304 |
+| `ioctl` buffer | `97fb93a` | 90753 | +108 |
+| `namei` tag | `b962258` | 90845 | +92 |
+| exec, `symlink`, `ptrace` | `01185b9` | 91269 | +424 |
+| `vm_` operations | `59ec74b` | 91465 | +196 |
+| Total | | | +1124 (1.2%) |
+
+The growth is checking and copying that the window model skipped:
+`copyin`/`copyout` calls in place of `bcopy` in `uiomove`, the copy in
+and out around `ioctl`, and above all exec's argument copying, where
+`exec_save_args` (586 bytes), `exec_copyarg` (174) and `exec_countargs`
+(78) now check every pointer. `vm_nommu.o` is 440 bytes, nearly all of
+it code moved from its callers; the call overhead is the rest of its
+step. The `ioctl` buffer adds 256 bytes of kernel stack during an
+`ioctl`; `struct user` uses 1330 of the 4096-byte `USIZE`.
