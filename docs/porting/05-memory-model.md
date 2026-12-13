@@ -342,7 +342,9 @@ The kernel's own address space:
   - Decided: as NetBSD/amiga. The PMMU kernel stays linked at 0 and is
     mapped by the supervisor tables onto the RAM the loader chose,
     cached; chip RAM and devices are mapped through the tables,
-    cache-inhibited; TT0 and TT1 are not used.
+    cache-inhibited; TT0 and TT1 are not used. Superseded by D70: TT0
+    maps the kernel's fast RAM block, and the kernel is linked at its
+    physical address.
 
 ### Assessment (D66)
 

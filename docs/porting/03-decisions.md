@@ -1618,6 +1618,9 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   implementation per model, chosen at build time. BASIC's `INP`/`OUT`
   through `/dev/mem` and its smoke test may be broken or disabled if
   they block that work.
+- **Superseded in part by D70:** the PMMU kernel is not linked at 0 and
+  mapped by tables; TT0 maps the fast RAM block holding it, and the
+  kernel is linked at its physical address there.
 
 ## D69: Several CPU and memory model builds per board
 
@@ -1660,3 +1663,61 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `MCPU_M68040 = 68040`), stopping on an unknown CPU or more than one.
   This keeps kconfig free of m68k knowledge. `vmmodel.h` also checks
   that exactly one CPU is set, and rejects `PMMU_68040` until M18.
+
+## D70: The 68030 PMMU model: kernel through TT0, 4 KB pages, copying fork
+
+- **Context:** the last M8 task plans M12, the 68030 PMMU model (D66,
+  D67, D68). The targets are slow and small: a 16-25 MHz 68030 (A3000,
+  A1200 accelerators) with 2 MB of chip RAM and typically 4-16 MB of
+  fast RAM, a 512 KB kernel region and `NPROC` 25. The 68030 has a
+  22-entry ATC shared by supervisor and user translations, and logical
+  256-byte caches that must be flushed when the mapping changes
+  (`MC68030UM.txt` around line 25849). User programs are small (`sh` 36
+  KB text and data, `ls` 25 KB, `cat` 13 KB) and `OMAGIC` (`elf2aout`),
+  so text cannot be shared yet. The Bourne `sh` makes every command with
+  `fork` (`src/cmd/sh/xec.c:525`); `csh`, `popen` and `system` use
+  `vfork`.
+- **Decision:**
+  - **Kernel translation: TT0.** TT0 maps the 16 MB-aligned fast RAM
+    block that holds the kernel, supervisor accesses only, cacheable.
+    The kernel is linked at its physical address there (as the no-MMU
+    build of the board already is), takes no ATC entries and no table
+    walks, and reaches every page of that block directly to zero or
+    copy it. `moves` with a user function code does not match TT0 and is
+    translated through CRP. The supervisor tables (SRP) map only the
+    rest: chip RAM, the custom chips, the CIAs and Zorro space
+    cache-inhibited, and the u area. TT1 is free (a second fast RAM
+    block if one is needed). The fast RAM block's address is a build-time
+    option of the board configuration for now; a kernel that configures
+    itself from the loader's memory map is an M18 task.
+  - **Pages and tables: 4 KB pages, three levels**, short format, TC
+    widths 8/6/6/12 with the CRP limit trimming the root. A process with
+    the 256 KB window needs a 16-byte root, one 256-byte level B and one
+    256-byte level C table, about 0.5 KB, against about 9 KB with
+    NetBSD's 8 KB two-level layout (8/11/13): 13 KB against 225 KB for
+    25 processes. The third level costs one more memory read per ATC
+    miss; with the kernel in TT0 all 22 ATC entries (88 KB) serve the
+    user. The page size is a build-time constant so 8 KB pages
+    (7/6/6/13) can be measured in M15.
+  - **fork copies** the image (about 48 KB for `sh`, a few ms), which is
+    no more work than today's fork through swap. Copy-on-write is a
+    later stage.
+  - **u area: one page per process**, mapped at the fixed `u` address by
+    the supervisor tables at each switch (one descriptor and one
+    `pflush`), replacing the `u`/`u0` copy.
+  - **Context switch:** load CRP, flush the user ATC entries, invalidate
+    the caches, map the u area.
+  - **Physical pages:** free lists threaded through the free pages (no
+    per-page metadata), fast RAM before chip RAM, which is slower and
+    shared with the custom chips' DMA.
+  - **Swapping:** whole-process swapping stays, through each process's
+    page list.
+  - **Later stages, optional, measured in M15 first:** shared read-only
+    text (`NMAGIC` with page-aligned text, a text table as 2.11BSD's
+    `vm_text.c`), copy-on-write fork (a byte of reference count per
+    page), and demand paging (swap blocks in the free bits of invalid
+    descriptors; small gain while programs are far below RAM size).
+- **Consequences:** supersedes D68's "TT0 and TT1 are not used" and its
+  kernel link address at 0 for the PMMU build. The M12 tasks follow this
+  entry. M18 gets a task for a kernel that takes the memory map from the
+  loader.

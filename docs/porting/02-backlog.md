@@ -843,11 +843,12 @@ code needs the platform chosen there (QEMU's 68030 has no PMMU, D25).
       build-only until M12 runs it on WinUAE) (done: the `kernel-pmmu`
       smoke test builds `sys/m68k/virt-pmmu` and checks the stub `pmap.c`
       is linked in; top-level `make clean` cleans it too)
-- [ ] Plan the virtual memory implementation (68030 PMMU `pmap`, page
+- [x] Plan the virtual memory implementation (68030 PMMU `pmap`, page
       tables, page faults, protection, then demand paging and swapping
       pages) as tasks in M12, tested on the M7 platform. Include lifting
       `VM_ONECORE` in the PMMU model and a per-model `/dev/mem` (D68,
       amended); BASIC's `INP`/`OUT` test may be disabled for it
+      (done: D70 and the M12 tasks)
 
 ## M9: Board bring-up
 
@@ -962,9 +963,57 @@ console, clock and probing are per-board.
       the MMU tables instead
 
 ## M12: Virtual memory
-- [ ] Implement the virtual memory model planned in M8, as the tasks
-      added there, tested on the M7 platform. Needs the fault handling
-      validated in M11: page faults arrive as bus error frames
+
+The 68030 PMMU model as planned in M8 (D66-D68, D70), in the `PMMU_68030`
+build of the A3000 (M9), tested on WinUAE. Needs the fault handling
+validated in M11: page faults arrive as bus error frames. QEMU's 68030 has
+no PMMU (D25): code it cannot run is tested there with hand-built frames
+where possible. The no-MMU build keeps passing `make check`.
+
+- [ ] MMU primitives: `TC`, `CRP`, `SRP`, `TT0`/`TT1` loads, `pflush`
+      (all, by function code, by address) and `ptestr` wrappers, and the
+      68030 bus error frame decoding (formats A and B: data fault
+      address, or the stage B address for instruction faults; `ptestr`
+      to tell an invalid or write-protected page from a bus error)
+- [ ] Start-up with translation on: the fast RAM block address as a
+      board configuration option, the kernel linked at its physical
+      address there, TT0 over that 16 MB block (supervisor, cacheable);
+      supervisor tables for chip RAM, the custom chips, the CIAs and
+      Zorro space, cache-inhibited; `TC` with `SRE`, 4 KB pages, widths
+      8/6/6/12, the page size a build-time constant (D70)
+- [ ] Physical page allocator: free lists threaded through the free
+      pages, fast RAM before chip RAM; page tables and u areas come from
+      it, not from the kernel region
+- [ ] Per-process address space: a handle in `proc` replacing the
+      `p_addr`/`p_daddr`/`p_saddr` double meaning; create, destroy,
+      map and unmap pages with protection; the switch loads `CRP`,
+      flushes the user ATC entries and the caches, and maps the
+      process's u area page at the fixed `u` address
+- [ ] User access through `moves` with fault recovery: `copyin`,
+      `copyout`, `copyinstr`, `fu*`/`su*`; the trap code tells a fault
+      during a copy from a kernel fault
+- [ ] The `vm_` operations for real: exec, `brk` and stack growth
+      (map and zero pages), fork by copying the image, `vfork` handing it
+      over, process 1; `sched` without the one-process rule
+      (`VM_ONECORE` stays a no-MMU property)
+- [ ] Whole-process swapping through each process's page list, when
+      memory runs out
+- [ ] Raw I/O split at page boundaries with physical addresses for DMA
+      (the A3000 SDMAC), `/dev/mem` for the PMMU model (map physical
+      pages for a moment; `/dev/kmem` stays kernel addresses), core
+      dumps read through the user access routines
+- [ ] `ps`, `w` and `pstat` for the new `proc` fields
+- [ ] Measure in M15 before adopting: 4 KB against 8 KB pages
+      (7/6/6/13), and the context switch and fork costs against the
+      no-MMU build
+- [ ] Optional, after M15 measurements: shared read-only text: `NMAGIC`
+      a.out with page-aligned text (`src/elf32-m68k.ld`, `elf2aout`,
+      `exec_aout.c`) and a text table as 2.11BSD's `vm_text.c`
+- [ ] Optional, after M15 measurements: copy-on-write fork, with a byte
+      of reference count per page; most useful for the Bourne `sh`,
+      which forks every command
+- [ ] Optional, decided by M15 measurements: demand paging and page
+      swapping, swap blocks kept in the free bits of invalid descriptors
 
 ## M13: Memory size and tuning
 - [ ] Size the kernel to the board's memory instead of PIC32's 128 KB:
@@ -1074,6 +1123,13 @@ is SLIP over the M10 serial ports and one Ethernet board per platform.
 
 Hardware beyond the first board (D63, D64). The M9-M11 tasks keep board
 code per-board, so these add a board rather than change the kernel.
+
+### Memory map
+
+- [ ] Kernel configures itself for the memory map provided by the
+      bootloader: the fast RAM regions (and with the PMMU model the TT0
+      block holding the kernel, D70) come from the boot information
+      instead of build-time options in the board configuration
 
 ### Amiga chipset
 
