@@ -10,3 +10,7 @@
 	url = https://github.com/NetBSD/src.git
 	branch = netbsd-10
 	shallow = true
+[submodule "docs/winuae"]
+	path = docs/winuae
+	url = https://github.com/tonioni/WinUAE.git
+	shallow = true
