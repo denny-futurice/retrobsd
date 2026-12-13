@@ -1,12 +1,13 @@
 /*
  * Exec register reset (sys/kernel/exec_subr.c exec_clear(), D30): the
- * user registers and SR are zeroed, the FPU and u_fpstate reset, and
- * the bss cleared.
+ * user registers and SR are zeroed and the FPU and u_fpstate reset; and
+ * the bss cleared by the memory model's vm_exec() (M8).
  */
 #include "ttest.h"
 #include <sys/exec.h>
 #include <sys/file.h>
 #include <sys/buf.h>
+#include <sys/vmmodel.h>
 
 /* The rest of exec_subr.c's callees; not reached here. */
 struct buf *geteblk() { return 0; }
@@ -69,6 +70,7 @@ main()
     fill(ep.bss.vaddr, 0xa5, ep.bss.len);
     ep.stack.len = 64;
     ep.stack.vaddr = (caddr_t) USER_DATA_END - ep.stack.len;
+    vm_exec(&ep);
     exec_clear(&ep);
 
     __asm__ volatile (

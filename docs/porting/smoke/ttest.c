@@ -1,8 +1,9 @@
 /*
  * Support for the smoke tests that link the kernel's locore.S, trap.c,
- * clock.c and kern_clock.c (with machdep.c and ktest.c): the scheduler,
- * signal and time symbols they use, entry to user mode, and hand-built
- * exception frames for what QEMU does not raise (D25).  Not a test itself.
+ * clock.c, kern_clock.c and vm_nommu.c (with machdep.c and ktest.c): the
+ * scheduler, swap, signal and time symbols they use, entry to user mode,
+ * and hand-built exception frames for what QEMU does not raise (D25).
+ * Not a test itself.
  */
 #include "ttest.h"
 #include <sys/kernel.h>
@@ -58,6 +59,12 @@ setrq(struct proc *p)
 
 void
 swtch()
+{
+}
+
+/* vm_nommu.c's fork; no trap test forks. */
+void
+swapout(struct proc *p, int freecore, u_int odata, u_int ostack)
 {
 }
 

@@ -695,8 +695,9 @@ run_test() {
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/trap.c" -o "$out/trap.o"
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/clock.c" -o "$out/clock.o"
         build ${CROSS}gcc $cflags -c "$top/sys/kernel/kern_clock.c" -o "$out/kern_clock.o"
+        build ${CROSS}gcc $cflags -c "$top/sys/m68k/vm_nommu.c" -o "$out/vm_nommu.o"
         build ${CROSS}gcc $cflags -c "$here/ttest.c" -o "$out/ttest.o"
-        objs="$objs $out/trap.o $out/clock.o $out/kern_clock.o $out/ttest.o"
+        objs="$objs $out/trap.o $out/clock.o $out/kern_clock.o $out/vm_nommu.o $out/ttest.o"
     fi
     # The kernel files, under sys/, a test checks.
     case $name in
