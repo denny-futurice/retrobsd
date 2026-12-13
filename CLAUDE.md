@@ -38,8 +38,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   (toolchain/boot, FPU, the kernel `startup.S`, `machdep.c`, trap handling, the clock, system calls and
   a whole-kernel build and boot, a build of the PMMU configuration `virt-pmmu`, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus a host test of `tools/fsutil`'s big-endian output
   (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`). The `uae-*` tests
-  check the 68030 behaviour QEMU lacks on a headless WinUAE (AROS ROM, driven by GDB) and are
-  skipped without `winuae` (D62).
+  check the 68030 behaviour QEMU lacks on a headless WinUAE, each test built as the Kickstart ROM,
+  reporting on the serial port and quitting through uaelib `ExitEmu`; they are skipped without
+  `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub.
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
   clangd parse for m68k against the tree's headers only (see docs/porting/README.md). Keep them in
   step with the build flags.

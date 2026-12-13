@@ -1453,6 +1453,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   string. This is the console capture for the headless kernel boot. WinUAE
   writes serial output only on a scan line, so a test waits a few lines
   after the last byte before stopping at `done`.
+- **Superseded in part by D71:** the tests are now built as the
+  Kickstart ROM and end WinUAE themselves; GDB no longer drives them.
 
 ## D63: WinUAE and the A3000 are the bring-up platform
 
@@ -1727,3 +1729,47 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   kernel link address at 0 for the PMMU build. The M12 tasks follow this
   entry. M18 gets a task for a kernel that takes the memory map from the
   loader.
+
+## D71: WinUAE tests run as the Kickstart ROM
+
+- **Context:** the `uae-*` tests (D62) are loaded and started by GDB through
+  WinUAE's GDB stub, and WinUAE is stopped with `SIGINT`, since GDB cannot
+  stop it. Each test takes seconds and needs `gdb-multiarch`, `ss` and a
+  free TCP port. M9 asked whether a custom boot ROM holding one test works
+  instead. Tests in WinUAE are never meant to run on real hardware: that
+  feedback loop is far too long, and real hardware only sees the kernel
+  once it is debugged in WinUAE.
+- **Evaluation (WinUAE `91fade1`):**
+  - `kickstart_rom_file` takes a raw 512 KB image, mapped at `0xF80000`
+    and over 0 at reset (CIA-A `OVL`). The first two longs are the reset
+    SSP and PC. WinUAE checks the checksum only when the image contains
+    `exec.library` (`read_kickstart` in `memory.cpp`), so none is needed.
+    WinUAE also loads an ELF or hunk file as the ROM; a raw image is used
+    so as not to depend on its loader.
+  - Until the ROM clears `OVL`, writes to chip RAM at 0 are lost.
+  - With `boot_rom_uae=full` the UAE boot ROM is present without
+    AmigaOS, and a `jsr` to its base plus `0xFF60` with 13 on the stack
+    calls uaelib `ExitEmu` (`uaelib.cpp`), which quits WinUAE with exit
+    status 0. The base is `0xF00000`, or `0xEF0000` when the machine has
+    the A3000 SCSI DMA (`check_boot_rom` in `expansion.cpp`). With `min`
+    the A3000 gets no boot ROM.
+- **Decision:**
+  - Each `uae-*` test is linked as a 512 KB ROM image (`uae/uae.ld`:
+    code at `0xF80000`, `.data` copied to chip RAM). `uae/crt.S` holds the
+    reset vectors, takes the machine (interrupts and DMA off, `OVL` off,
+    PMMU and caches off), sends `result` to Paula's serial port at 9600
+    baud and calls `ExitEmu`. The harness passes the boot ROM base as
+    `RTAREA`.
+  - The result is the first line of the serial file
+    (`unix.serial_port=<file>`). The harness keeps a 30 s limit
+    (`SIGINT`, then `SIGKILL`) for a test that hangs.
+  - GDB leaves `make check`: the tests need only `winuae`. `UAE_DEBUG=1`
+    builds the test to spin at its first instruction and runs WinUAE with
+    its GDB stub on `UAE_GDB_PORT` and no time limit.
+  - The headless kernel boot (M9) uses the same mechanism: a ROM stub
+    copies the kernel to RAM and jumps to it, and the kernel's halt calls
+    `ExitEmu` in test builds. The AmigaOS loader stays a separate task.
+- **Consequences:** the seven tests take about 3 s together instead of
+  seconds each. The tests and the kernel's test exit depend on WinUAE's
+  uaelib and are emulator-only, which is intended. The ROM image is also a
+  route to short board tests (CPU state, drivers) with no loader.

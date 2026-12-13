@@ -863,15 +863,20 @@ console, clock and probing are per-board.
       in `docs/porting/README.md` (WinUAE is already in `make check`
       for CPU tests, D62), and a scripted headless boot of the kernel in
       `make check` (console capture, exit on halt), starting with a
-      single-purpose smoke test as in M0
-- [ ] Evaluate a test ROM workflow for short pieces of code: build a
+      single-purpose smoke test as in M0. Console capture and exit are
+      done (`uae-serial`, D71); the boot itself is a ROM stub that copies
+      the kernel to RAM, with the kernel's halt calling `ExitEmu` in test
+      builds, and needs the A3000 board below
+- [x] Evaluate a test ROM workflow for short pieces of code: build a
       custom boot ROM (replacing Kickstart, as AROS does) that contains
       only one test, boot it in WinUAE and read the result from the
       console or the debugger, with no OS or loader in the way. Check
       what WinUAE needs (ROM size, checksum, entry layout) and how a test
       reports pass or fail and exits. If feasible, add it to `make check`
       for single-purpose board tests (CPU state, fault frames, PMMU
-      probes, drivers); it may replace the GDB-loaded `uae-*` tests (D62)
+      probes, drivers); it may replace the GDB-loaded `uae-*` tests (D62).
+      Done: the `uae-*` tests are ROM images and quit through uaelib
+      `ExitEmu` (D71)
 - [ ] Add the A3000 board directory `sys/m68k/a3000/` (board sources,
       linker scripts) and its build configurations (D69), at least
       `sys/m68k/a3000-030/` (`PMMU_68030`; a no-MMU build may follow),

@@ -34,10 +34,12 @@ also need a host `gcc` for the tools, and `fsutil` a host C compiler for its rea
 decision D10. Run `make check` to validate the setup.
 
 The `uae-*` tests also need WinUAE 6.1.1 or later (the `docs/winuae` submodule pins the
-version used), built from source with its GDB stub, `gdb-multiarch` and `ss`; without them they are skipped
-(D62). They use WinUAE's built-in AROS ROM, so no Kickstart is needed. The serial port is
-written to a file (`unix.serial_port=<file>`; plain `serial_port` is not accepted on Linux), which
-`uae-serial` checks; this is the console capture for the A3000 kernel boot.
+version used); without `winuae` they are skipped (D62). Each test is built as the Kickstart ROM,
+so no Kickstart file is needed: it writes its result to the serial port, which WinUAE writes to a
+file (`unix.serial_port=<file>`; plain `serial_port` is not accepted on Linux), and ends WinUAE
+through uaelib `ExitEmu` (D71). To debug one, run `UAE_DEBUG=1 sh docs/porting/smoke/run.sh
+uae-pmmu`: the test waits at its first instruction and the harness prints the `gdb-multiarch`
+command that attaches to WinUAE's GDB stub (`UAE_GDB_PORT`, default 23456) and starts it.
 
 
 ## Git setup

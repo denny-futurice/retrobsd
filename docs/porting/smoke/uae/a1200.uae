@@ -1,7 +1,9 @@
-; WinUAE tests: an A1200 with a full 68030, its PMMU and a 68881.  The
-; built-in AROS ROM replaces the Kickstart, so no ROM file is needed.
+; WinUAE tests: an A1200 with a full 68030, its PMMU and a 68881.
+; The test is the Kickstart ROM; the UAE boot ROM gives it uaelib
+; ExitEmu, and the serial port is written to a file (D71).
 use_gui=no
-kickstart_rom_file=:AROS
+kickstart_rom_file=@ROM@
+boot_rom_uae=full
 chipset=aga
 chipset_compatible=A1200
 chipmem_size=4
@@ -15,6 +17,4 @@ cpu_24bit_addressing=false
 cpu_cycle_exact=false
 cpu_threaded=false
 nr_floppies=0
-debugging_features=gdbserver
-gdb_port=@PORT@
 unix.serial_port=@SERIAL@
