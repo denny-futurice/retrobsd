@@ -46,3 +46,10 @@ TODO
 compile_commands.json
 .compileversion
 .oldversion
+
+# Local emulator files: Kickstart ROMs and disk images (moved from docs/winuae)
+/docs/roms/*.rom
+/docs/disks/*.adf
+/docs/disks/*.hdf
+/docs/disks/*.rdb
+/docs/disks/*~
