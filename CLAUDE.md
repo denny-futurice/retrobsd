@@ -68,6 +68,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 - **NetBSD source:** `docs/NetBSD` is a shallow, sparse submodule of NetBSD's `netbsd-10` branch
   with only `sys/arch/amiga` and `sys/arch/m68k` (setup in docs/porting/README.md). Read it
   instead of fetching NetBSD sources; copying follows D52. Never touch this tree itself.
+- **4.4BSD source:** `docs/4.4BSD` is a shallow, sparse submodule of 4.4BSD-Lite2 (unix-history-repo
+  tag `BSD-4_4_Lite2`) with only `usr/src/sys` (setup in docs/porting/README.md). Read it instead
+  of fetching 4.4BSD sources; copying follows D52 and D82. Never touch this tree itself.
 
 ### Working rules
 

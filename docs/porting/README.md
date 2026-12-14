@@ -51,12 +51,13 @@ Submodules are included as references sources for Agents to use as additional do
 | `docs/qemu/`   | QEMU checked out at the version used for testing                      |
 | `docs/BSD2.11` | The upstream pdp11 BSD2.11 `/usr/src/` tree at the latest patch level |
 | `docs/NetBSD`  | NetBSD's `netbsd-10` branch, sparse: only `sys/arch/amiga` and `sys/arch/m68k` |
+| `docs/4.4BSD`  | 4.4BSD-Lite2 (tag `BSD-4_4_Lite2` of unix-history-repo), sparse: only `usr/src/sys` |
 | `docs/winuae`  | WinUAE at commit `91fade1`, the version the `uae-*` tests and WinUAE runs are built from |
 
 Source code in submodules should not be modified, it's only intended as a reference source.
 
-Git does not record a submodule's sparse checkout, so after cloning set up `docs/NetBSD` by hand
-to avoid checking out the whole NetBSD tree:
+Git does not record a submodule's sparse checkout, so after cloning set up `docs/NetBSD` and
+`docs/4.4BSD` by hand to avoid checking out the whole NetBSD and 4.4BSD trees:
 
 ```shell
 git clone --depth 1 --filter=blob:none --no-checkout --branch netbsd-10 \
@@ -65,6 +66,15 @@ git -C docs/NetBSD sparse-checkout set --cone sys/arch/amiga sys/arch/m68k
 git submodule init docs/NetBSD
 git submodule absorbgitdirs docs/NetBSD
 git submodule update --force --depth 1 docs/NetBSD
+```
+
+```shell
+git clone --depth 1 --filter=blob:none --no-checkout --branch BSD-4_4_Lite2 \
+    https://github.com/dspinellis/unix-history-repo.git docs/4.4BSD
+git -C docs/4.4BSD sparse-checkout set --cone usr/src/sys
+git submodule init docs/4.4BSD
+git submodule absorbgitdirs docs/4.4BSD
+git submodule update --force --depth 1 docs/4.4BSD
 ```
 
 

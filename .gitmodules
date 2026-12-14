@@ -14,3 +14,7 @@
 	path = docs/winuae
 	url = https://github.com/tonioni/WinUAE.git
 	shallow = true
+[submodule "docs/4.4BSD"]
+	path = docs/4.4BSD
+	url = https://github.com/dspinellis/unix-history-repo.git
+	shallow = true
