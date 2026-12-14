@@ -1189,6 +1189,39 @@ code per-board, so these add a board rather than change the kernel.
       `pmove` (D76), so add the `movec` forms (`TC`, `URP`, `SRP`,
       `ITT0/1`, `DTT0/1`) and, on the 68060, set `PCR` instead of keeping
       what `68060.library` left
+- [ ] Reboot from RetroBSD back into AmigaOS and loadbsd. Seen on WinUAE
+      (A3000, D78): after `reboot`, AmigaOS restarts and runs loadbsd
+      again, and the kernel boots up to `swap size = ...`. Then
+      `/sbin/init` executes `0xFFFE` at `0x07080048` (WinUAE logs
+      `B-Trap FFFE at 07080048 -> 070125E8`, the F-line vector to
+      `trapentry`). icode is only `0x3c` bytes long, so `icode`'s exec ran
+      and the text of `init` in the user window is wrong. A power-on boot
+      works. Suspects, most likely first:
+      1. The kernel depends on RAM it never initialises. A power-on boot
+         starts with the fast RAM zeroed, on WinUAE as on QEMU, but a
+         warm reset keeps the previous session's contents. `startup.S`
+         clears only `.bss`. loadbsd does not load (and may not clear) the
+         gaps between segments. So these keep stale data: the `u0`/`u`
+         areas below `KERNEL_DATA_END`, the rest of the kernel region, the
+         user window, and the `md0` swap.
+      2. AmigaOS starts warm. `board_reset()` does `RESET` and jumps to
+         2, but NetBSD's `doboot` (`amiga/amiga/locore.s`) first clears
+         the first 4 KB of chip RAM. That invalidates `ExecBase` at 4, so
+         exec starts cold and drops reset-resident modules,
+         `KickMemPtr`/`KickTagPtr` and the capture vectors. NetBSD also
+         turns the MMU and the caches off and jumps to the ROM's reset
+         entry, which it finds through the ROM size at `0x00FFFFEC`.
+         Also, `RESET` does not reset the CPU, so `VBR` still points to
+         the old kernel's vectors when the ROM starts.
+      3. Nothing checks that loadbsd's fast RAM start (`a0`, D75) is
+         `KERNEL_DATA_START`. A warm start may change the exec memory
+         list, and so loadbsd's segment and buffer.
+      To do: print `a0` and the a.out header exec reads for `init`; boot
+      once with `startup.S` clearing the `u` areas and the user window
+      (or zero RAM before the reset) to tell suspect 1 from 2. Fix the
+      kernel so it needs no zeroed RAM, and make `board_reset()` follow
+      NetBSD's `doboot`. Test a `reboot` round trip in `boot-a3000`.
+      Low priority: on emulators, a reboot is a restart of the emulator
 
 ### Amiga chipset
 
