@@ -132,8 +132,13 @@ connect to the serial port, which WinUAE waits for before it starts:
 sed -e "s|@ROM@|$PWD/kick31-a3000.rom|" -e "s|@HDF@|$PWD/a3000.hdf|" -e "s|@PORT@|5555|" \
     docs/porting/smoke/uae/a3000-boot.uae >a3000.uae
 winuae -f a3000.uae &
-nc 127.0.0.1 5555
+socat -,raw,echo=0,escape=0x1d tcp:127.0.0.1:5555
 ```
+
+`socat` passes each key as you type it, without echoing it locally: the kernel echoes input
+itself. Ctrl-] quits `socat`. `nc 127.0.0.1 5555` also works, but sends a line at a time. Avoid
+`telnet`: the port is a plain socket, not a telnet server, so telnet echoes every character a
+second time and sends its option negotiation to the guest as input.
 
 The system boots to the login prompt; log in as `root` with an empty password and halt with
 `sync; halt`. Changes made in the guest are lost, because the root filesystem is in memory.

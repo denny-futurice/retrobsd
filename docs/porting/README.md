@@ -258,7 +258,8 @@ with `@ROM@`, `@HDF@` and `@PORT@` to fill in. The fast RAM must be `a3000mem_si
 `0x07000000` where the kernel is linked; `mbresmem_size` puts it at `0x08000000`, and the kernel
 then stops at its first instruction. The console is Paula serial, at 9600 baud; that
 configuration makes it a TCP socket, `unix.serial_port=TCP://127.0.0.1:port/wait`, and WinUAE
-waits for a connection (`nc 127.0.0.1 port`, or `unix.serial_port=` a file for output only).
+waits for a connection (`socat -,raw,echo=0,escape=0x1d tcp:127.0.0.1:port`; not `telnet`,
+which echoes locally on a plain socket; or `unix.serial_port=` a file for output only).
 The kernel boots to multi-user and a `login:` prompt (root has no password). The `boot-a3000`
 smoke test does all this and is skipped without `winuae`, `xdftool`, `python3`, the ROM in
 `docs/roms` or the template. It checks the memory size and the E clock loadbsd passes, Fat Gary's
