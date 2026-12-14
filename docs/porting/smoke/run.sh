@@ -80,6 +80,11 @@
 #                 when it has no disk
 #        kernel-pmmu  build only: the virt-pmmu configuration (D68) builds,
 #                 with the PMMU model's stub pmap.c in place of vm_nommu.c
+#        kernel-a3000  build only: the a3000-nommu configuration (D73)
+#                 builds, linked in the A3000 fast RAM at 0x07000000 with
+#                 the Paula serial console
+#        kernel-a3000-pmmu  build only: the a3000-030 configuration builds,
+#                 with the PMMU model's stub pmap.c
 #        rootfs   the kernel mounts an fsutil image as root on vd0a, runs
 #                 its /sbin/init (rootinit.S through elf2aout), which
 #                 copies /etc/motd, past the direct blocks, to the console
@@ -143,8 +148,9 @@
 # ttest.c; the exec, pipe, ptrace, signal and tty tests also link the one
 # kernel file they test, and the tty tests get QEMU input on stdin.  The
 # vd tests get two disk images (see vdstub.h).  The kernel test builds sys/m68k/virt-nommu/unix.elf with the board Makefile (in place, like a
-# developer build; the products are gitignored) and boots it; kernel-pmmu builds
-# sys/m68k/virt-pmmu/unix.elf the same way.
+# developer build; the products are gitignored) and boots it; kernel-pmmu,
+# kernel-a3000 and kernel-a3000-pmmu build sys/m68k/virt-pmmu,
+# sys/m68k/a3000-nommu and sys/m68k/a3000-030 the same way.
 set -e
 
 verbose=
@@ -260,6 +266,37 @@ run_kernel_pmmu() {
         echo "PASS kernel-pmmu"
     else
         echo "FAIL kernel-pmmu: the PMMU model is not linked in" >&2
+        return 1
+    fi
+}
+
+# kernel-a3000: the A3000 kernel builds (M9); nothing runs it until the
+# loader.  Its entry point is in the fast RAM (D73) and the Paula serial
+# driver is the console.
+run_kernel_a3000() {
+    a3000=$top/sys/m68k/a3000-nommu
+    build_kernel kernel-a3000 "$a3000" || return 1
+    start=$(${CROSS}nm "$a3000/unix.elf" | awk '$3 == "_start" { print $1 }')
+    if [ "$start" != 07000400 ]; then
+        echo "FAIL kernel-a3000: _start at '$start', not 07000400" >&2
+        return 1
+    fi
+    if ! ${CROSS}nm "$a3000/unix.elf" | grep -q ' T serputc$'; then
+        echo "FAIL kernel-a3000: the Paula serial driver is not linked in" >&2
+        return 1
+    fi
+    echo "PASS kernel-a3000"
+}
+
+# kernel-a3000-pmmu: the A3000 PMMU configuration builds, with the stub
+# pmap.c as in kernel-pmmu.
+run_kernel_a3000_pmmu() {
+    a3000=$top/sys/m68k/a3000-030
+    build_kernel kernel-a3000-pmmu "$a3000" || return 1
+    if grep -q 'vm_exec: no PMMU model' "$a3000/unix.elf"; then
+        echo "PASS kernel-a3000-pmmu"
+    else
+        echo "FAIL kernel-a3000-pmmu: the PMMU model is not linked in" >&2
         return 1
     fi
 }
@@ -656,6 +693,8 @@ run_test() {
     case $name in uae-*) run_uae $name; return ;; esac
     [ "$name" = kernel ] && { run_kernel; return; }
     [ "$name" = kernel-pmmu ] && { run_kernel_pmmu; return; }
+    [ "$name" = kernel-a3000 ] && { run_kernel_a3000; return; }
+    [ "$name" = kernel-a3000-pmmu ] && { run_kernel_a3000_pmmu; return; }
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
     [ "$name" = rootfs ] && { run_rootfs; return; }
@@ -760,7 +799,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
-        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel kernel-pmmu rootfs swap mdswap \
+        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial}; do
     run_test "$t" || status=1

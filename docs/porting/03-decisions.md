@@ -1848,3 +1848,43 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `unix.nm`). A3000 userland must be relinked for its window before it
   runs. `run.sh` preprocesses `virt/kernel.ld` the same way for the
   smoke tests that link the kernel files themselves.
+
+## D74: The A3000 board skeleton
+
+- **Context:** the M9 board-directory task. The A3000 kernel must build
+  before the loader, the clock and a root filesystem exist, and the user
+  asked for polled serial output from the start for early debugging.
+- **Decision:**
+  - `sys/m68k/a3000/` holds `a3000.h` (Paula's interrupt, DMA and serial
+    registers, the CIAs, the top of fast RAM), `board.c`, `clock.c`,
+    `ser.c`/`ser.h`, `kernel.ld` and `files.kconf`. The build
+    directories are `a3000-nommu` (`MMU_NONE`, the bring-up target) and
+    `a3000-030` (`PMMU_68030`, build only). Neither sets `FPU_NO_FSAVE`:
+    the A3000's 68881/68882 has `fsave`/`frestore`.
+  - `board_startup()` turns off every Paula interrupt source and DMA
+    channel, disables and clears the CIA interrupts, clears `INTREQ` and
+    sets the master enable. `physmem` is the fast RAM from
+    `KERNEL_DATA_START` to `0x08000000` until the loader passes it.
+  - `board_intr()` takes the enabled and requested sources of the level
+    from `INTREQR & INTENAR`; a source without a handler is reported,
+    disabled and cleared. Only the serial receive interrupt (level 5,
+    RBF) has a handler. The CIA `ICR` reads for levels 2 and 6 come with
+    their first handlers.
+  - The console is Paula's serial port, `ser0` at the serial tty major
+    (`UART_MAJOR`, devsw slot 6, shared with `gftty`), 9600 baud 8N1.
+    Output is polled, so it works before interrupts and in a panic;
+    input is polled through `cngetc()` and comes from the RBF interrupt
+    once the tty is open.
+  - The clock is a stub (no tick, the time of day from the root file
+    system) and `udelay()` a busy loop sized for a 25 MHz 68030, until
+    the clock task's CIA timer.
+  - `board_reset()` restarts through the ROM as exec's `ColdReboot()`
+    does: `reset` and `jmp (2)` in one aligned longword. `board_halt()`
+    stops the CPU.
+  - Root is a placeholder on `md0`, which is also the swap device, until
+    the RAM-disk root task.
+- **Consequences:** the `kernel-a3000` and `kernel-a3000-pmmu` smoke
+  tests build both configurations; `kernel-a3000` checks the entry point
+  at `0x07000400` and that `ser.c` is linked in. Nothing runs them yet.
+  The A3000 headers are installed under `/include/machine/a3000` with
+  the virt ones.

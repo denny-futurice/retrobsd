@@ -101,7 +101,7 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 | Directory | Contents |
 | --- | --- |
 | `sys/kernel` | Machine-independent kernel: processes, signals, filesystem, tty |
-| `sys/m68k` | 68030 support; a source directory per board (`virt`) and a build directory per configuration (`virt-nommu`, `virt-pmmu`) |
+| `sys/m68k` | 68030 support; a source directory per board (`virt`, `a3000`) and a build directory per configuration (`virt-nommu`, `virt-pmmu`, `a3000-nommu`, `a3000-030`) |
 | `src/cmd` | User commands — shell, editors, `vi`, `awk`, and the rest |
 | `src/games` | BSD games, from `adventure` to `rogue` and `trek` |
 | `src/lib*` | Target libraries: libc, libm, curses, readline, termlib and friends |

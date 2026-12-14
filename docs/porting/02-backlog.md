@@ -877,7 +877,7 @@ console, clock and probing are per-board.
       probes, drivers); it may replace the GDB-loaded `uae-*` tests (D62).
       Done: the `uae-*` tests are ROM images and quit through uaelib
       `ExitEmu` (D71)
-- [ ] Add the A3000 board directory `sys/m68k/a3000/` (board sources,
+- [x] Add the A3000 board directory `sys/m68k/a3000/` (board sources,
       linker scripts) and its build configurations (D69), at least
       `sys/m68k/a3000-030/` (`PMMU_68030`; a no-MMU build may follow),
       with their `Config`, and the memory
@@ -889,6 +889,12 @@ console, clock and probing are per-board.
       levels 2 and 6). Keep interrupt dispatch per-board, since other
       boards mix vectored and autovectored interrupts, and do not assume
       RAM at 0 is free for the kernel (the TT keeps ROM there)
+      Done: `sys/m68k/a3000/` (D74) with `board.c`, a stub clock, the
+      Paula serial console `ser.c` and `kernel.ld`; the kernel and the
+      no-MMU user window are in fast RAM from `0x07000000` (D73). The
+      builds `a3000-nommu` and `a3000-030` are checked by the
+      `kernel-a3000` and `kernel-a3000-pmmu` smoke tests; userland is
+      still linked for virt
 - [ ] Kernel loader: the A3000 boots from ROM into AmigaOS, so the kernel
       is started by a loader program run from there (an AmigaOS
       executable). It reads the kernel from a file, finds the board's

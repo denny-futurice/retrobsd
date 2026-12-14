@@ -36,7 +36,7 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   tests are in `make check` (D62); do not integrate other emulators.
 - **Test:** `make check` (runs `sh docs/porting/smoke/run.sh`) runs the single-purpose smoke tests
   (toolchain/boot, FPU, the kernel `startup.S`, `machdep.c`, trap handling, the clock, system calls and
-  a whole-kernel build and boot, a build of the PMMU configuration `virt-pmmu`, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus a host test of `tools/fsutil`'s big-endian output
+  a whole-kernel build and boot, builds of the PMMU configuration `virt-pmmu` and the A3000 configurations `a3000-nommu` and `a3000-030`, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus a host test of `tools/fsutil`'s big-endian output
   (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`). The `uae-*` tests
   check the 68030 behaviour QEMU lacks on a headless WinUAE, each test built as the Kickstart ROM,
   reporting on the serial port and quitting through uaelib `ExitEmu`; they are skipped without
@@ -133,7 +133,7 @@ A build produces `sdcard.img` (disk image) at the top level and the kernel `unix
 ```shell
 make              # everything: tools, kernel, userland, sdcard.img — `-j` is safe
 make check        # the smoke tests in docs/porting/smoke/ on QEMU
-make clean        # object files in tools, src, sys/m68k/virt-nommu, sys/m68k/virt-pmmu
+make clean        # object files in tools, src and the sys/m68k build directories
 make cleanall     # also removes installed binaries in bin/ sbin/ libexec/ games/ and sdcard.img
 ```
 
@@ -168,9 +168,9 @@ then `tools/elf2aout` converts the ELF to an a.out named `prog` and the `.elf` i
 
 ## Kernel configuration (kconfig)
 
-A board's sources live in `sys/m68k/<board>/` (currently `virt`), with its own `files.kconf`;
-each build of it has a directory `sys/m68k/<board>-<variant>/` (`virt-nommu`, `virt-pmmu`, D69,
-D72) with a `Config` file declaring the board, CPU, options and devices.
+A board's sources live in `sys/m68k/<board>/` (currently `virt` and `a3000`), with its own
+`files.kconf`; each build of it has a directory `sys/m68k/<board>-<variant>/` (`virt-nommu`,
+`virt-pmmu`, `a3000-nommu`, `a3000-030`, D69, D72) with a `Config` file declaring the board, CPU, options and devices.
 [tools/kconfig](tools/kconfig) reads `Config` together with
 [sys/m68k/files.kconf](sys/m68k/files.kconf), the board's `files.kconf`,
 [sys/m68k/devices.kconf](sys/m68k/devices.kconf) and the `Makefile.kconf` template, and generates
@@ -196,7 +196,9 @@ disassembly), `unix.nm` (sorted symbols).
 - `sys/m68k/` — machine-dependent layer (`machdep.c`, `startup.S`, `trap.c`, memory disk `md.c`,
   ...) and the board interface `board.h`; `sys/m68k/virt/` holds the QEMU `virt` board
   (`board.c`, `clock.c`, Goldfish tty `gftty.c`, virtio disk `vd.c`, `kernel.ld`), and
-  `sys/m68k/virt-nommu/` and `virt-pmmu/` its `Config`s and generated `Makefile`s.
+  `sys/m68k/virt-nommu/` and `virt-pmmu/` its `Config`s and generated `Makefile`s;
+  `sys/m68k/a3000/` holds the Amiga 3000 board (`board.c`, a stub `clock.c`, Paula serial
+  `ser.c`, `a3000.h`, `kernel.ld`), built in `a3000-nommu/` and `a3000-030/` (D74).
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
   `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.
 - `include/` — target userland headers (`machine` is a symlink). Distinct from `sys/include/`.
