@@ -106,7 +106,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   `sys/m68k/<board>/files.kconf` (D72). The common code reaches the board through
   `sys/m68k/board.h` (D72). The linker scripts
   are `src/elf32-m68k.ld` (userland, linked at `USER_DATA_START`) and `sys/m68k/virt/kernel.ld`
-  (vectors at 0, `u0`/`u` at the top of the kernel region). The `Config` `cpu` line sets
+  (vectors at `KERNEL_DATA_START`, `u0`/`u` at the top of the kernel region); the kernel script
+  goes through cpp to `kernel.lds` and takes the per-board memory map from `machparam.h` (D73). The `Config` `cpu` line sets
   `-mcpu` (through `CPU` in `Makefile.kconf`) and the memory model is an option, `MMU_NONE` or
   `PMMU_68030`, checked in `sys/include/vmmodel.h` (D68, D69); `sys/m68k/virt-pmmu/` is a
   build-only PMMU configuration whose `pmap.c` is a stub until M12. The kernel builds and boots

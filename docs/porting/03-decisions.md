@@ -1816,3 +1816,35 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `board_intr` and the reset loop). The smoke tests that link `machdep.c`
   also link `virt/board.c`; `ktest.c` gives a weak `clockintr()` for
   those that do not link the clock.
+
+## D73: Per-board memory map and preprocessed kernel linker scripts
+
+- **Context:** the A3000 has chip RAM at 0 and its motherboard fast RAM
+  at the top of the 32-bit space, filling down from `0x07FFFFFF`. The
+  user chose to run the kernel and the no-MMU user window in fast RAM.
+  The map (D16) was fixed at 0 in `machparam.h` and again, as literal
+  numbers, in `sys/m68k/virt/kernel.ld` and `startup.S`.
+- **Decision:**
+  - `machparam.h` picks `KERNEL_DATA_START` per board: `0x07000000` for
+    `A3000` (16 MB of fast RAM, WinUAE `mbresmem_size=16`), 0 for `VIRT`
+    and for userland (`!KERNEL`). Another board is an `#error`; a Config
+    may set it with `options "KERNEL_DATA_START=..."`. The rest of the
+    map (`USER_DATA_*`, `KERNEL_DATA_END`) stays relative to it.
+  - The kernel linker script goes through cpp: `Makefile.kconf` builds
+    `kernel.lds` from the Config's `ldscript` with `cpp -P -undef
+    -nostdinc -I. ${PARAM}` (`-undef` keeps `m68k` in `OUTPUT_ARCH`),
+    with dependencies in `.deps`. `kernel.ld` includes `machparam.h`
+    and defines `u_end`, `u`, `u0`, `user_data_start` and
+    `user_data_end` from it; `startup.S` uses those symbols. ld symbols
+    are lower case so cpp leaves them alone. Without `KERNEL`, the part
+    of `machparam.h` the scripts see must stay preprocessor lines.
+  - `physmem` is a size counted from `KERNEL_DATA_START`; `md.c` puts the
+    swap memory disk from `USER_DATA_END` to `KERNEL_DATA_START +
+    physmem`.
+  - Userland stays linked for virt (`src/elf32-m68k.ld` at `0x80000`).
+    Building it per board is deferred until the A3000 first runs
+    userland in M9.
+- **Consequences:** the virt kernels are unchanged (the same addresses in
+  `unix.nm`). A3000 userland must be relinked for its window before it
+  runs. `run.sh` preprocesses `virt/kernel.ld` the same way for the
+  smoke tests that link the kernel files themselves.

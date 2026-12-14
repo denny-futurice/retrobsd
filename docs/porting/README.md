@@ -91,7 +91,7 @@ Each test is a single freestanding source file in `smoke/` that checks one thing
 expected string to the Goldfish TTY on `qemu-system-m68k -M virt -cpu m68030`, built with the flags
 the port will use.
 The tests from `startup` on link with the kernel's `sys/m68k/startup.S`, `sys/m68k/locore.S`
-and `sys/m68k/virt/kernel.ld` instead of `crt.S` and `l.ld`; `run.sh` pre-fills a test's
+and `sys/m68k/virt/kernel.ld` (through cpp to `kernel.lds`, D73) instead of `crt.S` and `l.ld`; `run.sh` pre-fills a test's
 `smoke_bss` array through QEMU's loader device so a missing BSS clear is caught.
 The machdep tests (`bootinfo` to `mdio`) also link the kernel's `sys/m68k/machdep.c` and the
 virt board's `sys/m68k/virt/board.c` (D72), with `ktest.c` standing in for the rest of the kernel, and are built with the `virt` board's

@@ -167,6 +167,9 @@ mkdir -p "$out/inc"
 ln -sfn "$top/sys/include" "$out/inc/sys"
 ln -sfn "$top/sys/m68k" "$out/inc/machine"
 KCFLAGS="$CFLAGS -fno-builtin -DKERNEL -DVIRT -DM68030 -DMMU_NONE -DFPU_NO_FSAVE -I$out/inc"
+# The kernel's linker script, through cpp as the board Makefile does (D73).
+${CROSS}cpp -P -undef -nostdinc -I"$out/inc" -DVIRT -DM68030 -DMMU_NONE \
+    "$top/sys/m68k/virt/kernel.ld" -o "$out/kernel.lds"
 
 expected() {
     case "$1" in
@@ -370,7 +373,7 @@ run_swap() {
     objs=$(printf 'objs:\n\t@echo $(SYSTEM_OBJ) vers.o\n' |
         make -s --no-print-directory -C "$board" -f Makefile -f - objs)
     if ! { ${CROSS}gcc $KCFLAGS -I"$board" -c "$d/swapvd.c" -o "$d/swapvd.o" &&
-           (cd "$board" && ${CROSS}ld -m m68kelf -nostdlib -T ../virt/kernel.ld \
+           (cd "$board" && ${CROSS}ld -m m68kelf -nostdlib -T kernel.lds \
                $objs "$d/swapvd.o" -o "$d/unix.elf"); } >>"$log" 2>&1; then
         echo "FAIL swap: relinking the kernel failed, see $log" >&2
         return 1
@@ -678,7 +681,7 @@ run_test() {
     if [ $class = plain ]; then
         crt=$here/crt.S; ld=$here/l.ld
     else
-        crt=$top/sys/m68k/startup.S; ld=$top/sys/m68k/virt/kernel.ld
+        crt=$top/sys/m68k/startup.S; ld=$out/kernel.lds
         build ${CROSS}gcc $KCFLAGS -c "$top/sys/m68k/locore.S" -o "$out/locore.o"
         objs="$objs $out/locore.o"
     fi

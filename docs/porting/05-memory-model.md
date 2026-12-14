@@ -31,7 +31,7 @@ which rows have since been routed through the interface.
 | Where | What it assumes |
 |---|---|
 | `sys/m68k/machparam.h:72-96` | `KERNEL_DATA_*`, `USER_DATA_START/END/SIZE`, `MAXMEM = USER_DATA_SIZE`, `stacktop`/`stackbas` at `USER_DATA_END` |
-| `sys/m68k/virt/kernel.ld:22-30, 81` | The same constants again for the linker; `u` and `u0` at fixed addresses just below `KERNEL_DATA_END` |
+| `sys/m68k/virt/kernel.ld:22-30, 81` | The same constants again for the linker; `u` and `u0` at fixed addresses just below `KERNEL_DATA_END` (since D73 taken from `machparam.h` through cpp, per board) |
 | `src/elf32-m68k.ld:14-15, 25, 61` | Every program is linked at `0x80000` and must end below `0xC0000` |
 | `sys/m68k/machdep.c:135` | Without bootinfo, RAM ends at `USER_DATA_END` |
 | `sys/m68k/md.c:4-18, 99-101` | The swap memory disk is the RAM from `USER_DATA_END` to `physmem` |
