@@ -35,7 +35,7 @@ esac
 
 (cd "$top" && git ls-files -co --exclude-standard -- \
     bin etc games libexec root sbin share src u var) |
-    rsync -a --files-from=- "$top/" "$dir/"
+    rsync -a --ignore-missing-args --files-from=- "$top/" "$dir/"
 for f in include sys tools target.mk cross.mk; do
     ln -sfn "$top/$f" "$dir/$f"
 done
