@@ -916,7 +916,7 @@ console, clock and probing are per-board.
       and saves loadbsd's registers, `physmem` comes from `d0`; checked by
       the `boot-a3000` smoke test on WinUAE (D75). The AutoConfig and
       memory lists loadbsd leaves after `_end` are not read yet
-- [ ] Put the CPU in a known state in `startup.S`, whatever the boot
+- [x] Put the CPU in a known state in `startup.S`, whatever the boot
       firmware left: interrupts masked, VBR set, caches off (D34) and PMMU
       translation off (`TC`, `TT0`, `TT1`). Also put Fat Gary's bus
       timeout in bus error mode (`0xDE0000` bit 7), so that probing an
@@ -924,7 +924,12 @@ console, clock and probing are per-board.
       optional: an A1200 gives no bus error for an access to nothing
       (D61), so boards without one need another way to find devices.
       Check it on WinUAE, through its debugger, after the loader starts
-      the kernel
+      the kernel. Done: on the A3000 `startup.S` clears `TC` (68030 only),
+      `TT0` and `TT1`; `board_startup()` sets Fat Gary's timeout bus error,
+      which is bit 7 of `0xDE0001` (`0xDE0000` is the timeout itself);
+      `badaddr()` probes with kernel bus error recovery through `nofault`.
+      Checked by `boot-a3000`, which needs `badaddr()` to find nothing at
+      `0xD00000` and chip RAM at 0 (D76)
 - [ ] Early polled console, and the clock interrupt from a CIA timer
       through Paula's interrupt registers (`hardclock`, as on `virt`)
 - [ ] Root filesystem on the board: a RAM disk (`md`) holding the root

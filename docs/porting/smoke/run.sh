@@ -143,7 +143,9 @@
 #        boot-a3000   the a3000-nommu kernel, on a copy of the loadbsd
 #                     template disk (tools/mkbootdisk.sh), boots from AmigaOS
 #                     through loadbsd under WinUAE to the root filesystem
-#                     panic, with its fast RAM size from loadbsd (D75).
+#                     panic, with its fast RAM size from loadbsd (D75) and
+#                     badaddr() finding nothing at 0xd00000 through Fat
+#                     Gary's bus error (D76).
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, and xdftool.
 #
@@ -731,6 +733,10 @@ run_boot_a3000() {
     case "$result" in
     *"Amiga 3000, 16384 kbytes of RAM at 07000000"*) ;;
     *) echo "FAIL $name: no A3000 cpu line with 16 MB from loadbsd: '$result'" >&2; return 1 ;;
+    esac
+    case "$result" in
+    *"gary: bus error on timeout"*) ;;
+    *) echo "FAIL $name: badaddr() got no bus error from Fat Gary: '$result'" >&2; return 1 ;;
     esac
     check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
 }

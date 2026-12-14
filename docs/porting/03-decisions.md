@@ -1939,3 +1939,34 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   skipped without `winuae`, `xdftool`, the ROM or the template. Other
   Amiga boards use the same loader; their kernels need the same version
   word and a link address at the start of the fast RAM loadbsd picks.
+
+## D76: CPU state at entry and bus error probing on the A3000
+
+- **Context:** the M9 CPU-state task. The kernel must not depend on the
+  loader for the PMMU state, and devices are to be found by probing,
+  which needs a bus error for an access to nothing and a kernel that
+  survives it. Until now a kernel bus error panicked.
+- **Decision:**
+  - `startup.S` stays one file for every CPU and memory model. On the
+    A3000 (`#ifdef A3000`; QEMU has no `pmove`) it clears `TT0` and
+    `TT1`, and `TC` when the CPU is the full 68030 (`M68030`): the
+    68EC030 has no `TC`, and its `TT0`/`TT1` are its ACUs. A PMMU kernel
+    turns translation on later; its early set-up before C (D68: linked at
+    0, mapped onto the loader's RAM) goes in a model file chosen in
+    `files.kconf`, not in a second `startup.S`. Interrupts, `VBR` and the
+    caches were already set (D34).
+  - A3000 `board_startup()` sets bit 7 of Fat Gary's `0xDE0001` (TOENB),
+    so a bus timeout is a bus error. The backlog named `0xDE0000`, which
+    is the timeout itself (WinUAE `gayle.cpp` `mbres_write`, and the
+    `uae-buserr` test).
+  - `badaddr(addr, size)` in `locore.S` reads 1, 2 or 4 bytes and returns
+    1 on a bus error. It sets `nofault` to its recovery point; `trap()`
+    resumes a kernel bus error there when `nofault` is set, after cutting
+    the frame to format 0 with `trimframe()` so that the access is not
+    retried. Written for this tree after the idea of hp300's `badaddr`
+    and `nofault`; no code is copied. Probing stays per board: boards
+    without bus errors for an access to nothing (virt, the A1200, D61) do
+    not use it.
+- **Consequences:** the A3000 kernel prints `gary: bus error on timeout`
+  when `badaddr()` finds nothing at `0xD00000` and chip RAM at 0, which
+  `boot-a3000` checks; without the Gary write it prints `no bus error`.
