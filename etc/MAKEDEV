@@ -10,6 +10,8 @@
 #       fd      file descriptor driver
 # Disks:
 #       sd*     flash cards SecureDigital
+# Terminals:
+#       tty0    serial port (Goldfish TTY on virt, Paula on the Amiga)
 # Pseudo terminals:
 #       pty*    set of 16 master and slave pseudo terminals
 
@@ -40,6 +42,11 @@ fd)
 	mknod stderr c 4 2
 	eval `echo "" | awk '{ for (i = 0; i < 32; i++)
 			printf("mknod fd/%d c 4 %d; ",i,i); }'`
+	;;
+
+tty0)
+	rm -f tty0
+	mknod tty0		c 6 0	; chmod 666 tty0
 	;;
 
 rd)

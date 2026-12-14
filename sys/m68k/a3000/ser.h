@@ -19,6 +19,7 @@ void serstart(struct tty *tp);
 void serputc(dev_t dev, char c);
 char sergetc(dev_t dev);
 void serintr(int unit);
+void serxint(int unit);
 
 extern struct tty serttys[NSER];
 

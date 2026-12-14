@@ -139,7 +139,8 @@ major 5
 minor 0
 
 #
-# Goldfish TTY (one unit; the console is unit 0 through major 0).
+# Serial tty: Goldfish TTY on virt, Paula serial on the A3000 (one unit;
+# the console is unit 0 through major 0).
 #
 cdev /dev/tty0
 major 6

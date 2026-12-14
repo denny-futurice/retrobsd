@@ -2,9 +2,9 @@
  * Board code for the Amiga 3000 (D72, D73): interrupt masking and
  * dispatch through Paula, memory size, udelay(), halt and reset.
  *
- * A skeleton for the bring-up (M9): the sources with a handler are the
- * serial receive interrupt and the clock (CIA-B timer A).  The memory
- * size and the E clock come from loadbsd.
+ * The sources with a handler are the serial transmit and receive
+ * interrupts and the clock (CIA-B timer A).  The memory size and the
+ * E clock come from loadbsd.
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -122,6 +122,10 @@ board_intr(struct trapframe *tf, int level)
     if (pending & INT_RBF) {
         serintr(0);
         pending &= ~INT_RBF;
+    }
+    if (pending & INT_TBE) {
+        serxint(0);
+        pending &= ~INT_TBE;
     }
 #endif
     if (pending) {

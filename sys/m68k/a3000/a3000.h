@@ -50,11 +50,13 @@
 #define SERDAT_STOP     0x100
 
 /*
- * SERPER = colour clock / baud - 1; the colour clock is 3546895 Hz on
- * PAL and 3579545 Hz on NTSC machines, which give the same values to
- * within 1%.
+ * SERPER = colour clock / baud - 1, at most SERPER_MAX (bit 15 selects
+ * 9-bit data); the colour clock is 3546895 Hz on PAL and 3579545 Hz on
+ * NTSC machines, five times the E clock.  SERPER_9600 is right for both
+ * to within 1%, for the console before the E clock is known.
  */
 #define SERPER_9600     368
+#define SERPER_MAX      0x7fff
 
 /*
  * INTENA and INTREQ bits, and the CPU level each source interrupts at
