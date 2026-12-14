@@ -53,6 +53,7 @@ compile_commands.json
 /docs/disks/*.hdf
 /docs/disks/*.rdb
 /docs/disks/*~
+out.hdf
 
 # Board trees (tools/boardtree.sh) and the generated userland linker script
 /build/
