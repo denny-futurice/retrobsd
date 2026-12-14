@@ -1970,3 +1970,32 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Consequences:** the A3000 kernel prints `gary: bus error on timeout`
   when `badaddr()` finds nothing at `0xD00000` and chip RAM at 0, which
   `boot-a3000` checks; without the Gary write it prints `no bus error`.
+
+## D77: The A3000 clock on the CIA-B timers
+
+- **Context:** the M9 clock task. The A3000 kernel had a stub clock and a
+  `udelay()` that guessed a loop count for a 25 MHz 68030.
+- **Decision:**
+  - The tick is CIA-B timer A in continuous mode at `HZ` (200), through
+    Paula's `EXTER` at level 6, as NetBSD's `amiga/dev/clock.c` does
+    (no code copied). The period is the E clock over `HZ`, rounded to
+    the nearest count (3547 on PAL). The E clock frequency is loadbsd's
+    `d4` (D75), or PAL (709379 Hz) when that is missing or not near PAL
+    or NTSC.
+  - `board_intr()` reads the CIA-B `ICR` once per level 6 interrupt,
+    since the read clears every flag, then clears `EXTER` in `INTREQ`.
+    Timer A is the only CIA-B source enabled; the flags of disabled
+    sources that the read also returns are ignored.
+  - `udelay()` runs CIA-B timer B in one-shot mode and polls its `START`
+    bit, not the `ICR`, so that it cannot take the clock's flag. Steps
+    of at most 4 ms keep `usec * eclock` within 32 bits; each count is
+    rounded up, so the delay is never short.
+  - CIA-A stays free for the keyboard, the parallel port and the TOD
+    counter (AmigaOS uses both CIAs' timers, but the kernel owns the
+    machine after loadbsd).
+- **Consequences:** checked by hand on WinUAE against CIA-A's TOD: 201
+  ticks and a 1 s `udelay()` per 50 TOD counts (1 s). `boot-a3000`
+  checks the `clock:` line, which shows loadbsd's E clock. The kernel
+  still panics too soon after `spl0()` for a tick to be seen, so a
+  lasting tick test (`sleep` or `msec` at a shell) comes with the M9
+  root filesystem task.

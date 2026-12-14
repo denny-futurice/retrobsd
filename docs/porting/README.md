@@ -252,7 +252,9 @@ with `@ROM@`, `@HDF@` and `@SERIAL@` to fill in. The fast RAM must be `a3000mem_
 `0x07000000` where the kernel is linked; `mbresmem_size` puts it at `0x08000000`, and the kernel
 then stops at its first instruction. The console is Paula serial, at 9600 baud. The
 `boot-a3000` smoke test does all this and is skipped without `winuae`, `xdftool`, the ROM in
-`docs/roms` or the template.
+`docs/roms` or the template. It checks the memory size and the E clock loadbsd passes, Fat Gary's
+bus error (D76) and the CIA clock line (D77); the kernel panics before ticks would show, so
+the tick itself is checked once the A3000 reaches a shell.
 
 ## Debugging the kernel with GDB
 

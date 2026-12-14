@@ -738,6 +738,10 @@ run_boot_a3000() {
     *"gary: bus error on timeout"*) ;;
     *) echo "FAIL $name: badaddr() got no bus error from Fat Gary: '$result'" >&2; return 1 ;;
     esac
+    case "$result" in
+    *"clock: CIA-B timer A, 200 Hz from 709379 Hz E clock"*) ;;
+    *) echo "FAIL $name: no CIA clock line with loadbsd's PAL E clock: '$result'" >&2; return 1 ;;
+    esac
     check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
 }
 

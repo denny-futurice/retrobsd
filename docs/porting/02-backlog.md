@@ -930,8 +930,15 @@ console, clock and probing are per-board.
       `badaddr()` probes with kernel bus error recovery through `nofault`.
       Checked by `boot-a3000`, which needs `badaddr()` to find nothing at
       `0xD00000` and chip RAM at 0 (D76)
-- [ ] Early polled console, and the clock interrupt from a CIA timer
-      through Paula's interrupt registers (`hardclock`, as on `virt`)
+- [x] Early polled console, and the clock interrupt from a CIA timer
+      through Paula's interrupt registers (`hardclock`, as on `virt`).
+      Done: the polled console is `ser.c` (D74); the tick is CIA-B timer
+      A at `HZ` through `EXTER` (level 6), with the E clock from
+      loadbsd's `d4`, and `udelay()` polls CIA-B timer B (D77). Checked
+      by hand against CIA-A's TOD (200 ticks and a 1 s `udelay()` per
+      50 TOD counts); `boot-a3000` checks the clock line, and a lasting
+      tick test comes with the root filesystem task below, once the
+      kernel reaches a shell
 - [ ] Root filesystem on the board: a RAM disk (`md`) holding the root
       image, embedded in the kernel or passed by the loader if it can;
       root moves to the disk with the M10 disk driver

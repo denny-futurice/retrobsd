@@ -201,7 +201,7 @@ disassembly), `unix.nm` (sorted symbols).
   ...) and the board interface `board.h`; `sys/m68k/virt/` holds the QEMU `virt` board
   (`board.c`, `clock.c`, Goldfish tty `gftty.c`, virtio disk `vd.c`, `kernel.ld`), and
   `sys/m68k/virt-nommu/` and `virt-pmmu/` its `Config`s and generated `Makefile`s;
-  `sys/m68k/a3000/` holds the Amiga 3000 board (`board.c`, a stub `clock.c`, Paula serial
+  `sys/m68k/a3000/` holds the Amiga 3000 board (`board.c`, the CIA `clock.c`, Paula serial
   `ser.c`, `a3000.h`, `kernel.ld`), built in `a3000-nommu/` and `a3000-030/` (D74).
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
   `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.
