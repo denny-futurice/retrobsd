@@ -1152,6 +1152,25 @@ code per-board, so these add a board rather than change the kernel.
       block holding the kernel, D70) come from the boot information
       instead of build-time options in the board configuration
 
+### Boot environment
+
+- [ ] AmigaOS MMU set-ups before loadbsd (MMULib and its tools such as
+      MuFastZero and MuFastROM, Enforcer, VMM-style virtual memory).
+      loadbsd 3.3 (`startit.s`) turns translation off itself: `TC`, `CRP`,
+      `SRP`, `TT0`/`TT1` on the 68030; `TC`, `URP`, `SRP`, `ITTx`/`DTTx`
+      and a cache push on the 68040/060; and `CACR` 0. It translates the
+      exec memory list to physical addresses through `CachePreDMA()`. But
+      it uses its kernel buffer and its copied `startit` code at their
+      AmigaOS addresses across the switch, so that memory must be mapped
+      1:1; the kernel cannot repair a bad copy. Boot on WinUAE with
+      MMULib installed and with a virtual memory tool, and document what
+      must not run before loadbsd. The 68030 `startup.S` needs nothing
+      more (D76 clears `TC`, `TT0`, `TT1` again)
+- [ ] `startup.S` MMU-off for 68040/68060 boards: the A3000 path uses
+      `pmove` (D76), so add the `movec` forms (`TC`, `URP`, `SRP`,
+      `ITT0/1`, `DTT0/1`) and, on the 68060, set `PCR` instead of keeping
+      what `68060.library` left
+
 ### Amiga chipset
 
 - [ ] Amiga chipset interface (analysis, D56): evaluate how to expose the
