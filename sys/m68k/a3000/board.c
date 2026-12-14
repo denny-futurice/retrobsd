@@ -3,8 +3,7 @@
  * dispatch through Paula, memory size, udelay(), halt and reset.
  *
  * A skeleton for the bring-up (M9): no source has a handler yet except
- * the serial receive interrupt, and the memory size is fixed until the
- * loader passes it.
+ * the serial receive interrupt.  The memory size comes from loadbsd.
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -16,6 +15,14 @@
 #   include <sys/tty.h>
 #   include <machine/a3000/ser.h>
 #endif
+
+/*
+ * The registers loadbsd started the kernel with, saved by startup.S:
+ * d0-d7 then a0-a7.  d0 is the size of the fast RAM segment, a0 its
+ * start (D75).
+ */
+extern u_int bootregs[16];
+#define BOOT_FASTSIZE   0
 
 /* Paula's sources at each CPU level, 1 to 6. */
 static const u_short level_sources[7] = {
@@ -41,9 +48,11 @@ board_startup()
     CUSTOM(INTENA) = SETCLR | INT_INTEN;
 
     /*
-     * The fast RAM from the kernel to the top of the motherboard RAM,
-     * until the loader passes the size.
+     * The fast RAM segment loadbsd put the kernel at the start of; without
+     * a size from it, up to the top of the motherboard RAM.
      */
+    if (physmem == 0)
+        physmem = bootregs[BOOT_FASTSIZE];
     if (physmem == 0)
         physmem = A3000_FASTRAM_END - KERNEL_DATA_START;
 

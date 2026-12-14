@@ -9,3 +9,4 @@ unix.bin
 unix.dis
 unix.nm
 kernel.lds
+kernel.img

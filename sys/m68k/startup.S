@@ -33,10 +33,32 @@ vectors:
  * Entry point.  QEMU's bootinfo records sit just after _end, so nothing
  * here writes above _end.
  */
+#ifdef A3000
+        /*
+         * loadbsd reads the word before the entry point as the version of
+         * the kernel startup interface; 3 is the fast RAM load (D75).
+         */
+        .word   0
+        .word   3
+#endif
         .globl  _start
         .type   _start, @function
 _start:
         move.w  #0x2700, %sr            /* supervisor, interrupts masked */
+#ifdef A3000
+        /*
+         * loadbsd copies the image to the start of the fast RAM it chose
+         * and passes the machine in registers (D75).  The kernel is linked
+         * for one address: anywhere else, stop before the first absolute
+         * reference.
+         */
+        lea     _start(%pc), %a5
+        cmpa.l  #_start, %a5
+        beq.s   1f
+0:      stop    #0x2700
+        bra.s   0b
+1:      movem.l %d0-%d7/%a0-%a7, bootregs
+#endif
         lea     u_end, %sp              /* kernel stack at the top of u */
         lea     vectors, %a0
         movec   %a0, %vbr
@@ -90,6 +112,17 @@ _start:
  * D23: the arguments above a return address slot, the number in d0.
  * main() patches initflags to "-s" for single user mode.
  */
+#ifdef A3000
+        /*
+         * The registers from loadbsd, d0-d7 then a0-a7, in .data so that
+         * clearing BSS keeps them.
+         */
+        .data
+        .globl  bootregs
+bootregs:
+        .space  64
+        .text
+#endif
         .globl  icode, initflags, icodeend
 icode:
         clr.l   -(%sp)                  /* argv[2] */

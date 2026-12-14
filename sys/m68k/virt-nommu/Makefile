@@ -111,6 +111,15 @@ SYSTEM_LD_TAIL  = ${SIZE} $@; \
                   $(OBJDUMP) -d -S $@ > $(basename $@).dis; \
                   $(NM) -n $@ > $(basename $@).nm
 
+# The A3000 kernel is started by NetBSD's loadbsd from AmigaOS (D75).  It
+# loads ELF segments at their p_vaddr plus the fast RAM it picked, so the
+# boot image is unix.elf moved down to vaddr 0, without symbols.
+ifneq ($(filter -DA3000,$(PARAM)),)
+SYSTEM_LD_TAIL  += ; $(OBJCOPY) --strip-all \
+                  --change-addresses=-0x$$($(NM) $@ | awk '$$3 == "vectors" { print $$1 }') \
+                  $@ kernel.img
+endif
+
 unix: unix.elf
 
 unix.elf: ${SYSTEM_OBJ} swapunix.o ${SYSTEM_DEP}
@@ -124,7 +133,7 @@ swapunix.o: swapunix.c ${SYSTEM_DEP}
 all: unix
 
 clean:
-	rm -rf *.elf *.o *.nm *.dis *.bin kernel.lds
+	rm -rf *.elf *.o *.nm *.dis *.bin kernel.lds kernel.img
 
 clean-all: clean
 	rm -f *.h ioconf.c swap*.c vers.c machine sys .deps

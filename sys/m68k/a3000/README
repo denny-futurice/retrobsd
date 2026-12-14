@@ -10,6 +10,9 @@ no-MMU user window are in the motherboard fast RAM, from 0x07000000.
 
 The kernels are built in ../a3000-nommu (no MMU, the bring-up target) and
 ../a3000-030 (the 68030 PMMU memory model), each with a Config and the
-Makefile generated from it by kconfig (D69).  Neither boots yet: a loader,
-the clock and a root filesystem are still to come (docs/porting/02-backlog.md,
-M9).
+Makefile generated from it by kconfig (D69).  Each build also writes
+kernel.img, which NetBSD's loadbsd starts from AmigaOS: tools/mkbootdisk.sh
+puts it on a copy of docs/disks/loadbsd_template.hdf (D75, and
+docs/porting/README.md for WinUAE).  The kernel boots to the root filesystem
+panic: the clock and a root filesystem are still to come
+(docs/porting/02-backlog.md, M9).
