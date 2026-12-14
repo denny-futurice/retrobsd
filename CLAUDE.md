@@ -40,9 +40,11 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`). The `uae-*` tests
   check the 68030 behaviour QEMU lacks on a headless WinUAE, each test built as the Kickstart ROM,
   reporting on the serial port and quitting through uaelib `ExitEmu`; they are skipped without
-  `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub. `boot-a3000` boots the
-  A3000 kernel through AmigaOS and loadbsd on WinUAE (D75); it also needs `xdftool` and the local
-  A3000 Kickstart and template disk in `docs/roms` and `docs/disks`.
+  `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub. `boot-a3000` runs
+  `make a3000` and boots the A3000 kernel through AmigaOS and loadbsd on WinUAE (D75) to
+  multi-user, then runs commands at a root shell over WinUAE's TCP serial port (D78); it also
+  needs `xdftool`, `python3` and the local A3000 Kickstart and template disk in `docs/roms` and
+  `docs/disks`.
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
   clangd parse for m68k against the tree's headers only (see docs/porting/README.md). Keep them in
   step with the build flags.
@@ -108,8 +110,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   `sys/m68k/<board>/files.kconf` (D72). The common code reaches the board through
   `sys/m68k/board.h` (D72). The linker scripts
   are `src/elf32-m68k.ld` (userland, linked at `USER_DATA_START`) and `sys/m68k/virt/kernel.ld`
-  (vectors at `KERNEL_DATA_START`, `u0`/`u` at the top of the kernel region); the kernel script
-  goes through cpp to `kernel.lds` and takes the per-board memory map from `machparam.h` (D73). The `Config` `cpu` line sets
+  (vectors at `KERNEL_DATA_START`, `u0`/`u` at the top of the kernel region); both go through
+  cpp (to `src/elf32-m68k.lds`, with `-DA3000` in an A3000 board tree, and to `kernel.lds`) and take the per-board memory map from `machparam.h` (D73). The `Config` `cpu` line sets
   `-mcpu` (through `CPU` in `Makefile.kconf`) and the memory model is an option, `MMU_NONE` or
   `PMMU_68030`, checked in `sys/include/vmmodel.h` (D68, D69); `sys/m68k/virt-pmmu/` is a
   build-only PMMU configuration whose `pmap.c` is a stub until M12. The kernel builds and boots
@@ -167,7 +169,7 @@ program is not on the image until it is both installed and listed in the manifes
 `-Werror` is on for both target and kernel builds, so any new warning breaks the build.
 
 Target link recipe (repeated in nearly every `src/cmd/*/Makefile`): link against
-[src/elf32-m68k.ld](src/elf32-m68k.ld) + `crt0.o` to `prog.elf`, dump disassembly to `prog.dis`,
+the generated `src/elf32-m68k.lds` + `crt0.o` to `prog.elf`, dump disassembly to `prog.dis`,
 then `tools/elf2aout` converts the ELF to an a.out named `prog` and the `.elf` is deleted.
 
 ## Kernel configuration (kconfig)
@@ -202,7 +204,10 @@ disassembly), `unix.nm` (sorted symbols).
   (`board.c`, `clock.c`, Goldfish tty `gftty.c`, virtio disk `vd.c`, `kernel.ld`), and
   `sys/m68k/virt-nommu/` and `virt-pmmu/` its `Config`s and generated `Makefile`s;
   `sys/m68k/a3000/` holds the Amiga 3000 board (`board.c`, the CIA `clock.c`, Paula serial
-  `ser.c`, `a3000.h`, `kernel.ld`), built in `a3000-nommu/` and `a3000-030/` (D74).
+  `ser.c`, `a3000.h`, `kernel.ld`), built in `a3000-nommu/` and `a3000-030/` (D74). Its
+  userland is a second build in the board tree `build/a3000` (`make a3000`,
+  `tools/boardtree.sh`, D78), whose 8 MB root image the `a3000-nommu` kernel embeds as `md1`
+  (option `MD_ROOT`).
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
   `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.
 - `include/` — target userland headers (`machine` is a symlink). Distinct from `sys/include/`.

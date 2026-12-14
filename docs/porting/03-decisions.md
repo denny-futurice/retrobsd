@@ -1848,6 +1848,9 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `unix.nm`). A3000 userland must be relinked for its window before it
   runs. `run.sh` preprocesses `virt/kernel.ld` the same way for the
   smoke tests that link the kernel files themselves.
+- **Amended by D78:** userland is built per board: `src/elf32-m68k.ld`
+  goes through cpp like the kernel scripts, and the A3000 userland is
+  built in a board tree.
 
 ## D74: The A3000 board skeleton
 
@@ -1999,3 +2002,67 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   still panics too soon after `spl0()` for a tick to be seen, so a
   lasting tick test (`sleep` or `msec` at a shell) comes with the M9
   root filesystem task.
+- **Amended by D78:** `boot-a3000` reaches a shell and times a `sleep 5`
+  against host time.
+
+## D78: Per-board userland trees and a root image embedded in the kernel
+
+- **Context:** the M9 root filesystem task. No-MMU programs are linked at
+  the fixed user window, `0x80000` on virt and `0x07080000` on the A3000
+  (D73), and `ps` and `w` also compile `USER_DATA_END` in, so virt
+  binaries cannot run on the A3000. The A3000 has no disk driver until
+  M10, and loadbsd cannot pass a second file such as an initrd.
+- **Decision:**
+  - **Userland per board (option A).** `src/elf32-m68k.ld` goes through
+    cpp with `machparam.h` to `elf32-m68k.lds`, like the kernel scripts.
+    `target.mk` reads an optional `board.mk` at `TOPSRC` and passes
+    `BOARD_DEFS` (`-DA3000` for `BOARD = a3000`, nothing for virt) to
+    the compiler and to that cpp step. The top tree stays the virt
+    build.
+  - `tools/boardtree.sh board dir` makes a board tree: the root
+    filesystem directories and `src/` copied from the source tree's
+    tracked and untracked files with rsync (which keeps times, so a
+    rebuild is incremental), links back for `include`, `sys`, `tools`,
+    `target.mk` and `cross.mk`, a `board.mk`, the files in
+    `sys/m68k/<board>/root/` over it (the A3000 `etc/fstab` names
+    `/dev/md1`), and `rootfs.manifest` without the paths in
+    `sys/m68k/<board>/rootfs.exclude`. `TOPSRC` in the copied Makefiles
+    is the board tree, so `make install` installs there.
+  - `make a3000` builds the tree in `build/a3000` (ignored by git), its
+    userland and an 8 MB `root.img` (`fsutil --new --size`, no partition
+    table), then the `a3000-nommu` kernel with it. The A3000 image
+    leaves out `/share/man`, `/games`, `/include` and `/share/examples`
+    (no use before the M17 native compiler): fsutil gives one inode per
+    16 KB, so 8 MB has 512 inodes for about 340 entries, with 3.7 MB of
+    the 8 MB used.
+  - **Embedded root (option `MD_ROOT`).** `Makefile.kconf` turns
+    `MDROOT` (default `build/a3000/root.img`) into `mdroot.o` with
+    `objcopy -I binary`, in a section `.mdroot`; `mdroot.path` records
+    the path so that another image relinks. The A3000 `kernel.ld` puts
+    it in a `PT_LOAD` segment of its own at `USER_DATA_END`, above the
+    user window. loadbsd loads every segment at its address relative to
+    the kernel's start, so the image lands in place with no copy by the
+    kernel. `md.c` gains unit 1 (kconfig minor 8, `/dev/md1`), the
+    image used in place, and md0 (swap) starts after it. Without
+    `MD_ROOT`, `md.c` is as before. `a3000-nommu` sets `MD_ROOT` with
+    `root on md1`; `a3000-030` does not.
+  - loadbsd puts the `ConfigDev` list and memory list it passes after the
+    loaded image. Swap on md0 now starts there and overwrites them, which
+    is harmless while the kernel reads neither.
+  - **Option B, deferred to M14:** relocatable a.out, relocated by exec
+    at load time, so one userland runs on every board.
+- **Consequences:**
+  - The A3000 boots to multi-user from `md1` under WinUAE (16 MB: 512 KB
+    kernel region, 256 KB user window, 8 MB root, 7.4 MB swap).
+    `kernel.img` grows to 8.4 MB, which loadbsd reads from the boot disk
+    and copies at each boot.
+  - `boot-a3000` runs `make a3000`, uses WinUAE's TCP serial port
+    (`TCP://127.0.0.1:port/wait`; `uae/serial.py` connects, logs in
+    and runs `boot-a3000.cmds`), times a `sleep 5` against host time
+    (the lasting tick test, D77), checks `boot-a3000.expect` and halts.
+    `kernel-a3000` builds with `build/a3000/root.img` if it exists, so
+    the `kernel.img` it leaves still boots, and otherwise with a
+    one-block dummy image, so it needs no userland.
+  - A full A3000 userland build is a second build of all of `src/`.
+    `MD_ROOT` stays optional: root moves to the disk with the M10 SCSI
+    driver.

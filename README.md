@@ -96,6 +96,50 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 
 `make check` runs the smoke tests in [docs/porting/smoke/](docs/porting/smoke/) on QEMU.
 
+#### Amiga 3000 (early testing, WinUAE)
+
+The A3000 kernel carries its root filesystem: there is no disk driver yet, so the root is a
+RAM disk inside the kernel image, and AmigaOS starts the kernel with NetBSD's `loadbsd`. You
+need, besides the toolchain above:
+
+- `rsync`, and `xdftool` from [amitools](https://github.com/cnvogelg/amitools)
+  (`pip install amitools`);
+- an AmigaOS boot disk whose `S:Startup-Sequence` runs `C:LoadBSD sys:kernel.img`, at
+  `docs/disks/loadbsd_template.hdf` (not in git);
+- to run it, [WinUAE](https://github.com/tonioni/WinUAE) and the A3000 Kickstart 3.1 ROM.
+
+Build the A3000 userland, its root image and the kernel, then put the kernel on a copy of the
+template disk:
+
+```shell
+make -j$(nproc) a3000
+tools/mkbootdisk.sh sys/m68k/a3000-nommu/kernel.img a3000.hdf
+```
+
+`make a3000` builds a second userland, linked for the A3000's memory map, in `build/a3000`, and
+an 8 MB root image from it (`build/a3000/root.img`, without the manual pages, games and
+headers). It then builds `sys/m68k/a3000-nommu/kernel.img` with the image inside. The template
+disk itself is never changed. Running it again rebuilds only the userland that changed, then
+remakes the root image and relinks the kernel.
+
+Boot `a3000.hdf` as an A3000 with a 68030, a 68881, 16 MB of motherboard fast RAM
+(`a3000mem_size=16`, not `mbresmem_size`) and the A3000 Kickstart. The kernel's console is the
+serial port, at 9600 baud. [docs/porting/smoke/uae/a3000-boot.uae](docs/porting/smoke/uae/a3000-boot.uae)
+is such a configuration: fill in `@ROM@`, `@HDF@` and `@PORT@`, start WinUAE with it, and
+connect to the serial port, which WinUAE waits for before it starts:
+
+```shell
+sed -e "s|@ROM@|$PWD/kick31-a3000.rom|" -e "s|@HDF@|$PWD/a3000.hdf|" -e "s|@PORT@|5555|" \
+    docs/porting/smoke/uae/a3000-boot.uae >a3000.uae
+winuae -f a3000.uae &
+nc 127.0.0.1 5555
+```
+
+The system boots to the login prompt; log in as `root` with an empty password and halt with
+`sync; halt`. Changes made in the guest are lost, because the root filesystem is in memory.
+`make check` runs the same boot as its `boot-a3000` test when WinUAE, `xdftool`, the ROM
+(in `docs/roms`) and the template are present.
+
 ## Source roadmap
 
 | Directory | Contents |

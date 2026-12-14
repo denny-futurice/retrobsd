@@ -140,14 +140,17 @@
 #        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
 #        uae-fmterr   RTE of an unknown frame format: format error
 #        uae-serial   the harness alone: ROM start, serial result, ExitEmu
-#        boot-a3000   the a3000-nommu kernel, on a copy of the loadbsd
+#        boot-a3000   "make a3000" (D78): the a3000-nommu kernel with the
+#                     A3000 root image in it, on a copy of the loadbsd
 #                     template disk (tools/mkbootdisk.sh), boots from AmigaOS
-#                     through loadbsd under WinUAE to the root filesystem
-#                     panic, with its fast RAM size from loadbsd (D75) and
-#                     badaddr() finding nothing at 0xd00000 through Fat
-#                     Gary's bus error (D76).
+#                     through loadbsd under WinUAE to multi-user, with its
+#                     fast RAM size from loadbsd (D75), badaddr() finding
+#                     nothing at 0xd00000 through Fat Gary's bus error (D76)
+#                     and the CIA clock (D77).  uae/serial.py logs in on
+#                     Paula serial, runs boot-a3000.cmds (a sleep timed
+#                     against host time, among others) and halts.
 #                     Needs the A3000 Kickstart 3.1 and the template in
-#                     docs/roms and docs/disks, and xdftool.
+#                     docs/roms and docs/disks, xdftool and python3.
 #
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
 # machdep tests add sys/m68k/machdep.c, the virt board's board.c and
@@ -184,6 +187,9 @@ KCFLAGS="$CFLAGS -fno-builtin -DKERNEL -DVIRT -DM68030 -DMMU_NONE -DFPU_NO_FSAVE
 # The kernel's linker script, through cpp as the board Makefile does (D73).
 ${CROSS}cpp -P -undef -nostdinc -I"$out/inc" -DVIRT -DM68030 -DMMU_NONE \
     "$top/sys/m68k/virt/kernel.ld" -o "$out/kernel.lds"
+# The userland linker script for virt, as src/Makefile makes it (D78).
+${CROSS}cpp -P -undef -nostdinc -I"$top/include" \
+    "$top/src/elf32-m68k.ld" -o "$out/elf32-m68k.lds"
 
 expected() {
     case "$1" in
@@ -197,7 +203,8 @@ expected() {
     sigframe|sigreturn|sigfpu|sigfault|uentry|icode|ttyrx|ttyrxopen|intrnest|\
     consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes) echo "$1 ok" ;;
     halt) echo "halted" ;;
-    kernel|boot-a3000) echo "panic: No root filesystem found!" ;;
+    kernel) echo "panic: No root filesystem found!" ;;
+    boot-a3000) echo "halted" ;;
     rootfs) echo "rootfs ok: end of /etc/motd" ;;
     swap|mdswap) echo "swap ok" ;;
     libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem|libexecargs) echo "$1 ok" ;;
@@ -252,8 +259,10 @@ board=$top/sys/m68k/virt-nommu
 build_kernel() {
     klog=$out/kernel-build.log
     [ -z "$2" ] || klog=$out/$1-build.log
-    if ! make -C "${2:-$board}" -j"$(nproc)" CROSS="$CROSS" unix.elf >"$klog" 2>&1; then
-        echo "FAIL $1: kernel build failed, see $klog" >&2
+    kname=$1 kdir=${2:-$board}
+    shift; [ $# = 0 ] || shift
+    if ! make -C "$kdir" -j"$(nproc)" CROSS="$CROSS" "$@" unix.elf >"$klog" 2>&1; then
+        echo "FAIL $kname: kernel build failed, see $klog" >&2
         tail -20 "$klog" >&2
         return 1
     fi
@@ -283,7 +292,15 @@ run_kernel_pmmu() {
 # serial driver is the console.
 run_kernel_a3000() {
     a3000=$top/sys/m68k/a3000-nommu
-    build_kernel kernel-a3000 "$a3000" || return 1
+    # The root image of "make a3000" (MD_ROOT, D78), so that the kernel.img
+    # left behind still boots; without one, a one-block dummy, too small
+    # for md1 to attach: this checks the build only.
+    mdroot=$top/build/a3000/root.img
+    if [ ! -f "$mdroot" ]; then
+        mdroot=$out/noroot.img
+        head -c 1024 /dev/zero >"$mdroot"
+    fi
+    build_kernel kernel-a3000 "$a3000" MDROOT="$mdroot" || return 1
     start=$(${CROSS}nm "$a3000/unix.elf" | awk '$3 == "_start" { print $1 }')
     if [ "$start" != 07000404 ]; then
         echo "FAIL kernel-a3000: _start at '$start', not 07000404" >&2
@@ -346,7 +363,7 @@ prep_root() {
                                  make -C "$top/src/libc" &&
                                  make -C "$top/src/libm"; }; } &&
            ${CROSS}gcc $CFLAGS $libc -c "$here/$2" -o "$d/init.o" &&
-           ${CROSS}ld -T "$top/src/elf32-m68k.ld" $crt0 "$d/init.o" $libs -o "$d/init.elf" &&
+           ${CROSS}ld -T "$out/elf32-m68k.lds" $crt0 "$d/init.o" $libs -o "$d/init.elf" &&
            "$top/tools/elf2aout/elf2aout" "$d/init.elf" "$d/root/sbin/init"; } >"$log" 2>&1; then
         echo "FAIL $1: build failed, see $log" >&2
         tail -20 "$log" >&2
@@ -475,7 +492,7 @@ run_elf2aout() {
     e2a=$top/tools/elf2aout/elf2aout
     if ! { make -C "$top/tools/elf2aout" &&
            ${CROSS}gcc $CFLAGS -c "$here/aoutprog.S" -o "$d/prog.o" &&
-           ${CROSS}ld -T "$top/src/elf32-m68k.ld" "$d/prog.o" -o "$d/prog.elf" &&
+           ${CROSS}ld -T "$out/elf32-m68k.lds" "$d/prog.o" -o "$d/prog.elf" &&
            ${CROSS}objcopy -O binary "$d/prog.elf" "$d/prog.bin"; } >"$log" 2>&1; then
         echo "FAIL elf2aout: build failed, see $log" >&2
         tail -20 "$log" >&2
@@ -697,52 +714,67 @@ run_uae() {
 }
 
 # boot-a3000: AmigaOS runs loadbsd from the boot disk, and the kernel
-# prints on Paula serial up to the root filesystem panic and "halted".
-# WinUAE does not stop by itself: stop it once "halted" is on the serial
-# port, or after the time limit.
+# boots to multi-user from the root image it carries (D78).  WinUAE's serial
+# port is a TCP socket, on which uae/serial.py logs in and runs
+# boot-a3000.cmds.  WinUAE does not stop by itself: stop it once
+# serial.py is done.  UAE_SERIAL_PORT (default 23457) is the TCP port.
 run_boot_a3000() {
     name=boot-a3000
     rom="$top/docs/roms/Kickstart 3.1 (40.055) (A3000) (Commodore) (1993).rom"
     template=$top/docs/disks/loadbsd_template.hdf
     command -v winuae >/dev/null || { echo "SKIP $name: winuae not found"; return 0; }
     command -v xdftool >/dev/null || { echo "SKIP $name: xdftool not found"; return 0; }
+    command -v python3 >/dev/null || { echo "SKIP $name: python3 not found"; return 0; }
     [ -f "$rom" ] || { echo "SKIP $name: no A3000 Kickstart in docs/roms"; return 0; }
     [ -f "$template" ] || { echo "SKIP $name: no docs/disks/loadbsd_template.hdf"; return 0; }
     a3000=$top/sys/m68k/a3000-nommu
-    build_kernel $name "$a3000" || return 1
-    hdf=$out/$name.hdf serial=$out/$name-serial.txt
+    log=$out/$name-build.log
+    if ! make -C "$top" -j"$(nproc)" CROSS="$CROSS" a3000 >"$log" 2>&1; then
+        echo "FAIL $name: make a3000 failed, see $log" >&2
+        tail -20 "$log" >&2
+        return 1
+    fi
+    hdf=$out/$name.hdf serial=$out/$name-serial.txt port=${UAE_SERIAL_PORT:-23457}
     rm -f "$serial"
     if ! "$top/tools/mkbootdisk.sh" "$a3000/kernel.img" "$hdf" >"$out/$name-disk.log" 2>&1; then
         echo "FAIL $name: no boot disk, see $out/$name-disk.log" >&2
         return 1
     fi
-    sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@SERIAL@|$serial|" \
+    sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@PORT@|$port|" \
         "$here/uae/a3000-boot.uae" >"$out/$name.uae"
     (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-        timeout -s INT -k 5 60 winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
+        timeout -s INT -k 5 300 winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
     uae=$!
-    i=0
-    while [ $i -lt 60 ] && ! grep -q halted "$serial" 2>/dev/null; do
-        sleep 1
-        i=$((i + 1))
-    done
+    python3 "$here/uae/serial.py" $port "$serial" "$here/$name.cmds" 2>"$out/$name-driver.txt"
+    driver=$?
     kill -INT $uae 2>/dev/null || true
     wait $uae 2>/dev/null || true
-    result=$(tr -d '\r' <"$serial" 2>/dev/null | tr '\n' ' ')
+    tr -d '\r' <"$serial" >"$out/$name-console.txt" 2>/dev/null
+    if [ $driver != 0 ]; then
+        echo "FAIL $name: $(cat "$out/$name-driver.txt"), see $out/$name-console.txt" >&2
+        tail -5 "$out/$name-console.txt" >&2
+        return 1
+    fi
+    result=$(tr '\n' ' ' <"$out/$name-console.txt")
     case "$result" in
     *"Amiga 3000, 16384 kbytes of RAM at 07000000"*) ;;
-    *) echo "FAIL $name: no A3000 cpu line with 16 MB from loadbsd: '$result'" >&2; return 1 ;;
+    *) echo "FAIL $name: no A3000 cpu line with 16 MB from loadbsd" >&2; return 1 ;;
     esac
     case "$result" in
     *"gary: bus error on timeout"*) ;;
-    *) echo "FAIL $name: badaddr() got no bus error from Fat Gary: '$result'" >&2; return 1 ;;
+    *) echo "FAIL $name: badaddr() got no bus error from Fat Gary" >&2; return 1 ;;
     esac
     case "$result" in
     *"clock: CIA-B timer A, 200 Hz from 709379 Hz E clock"*) ;;
-    *) echo "FAIL $name: no CIA clock line with loadbsd's PAL E clock: '$result'" >&2; return 1 ;;
+    *) echo "FAIL $name: no CIA clock line with loadbsd's PAL E clock" >&2; return 1 ;;
     esac
-    check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
+    grep -v '^#' "$here/$name.expect" | while IFS= read -r want; do
+        [ -z "$want" ] || grep -qFx -- "$want" "$out/$name-console.txt" ||
+            echo "FAIL $name: no line '$want'"
+    done >"$out/$name-missing"
+    [ -s "$out/$name-missing" ] && { cat "$out/$name-missing" >&2; return 1; }
+    check_result "$name" "$result"
 }
 
 run_test() {

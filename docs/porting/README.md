@@ -237,24 +237,33 @@ tested with hand-built frames; real validation is M11, on the platform chosen in
 ## Running the A3000 kernel on WinUAE
 
 The A3000 kernel is started from AmigaOS by NetBSD's `loadbsd` (D75). The A3000 builds also
-write `kernel.img`, the kernel moved to address 0 as loadbsd wants it. Put it on a copy of the
-template boot disk, whose `S:Startup-Sequence` runs `C:LoadBSD sys:kernel.img`:
+write `kernel.img`, the kernel moved to address 0 as loadbsd wants it. No-MMU userland is linked
+at the board's user window, so the A3000 has its own userland build (D78): `make a3000` copies
+the sources to a board tree in `build/a3000` (`tools/boardtree.sh`), builds and installs the
+userland there with `-DA3000`, makes an 8 MB root image `build/a3000/root.img` (without
+`/share/man`, `/games`, `/include` and `/share/examples`, see `sys/m68k/a3000/rootfs.exclude`)
+and builds the `a3000-nommu` kernel, which carries that image as its root disk `md1` (option
+`MD_ROOT`; `MDROOT=` names another image). Put `kernel.img` on a copy of the template boot
+disk, whose `S:Startup-Sequence` runs `C:LoadBSD sys:kernel.img`:
 
 ```shell
-make -C sys/m68k/a3000-nommu -j$(nproc)
+make -j$(nproc) a3000
 tools/mkbootdisk.sh sys/m68k/a3000-nommu/kernel.img /tmp/a3000.hdf
 ```
 
 `mkbootdisk.sh` needs `xdftool` (amitools) and copies `docs/disks/loadbsd_template.hdf`; the
 template itself is never changed. Boot the copy as an A3000 with the A3000 Kickstart 3.1 and 16
 MB of motherboard fast RAM: `docs/porting/smoke/uae/a3000-boot.uae` is such a configuration,
-with `@ROM@`, `@HDF@` and `@SERIAL@` to fill in. The fast RAM must be `a3000mem_size=16`, at
+with `@ROM@`, `@HDF@` and `@PORT@` to fill in. The fast RAM must be `a3000mem_size=16`, at
 `0x07000000` where the kernel is linked; `mbresmem_size` puts it at `0x08000000`, and the kernel
-then stops at its first instruction. The console is Paula serial, at 9600 baud. The
-`boot-a3000` smoke test does all this and is skipped without `winuae`, `xdftool`, the ROM in
+then stops at its first instruction. The console is Paula serial, at 9600 baud; that
+configuration makes it a TCP socket, `unix.serial_port=TCP://127.0.0.1:port/wait`, and WinUAE
+waits for a connection (`nc 127.0.0.1 port`, or `unix.serial_port=` a file for output only).
+The kernel boots to multi-user and a `login:` prompt (root has no password). The `boot-a3000`
+smoke test does all this and is skipped without `winuae`, `xdftool`, `python3`, the ROM in
 `docs/roms` or the template. It checks the memory size and the E clock loadbsd passes, Fat Gary's
-bus error (D76) and the CIA clock line (D77); the kernel panics before ticks would show, so
-the tick itself is checked once the A3000 reaches a shell.
+bus error (D76) and the CIA clock line (D77), then `uae/serial.py` logs in, runs
+`boot-a3000.cmds` (a `sleep 5` timed against host time checks the tick) and halts.
 
 ## Debugging the kernel with GDB
 

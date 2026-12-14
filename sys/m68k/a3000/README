@@ -14,6 +14,11 @@ The kernels are built in ../a3000-nommu (no MMU, the bring-up target) and
 Makefile generated from it by kconfig (D69).  Each build also writes
 kernel.img, which NetBSD's loadbsd starts from AmigaOS: tools/mkbootdisk.sh
 puts it on a copy of docs/disks/loadbsd_template.hdf (D75, and
-docs/porting/README.md for WinUAE).  The kernel boots to the root filesystem
-panic: a root filesystem is still to come
-(docs/porting/02-backlog.md, M9).
+docs/porting/README.md for WinUAE).
+
+Userland is built for the A3000's user window in a board tree (D78):
+"make a3000" at the top runs tools/boardtree.sh into build/a3000, builds
+the userland and an 8 MB root image there, and the a3000-nommu kernel with
+the image in it (option MD_ROOT, root on md1, swap on md0 after it).  The
+board tree takes root/ (etc/fstab) over the sources and leaves out the
+paths in rootfs.exclude.  The kernel boots to multi-user.

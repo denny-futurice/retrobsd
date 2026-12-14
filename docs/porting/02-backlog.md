@@ -936,12 +936,16 @@ console, clock and probing are per-board.
       A at `HZ` through `EXTER` (level 6), with the E clock from
       loadbsd's `d4`, and `udelay()` polls CIA-B timer B (D77). Checked
       by hand against CIA-A's TOD (200 ticks and a 1 s `udelay()` per
-      50 TOD counts); `boot-a3000` checks the clock line, and a lasting
-      tick test comes with the root filesystem task below, once the
-      kernel reaches a shell
-- [ ] Root filesystem on the board: a RAM disk (`md`) holding the root
+      50 TOD counts); `boot-a3000` checks the clock line and times a
+      `sleep 5` at the shell against host time (D78)
+- [x] Root filesystem on the board: a RAM disk (`md`) holding the root
       image, embedded in the kernel or passed by the loader if it can;
-      root moves to the disk with the M10 disk driver
+      root moves to the disk with the M10 disk driver.
+      Done (D78): `make a3000` builds the A3000 userland in a board tree
+      (`tools/boardtree.sh`, `build/a3000`) and an 8 MB root image, which
+      the `a3000-nommu` kernel embeds with option `MD_ROOT` as `md1`;
+      swap on `md0` follows it. `boot-a3000` boots to multi-user, logs
+      in over WinUAE's TCP serial port and runs commands at the shell
 
 ## M10: Board hardware support
 - [ ] Hardware serial ports: an interrupt-driven TTY driver for the
@@ -953,7 +957,7 @@ console, clock and probing are per-board.
       logins
 - [ ] Disk driver for the A3000 SCSI controller (SDMAC and WD33C93), so
       root mounts from the disk image WinUAE attaches instead of the M9
-      RAM disk. Find how to put `sdcard.img` into a UAE hardfile. Check
+      RAM disk (`MD_ROOT` stays an option, D78). Find how to put `sdcard.img` into a UAE hardfile. Check
       whether 2.11BSD upstream (the M8 reference submodule) has SCSI
       support that RetroBSD removed and should be reintroduced, against a
       SCSI layer from 4.4BSD or NetBSD (D52); keep the SCSI layer apart
@@ -1068,6 +1072,14 @@ where possible. The no-MMU build keeps passing `make check`.
       `p_filesz == p_memsz`. It builds only with `options "EXEC_ELF"`
       (D39). Cost: ELF headers and section tables make files on the root
       image larger
+- [ ] Relocatable a.out (D78, option B): no-MMU programs are linked at
+      each board's user window, so each board has its own userland build
+      (`make a3000`). Keep relocations in the a.out (`elf2aout` from
+      `ld --emit-relocs`), and have exec relocate text and data to the
+      board's `USER_DATA_START` at load time, so one userland runs on
+      every no-MMU board. `ps` and `w` must then read the window from
+      the kernel instead of `machparam.h`. Cost: larger files and a
+      slower exec
 
 ## M15: Performance
 

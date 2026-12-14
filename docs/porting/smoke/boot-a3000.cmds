@@ -1,0 +1,9 @@
+# Commands for the boot-a3000 smoke test (D78), typed at the root prompt on
+# Paula serial by uae/serial.py; boot-a3000.expect has their output.
+echo host `uname -n` `uname -m`
+# The CIA-B tick (D77) against host time: WinUAE runs in real time.
+sleep 5
+@elapsed 4.5 7
+echo root `df / | sed -n 2p | awk '{ print $1 }'`
+echo update `ps ax | grep -c '[u]pdate'`
+echo fpu `echo '3 4' | awk '{ print sqrt($1 * $1 + $2 * $2) }'`

@@ -1,5 +1,5 @@
 /*
- * /sbin/init for the rootfs test.  run.sh links it with src/elf32-m68k.ld
+ * /sbin/init for the rootfs test.  run.sh links it with src/elf32-m68k.ld (via cpp)
  * and converts it with tools/elf2aout, so the boot loads an a.out with
  * text, data and bss.
  *
