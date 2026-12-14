@@ -951,10 +951,10 @@ console, clock and probing are per-board.
 - [ ] Hardware serial ports: an interrupt-driven TTY driver for the
       Paula UART, usable as the console and for logins, with `etc/ttys`
       and `etc/MAKEDEV` entries
-- [ ] Console TTY on screen with keyboard input: a terminal on the
-      board's display and keyboard, so a TTY session is shown on screen
-      and the user types on the keyboard; usable as the console and for
-      logins
+- [ ] Battery-backed real-time clock: read the RF5C01/RP5C01 for the
+      time of day at boot (`inittodr`, as RTC 2 on `virt`, D27) and write
+      it when the time is set (`settimeofday`, `date`), after NetBSD's
+      `a34kbbc.c`; keep the clock chip driver per-board
 - [ ] Disk driver for the A3000 SCSI controller (SDMAC and WD33C93), so
       root mounts from the disk image WinUAE attaches instead of the M9
       RAM disk (`MD_ROOT` stays an option, D78). Find how to put `sdcard.img` into a UAE hardfile. Check
@@ -966,14 +966,25 @@ console, clock and probing are per-board.
       features off. Allow for DMA that reaches only part of memory, with
       bounce buffers: a Zorro II controller (A2091/A590) reaches only the
       first 16 MB, and other boards have the same kind of limit
-- [ ] Amiga Rigid Disk Block (RDB) partitions (after the disk driver): a
-      parser next to the MBR one in `sys/m68k/disklabel.c` (D36), chosen
-      per board, so other partition formats can be added. Partitioning
-      and image tools for the Amiga are existing ones, not `fsutil`
-- [ ] Battery-backed real-time clock: read the RF5C01/RP5C01 for the
-      time of day at boot (`inittodr`, as RTC 2 on `virt`, D27) and write
-      it when the time is set (`settimeofday`, `date`), after NetBSD's
-      `a34kbbc.c`; keep the clock chip driver per-board
+- [ ] Partitions on the A3000 disk (after the disk driver). First take
+      the simple route: root and swap on a second, non-Amiga drive (or
+      UAE hardfile) with the MBR partitions `sdcard.img` already has, so
+      the existing parser in `sys/m68k/disklabel.c` (D36) is enough and
+      AmigaOS keeps its own boot drive. The RDB parser for sharing one
+      drive with AmigaOS is deferred to M18, before the A1200
+- [ ] Console on screen with keyboard input: a terminal on the board's
+      display and keyboard, usable as the console and for logins. A large
+      item, started by an architecture plan:
+  - [ ] Architecture plan, recorded as a decision: the split between a
+        machine-independent terminal emulator (which terminal type,
+        `termcap` entry, character set) and the board's frame buffer and
+        keyboard drivers; the Amiga display (screen mode, bitplanes,
+        copper list and font in chip RAM, how text is drawn and
+        scrolled); the keyboard (CIA-A serial handshake, keymap and
+        layouts, repeat); how this relates to the chipset interface
+        analysis (M18, D56); and references (NetBSD `amiga/dev/ite*`,
+        `grf*`, `kbd.c`, 4.4BSD hp300 `ite`). Splits the rest into tasks
+  - [ ] Tasks from the plan
 
 ## M11: Hardware validation
 - [ ] Fault validation (D25): on WinUAE's A3000 (and hardware where
@@ -1242,6 +1253,16 @@ code per-board, so these add a board rather than change the kernel.
       (PEEK/POKE, now `/dev/mem`, D48) or new statements on top of the
       library, so BASIC programs can drive graphics and sound
 
+### Amiga disk partitions
+
+- [ ] Amiga Rigid Disk Block (RDB) partitions, so AmigaOS and the
+      RetroBSD root and swap share one drive: a parser next to the MBR
+      one in `sys/m68k/disklabel.c` (D36), chosen per board, so other
+      partition formats can be added. Needed before the A1200, which
+      usually has a single disk; the A3000 uses a second MBR drive (M10).
+      Partitioning and image tools for the Amiga are existing ones, not
+      `fsutil`
+
 ### Amiga 1200 with Gayle IDE (second board, D63)
 
 - [ ] Add the board directory `sys/m68k/a1200/` and its build
@@ -1256,8 +1277,8 @@ code per-board, so these add a board rather than change the kernel.
 - [ ] Gayle IDE disk driver (`IDE_A600A1200` in WinUAE, registers at
       `0xDA0002 + 4n`, control at `0xDA101A`, interrupt through Gayle at
       level 2), after NetBSD's
-      `wdc_amiga.c`, with root from a UAE hardfile; RDB partitions are
-      shared with the A3000 (M10)
+      `wdc_amiga.c`, with root from a UAE hardfile; RDB partitions from
+      the task above
 - [ ] Validate the A1200's cache-inhibit set-up: without Fat Gary,
       decide how chip RAM and I/O are cache-inhibited: through `CIIN`
       (accelerator dependent) in the no-MMU build, through the PMMU
