@@ -4,6 +4,8 @@ echo host `uname -n` `uname -m`
 # The CIA-B tick (D77) against host time: WinUAE runs in real time.
 sleep 5
 @elapsed 4.5 7
+# The RP5C01 (D80): WinUAE runs with TZ=UTC, so the clock reads host UTC.
+echo rtc `date -u`
 echo root `df / | sed -n 2p | awk '{ print $1 }'`
 echo update `ps ax | grep -c '[u]pdate'`
 echo fpu `echo '3 4' | awk '{ print sqrt($1 * $1 + $2 * $2) }'`
@@ -17,3 +19,6 @@ echo -n still; stty speed
 # Transmit interrupt (D79): a burst well past the output queue's high water.
 # This awk reads its input even after a BEGIN-only program.
 awk 'BEGIN { for (i = 1; i <= 300; i++) printf "line %d of 300\n", i }' </dev/null
+# Setting the date writes the RP5C01 (D80); WinUAE ignores the write.
+date -u 3001011200 >/dev/null
+echo year `date -u | awk '{ print $6 }'`

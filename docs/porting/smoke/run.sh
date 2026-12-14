@@ -33,6 +33,8 @@
 #        callout  kern_clock.c timeout() fires on the tick it was due
 #        todr     clock.c inittodr(): time of day from RTC 2, or the
 #                 file system time if the RTC is behind it
+#        settodr  clock.c resettodr(): the time written to RTC 2 reads back
+#        clocksubr clock_subr.c: seconds to calendar fields and back (D80)
 #        sysargs  trap.c: trap #0 copies the arguments from usp + 4, EFAULT
 #                 past the user region (D23)
 #        sysret   trap.c: result in d0, errno and carry on error,
@@ -199,7 +201,7 @@ expected() {
     startup|cacr) echo "$1 ok" ;;
     bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio) echo "$1 ok" ;;
     ktrap) echo "panic: kernel trap" ;;
-    uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|todr|\
+    uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
     sigframe|sigreturn|sigfpu|sigfault|uentry|icode|ttyrx|ttyrxopen|intrnest|\
     consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes) echo "$1 ok" ;;
@@ -743,8 +745,9 @@ run_boot_a3000() {
     fi
     sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@PORT@|$port|" \
         "$here/uae/a3000-boot.uae" >"$out/$name.uae"
+    # WinUAE's RP5C01 reads the host's local time: make that UTC (D80).
     (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
-        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TZ=UTC \
         timeout -s INT -k 5 300 winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
     uae=$!
     python3 "$here/uae/serial.py" $port "$serial" "$here/$name.cmds" 2>"$out/$name-driver.txt"
@@ -770,6 +773,17 @@ run_boot_a3000() {
     *"clock: CIA-B timer A, 200 Hz from 709379 Hz E clock"*) ;;
     *) echo "FAIL $name: no CIA clock line with loadbsd's PAL E clock" >&2; return 1 ;;
     esac
+    case "$result" in
+    *"WARNING: RTC behind"*) echo "FAIL $name: inittodr() did not take the RP5C01 time" >&2; return 1 ;;
+    esac
+    # The time read from the RP5C01 at boot, against host time: the rtc
+    # line comes a few seconds into the commands.
+    rtc=$(sed -n 's/^rtc //p' "$out/$name-console.txt")
+    skew=$(( $(date +%s) - $(date -u -d "${rtc:-1970-01-01}" +%s 2>/dev/null || echo 0) ))
+    if [ $skew -lt -5 ] || [ $skew -gt 180 ]; then
+        echo "FAIL $name: RTC time '$rtc' is ${skew}s from host time" >&2
+        return 1
+    fi
     grep -v '^#' "$here/$name.expect" | while IFS= read -r want; do
         [ -z "$want" ] || grep -qFx -- "$want" "$out/$name-console.txt" ||
             echo "FAIL $name: no line '$want'"
@@ -798,7 +812,7 @@ run_test() {
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
     machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio"
-    traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr \
+    traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes"
@@ -847,6 +861,7 @@ run_test() {
     consdev|errmsg|nlist) extra="kernel/kern_sysctl m68k/sysctl" ;;
     vd*) extra="m68k/virt/vd m68k/disklabel" ;;
     mdio) extra=m68k/md ;;
+    clocksubr) extra=m68k/clock_subr ;;
     *) extra= ;;
     esac
     for f in $extra; do
@@ -887,7 +902,7 @@ run_test() {
 
 status=0
 for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch fpswtch \
-        ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr \
+        ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \

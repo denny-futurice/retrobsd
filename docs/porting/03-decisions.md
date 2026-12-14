@@ -466,6 +466,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Consequences:** only PIC 6 source 1 is enabled for the clock. Setting
   the hardware time cannot disturb the tick. `HZ` stays 200 (an exact
   number of nanoseconds per tick).
+- **Amended by D80:** the kernel now sets the hardware clock: `resettodr()`
+  writes RTC 2 when `settimeofday` sets the time.
 
 ## D28: User FPU state saved with or without `fsave`, chosen per board
 - **Context:** the user FPU state must follow each process across the
@@ -2110,3 +2112,38 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - Found on the way, not bugs: this `awk` reads its standard input even
     for a program with only a `BEGIN` block, so at a terminal it waits
     for input; `sh`'s `echo -n` ends each word with a space.
+
+## D80: Battery-backed clock on the A3000, `resettodr()` on every board
+- **Context:** the second M10 task. The A3000's `inittodr()` took the root
+  filesystem time. The A3000 has a Ricoh RP5C01 (RF5C01A) at `0xdc0000`:
+  sixteen 4-bit registers in the low nibble of every fourth byte, BCD
+  digits in bank 0 and the 12/24 hour select and leap year counter in
+  bank 1. 2.11BSD's `settimeofday` had its `resettodr()` call under
+  `#ifdef notyet`, and no board had one. WinUAE's RP5C01 (24 hour mode on
+  the A3000) returns the host's local time and ignores writes to the time
+  registers.
+- **Decision:**
+  - **`sys/m68k/a3000/rtc.c`**, after NetBSD's `amiga/dev/a34kbbc.c`
+    (v1.23, written from it, not copied): clearing `TIMER_EN` holds the
+    count; `inittodr()` reads the digits (12 hour mode decoded too),
+    years before 1970 are 20xx, and falls back to the root filesystem
+    time with virt's warning if the date is not valid or is earlier.
+    `resettodr()` selects 24 hour mode, writes the leap year counter
+    (`year % 4`) and the digits, then lets the clock run in bank 0.
+  - **The chip holds UTC**, as BSD's kernel time. Option
+    `RTC_OFFSET=<minutes west>` (as NetBSD's `rtc_offset`) is for a
+    machine whose RP5C01 keeps local time for AmigaOS.
+  - **`sys/m68k/clock_subr.c`**, shared by boards with a calendar clock
+    chip: `clock_ymdhms_to_secs()` (fields checked, years 1970 to 2037)
+    and `clock_secs_to_ymdhms()`.
+  - **`resettodr()` is called** from `settimeofday` (the `#ifdef notyet`
+    removed) and is a board entry point; virt writes RTC 2's `TIME_HIGH`
+    then `TIME_LOW` (amends D27).
+  - No probe: every A3000 has the chip. On a board where it may be
+    missing, `badaddr()` (D76) can find it.
+- **Consequences:**
+  - QEMU tests `settodr` (the virt write reads back) and `clocksubr`
+    (known dates, out-of-range fields refused).
+  - `boot-a3000` runs WinUAE with `TZ=UTC` and checks the time read at
+    boot against host time, and that `date -u` can set the year to 2030.
+    The RP5C01 write is not tested: WinUAE ignores it.

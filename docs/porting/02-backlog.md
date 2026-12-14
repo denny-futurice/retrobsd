@@ -955,10 +955,15 @@ console, clock and probing are per-board.
       from the receive interrupt, sets the speed from the tty (150 to
       115200 baud, 8N1) and keeps a polled console; `etc/MAKEDEV` has
       `tty0`. `boot-a3000` checks `stty` speeds and an output burst
-- [ ] Battery-backed real-time clock: read the RF5C01/RP5C01 for the
+- [x] Battery-backed real-time clock: read the RF5C01/RP5C01 for the
       time of day at boot (`inittodr`, as RTC 2 on `virt`, D27) and write
       it when the time is set (`settimeofday`, `date`), after NetBSD's
-      `a34kbbc.c`; keep the clock chip driver per-board
+      `a34kbbc.c`; keep the clock chip driver per-board.
+      Done (D80): `a3000/rtc.c` reads and writes the RP5C01 in UTC
+      (`RTC_OFFSET` for local time), `clock_subr.c` converts dates, and
+      `settimeofday` calls `resettodr()` on both boards. `boot-a3000`
+      checks the boot time against the host, `settodr` and `clocksubr`
+      run on QEMU
 - [ ] Disk driver for the A3000 SCSI controller (SDMAC and WD33C93), so
       root mounts from the disk image WinUAE attaches instead of the M9
       RAM disk (`MD_ROOT` stays an option, D78). Find how to put `sdcard.img` into a UAE hardfile. Check
