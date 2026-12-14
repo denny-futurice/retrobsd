@@ -984,6 +984,14 @@ console, clock and probing are per-board.
         layouts, repeat); how this relates to the chipset interface
         analysis (M18, D56); and references (NetBSD `amiga/dev/ite*`,
         `grf*`, `kbd.c`, 4.4BSD hp300 `ite`). Splits the rest into tasks
+  - [ ] As part of the plan, evaluate integrating libvterm
+        (<https://git.launchpad.net/ubuntu/+source/libvterm>, an abstract
+        VT220/xterm emulator in C, MIT licence) instead of writing our own
+        terminal emulator: its fit in the kernel (code size, its heap
+        allocations against a fixed kernel heap, C99 and freestanding
+        build, the screen callbacks against a bitplane text renderer), or
+        running it outside the kernel; the licence as a new source next
+        to D52's
   - [ ] Tasks from the plan
 
 ## M11: Hardware validation
