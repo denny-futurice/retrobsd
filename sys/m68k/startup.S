@@ -2,13 +2,15 @@
  * Kernel startup for m68k (68030) on QEMU virt.
  *
  * QEMU loads the ELF image into RAM and jumps to _start in supervisor mode;
- * there is no boot ROM.  The memory map is in sys/m68k/virt/kernel.ld (D16).
+ * there is no boot ROM.  The memory map is in sys/m68k/machparam.h and the
+ * board's kernel.ld (D16, D73); kernel.ld defines the symbols used here.
  */
 
 /*
- * Exception vector table, at address 0 (kernel.ld).  Vectors 0 and 1 are
- * the reset SSP and PC.  The FPU exceptions go to fpfault, every other
- * vector to trapentry; both are in locore.S, and trap() sorts them out.
+ * Exception vector table, at KERNEL_DATA_START (kernel.ld).  Vectors 0
+ * and 1 are the reset SSP and PC.  The FPU exceptions go to fpfault, every
+ * other vector to trapentry; both are in locore.S, and trap() sorts them
+ * out.
  */
         .section .vectors,"aw"
         .globl  vectors
@@ -58,10 +60,10 @@ _start:
          */
         move.w  #0x2700, %sr
         lea     u_end, %sp
-        lea     USER_DATA_END, %a0
+        lea     user_data_end, %a0
         move.l  %a0, %usp
         clr.w   -(%sp)                  /* format 0 */
-        pea     USER_DATA_START         /* PC */
+        pea     user_data_start         /* PC */
         clr.w   -(%sp)                  /* SR */
         moveq   #0, %d0
         moveq   #0, %d1

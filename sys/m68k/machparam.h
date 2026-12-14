@@ -70,15 +70,31 @@
 #define btod(x)         (((x) + DEV_BSIZE-1) >> DEV_BSHIFT)
 
 /*
- * Memory map (provisional, D16).  QEMU virt has RAM from address 0;
- * there is no MMU, so every process runs in the same fixed user region
- * and is swapped whole.
+ * Memory map (D16, D73).  There is no MMU, so every process runs in the
+ * same fixed user region and is swapped whole.  The board places the
+ * map with KERNEL_DATA_START, in the RAM the kernel runs from:
  *
- *      0x00000000      vector table, kernel text, data, bss and stack
- *      0x00080000      USER_DATA_START: user text, data, bss, heap
- *      0x000c0000      USER_DATA_END: top of the user stack
+ *      KERNEL_DATA_START       vector table, kernel text, data, bss and stack
+ *      + 0x00080000            USER_DATA_START: user text, data, bss, heap
+ *      + 0x000c0000            USER_DATA_END: top of the user stack
+ *
+ * QEMU virt has RAM from 0.  The A3000's motherboard fast RAM fills down
+ * from 0x07FFFFFF (Ramsey); 0x07000000 is 16 MB, WinUAE's mbresmem_size=16.
+ * A Config may set it with options "KERNEL_DATA_START=...".  Userland is
+ * linked for virt until it is built per board.
+ *
+ * The linker scripts include this file through cpp (D73): keep the part
+ * outside KERNEL to preprocessor lines.
  */
-#define KERNEL_DATA_START       0x00000000
+#ifndef KERNEL_DATA_START
+#   if defined(A3000)
+#       define KERNEL_DATA_START    0x07000000
+#   elif defined(VIRT) || !defined(KERNEL)
+#       define KERNEL_DATA_START    0x00000000
+#   else
+#       error "no board: KERNEL_DATA_START is unknown"
+#   endif
+#endif
 #define KERNEL_DATA_SIZE        (512*1024)
 #define KERNEL_DATA_END         (KERNEL_DATA_START + KERNEL_DATA_SIZE)
 

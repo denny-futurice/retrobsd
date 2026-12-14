@@ -3,7 +3,8 @@ QEMU "virt" board (qemu-system-m68k -M virt -cpu m68030).
 The board's sources (D72): board.c (bootinfo, interrupt dispatch, udelay,
 halt and reset), clock.c, the Goldfish tty and virtio disk drivers, their
 headers, files.kconf (read by kconfig after ../files.kconf) and the kernel
-linker script kernel.ld.
+linker script kernel.ld, which the build runs through cpp to kernel.lds for
+the memory map in machparam.h (D73).
 
 The kernels are built in ../virt-nommu (no MMU, booted by "make check")
 and ../virt-pmmu (PMMU memory model, build only), each with a Config and

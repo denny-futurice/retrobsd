@@ -26,7 +26,7 @@ CC              = $(CROSS)gcc -mcpu=$(MCPU_$(CPU)) -m68881 -std=gnu99 -ffreestan
                   ${DEBUG} -nostdinc -fno-builtin -Werror -Wall
 CPP             = $(CROSS)cpp
 LD              = $(CROSS)ld -m m68kelf
-LDFLAGS         = -nostdlib -T ../${LDSCRIPT}
+LDFLAGS         = -nostdlib -T kernel.lds
 SIZE            = $(CROSS)size
 OBJCOPY         = $(CROSS)objcopy
 OBJDUMP         = $(CROSS)objdump
@@ -67,7 +67,7 @@ SYSTEM_LD_TAIL  = ${SIZE} $@; \
 %LOAD
 
 clean:
-	rm -rf *.elf *.o *.nm *.dis *.bin
+	rm -rf *.elf *.o *.nm *.dis *.bin kernel.lds
 
 clean-all: clean
 	rm -f *.h ioconf.c swap*.c vers.c machine sys .deps
@@ -93,6 +93,13 @@ sys:
 
 .deps:
 	mkdir .deps
+
+# The linker script goes through cpp with the build's options, for the
+# memory map in machparam.h (D73).  -undef keeps cpp from expanding "m68k".
+kernel.lds: ../$(subst ",,${LDSCRIPT}) Makefile | machine sys .deps
+	${CPP} -P -undef -nostdinc -I. ${PARAM} -MT $@ -MD -MF .deps/kernel.lds.dep $< -o $@
+
+unix.elf: kernel.lds
 
 startup.o: ../startup.S ${SYSTEM_DEP}
 	${COMPILE_S}

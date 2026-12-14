@@ -8,3 +8,4 @@ swapunix.c
 unix.bin
 unix.dis
 unix.nm
+kernel.lds

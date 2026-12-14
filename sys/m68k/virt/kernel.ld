@@ -1,29 +1,30 @@
 /*
- * Linker script for the RetroBSD m68k kernel on QEMU virt.
+ * Linker script for the RetroBSD m68k kernel on QEMU virt.  It goes
+ * through cpp with the build's options (D73), so the memory map comes
+ * from sys/m68k/machparam.h.
  *
  * QEMU loads the ELF image straight into RAM and jumps to the entry point, so
  * there is no ROM copy: text and data are linked and loaded where they run.
- * The kernel owns 0 to KERNEL_DATA_END (sys/m68k/machparam.h, D16):
+ * The kernel owns KERNEL_DATA_START to KERNEL_DATA_END (D16):
  *
- *      0x00000000      exception vector table (256 vectors, VBR = 0)
- *      0x00000400      kernel text, rodata, data, bss
- *      ...             free
- *      u0              u area of process 0 / swap buffer (USIZE)
- *      u               u area of the running process (USIZE)
- *      u_end           kernel stack top = KERNEL_DATA_END
+ *      KERNEL_DATA_START       exception vector table (256 vectors, VBR)
+ *      + 0x400                 kernel text, rodata, data, bss
+ *      ...                     free
+ *      u0                      u area of process 0 / swap buffer (USIZE)
+ *      u                       u area of the running process (USIZE)
+ *      u_end                   kernel stack top = KERNEL_DATA_END
  *
  * QEMU places its bootinfo records just after the highest loaded address,
  * that is right after _end, so startup must read them before using that space.
  */
+#include <machine/machparam.h>
+
 OUTPUT_FORMAT("elf32-m68k")
 OUTPUT_ARCH(m68k)
 ENTRY(_start)
 
-KERNEL_DATA_START = 0x00000000;
-KERNEL_DATA_END   = 0x00080000;
-USIZE             = 4096;
-USER_DATA_START   = KERNEL_DATA_END;            /* process 1 entry, startup.S */
-USER_DATA_END     = USER_DATA_START + 0x40000;  /* its user stack top */
+user_data_start = USER_DATA_START;      /* process 1 entry, startup.S */
+user_data_end   = USER_DATA_END;        /* its user stack top */
 
 u_end = KERNEL_DATA_END;
 u     = u_end - USIZE;

@@ -66,7 +66,7 @@ board_startup()
 
     read_bootinfo();
     if (physmem == 0)
-        physmem = USER_DATA_END;
+        physmem = USER_DATA_END - KERNEL_DATA_START;
 
     /*
      * Early setup for console devices.

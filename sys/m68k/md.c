@@ -2,7 +2,7 @@
  * Memory disk for swap (D41).
  *
  * md0 is the physical memory above the user window, from USER_DATA_END to
- * the end of RAM (physmem, from the bootinfo).  The strategy routine copies
+ * the end of the RAM the kernel runs from, KERNEL_DATA_START + physmem.  The strategy routine copies
  * with bcopy() and finishes the request at once, so swap I/O never waits.
  * Any byte count is accepted, as by vd: swap moves the u area and segments
  * of arbitrary size.  There is one unit and no partitions: minor 0 only.
@@ -16,6 +16,7 @@
 #include <machine/md.h>
 
 #define MD_START        USER_DATA_END
+#define MD_END          (KERNEL_DATA_START + physmem)
 
 static long mdkbytes;                   /* size in DEV_BSIZE blocks, 0 if none */
 
@@ -96,9 +97,9 @@ mdprobe(void *arg)
 {
     struct conf_device *config = arg;
 
-    if (config->dev_unit != 0 || physmem <= MD_START + DEV_BSIZE)
+    if (config->dev_unit != 0 || MD_END <= MD_START + DEV_BSIZE)
         return 0;
-    mdkbytes = (physmem - MD_START) >> DEV_BSHIFT;
+    mdkbytes = (MD_END - MD_START) >> DEV_BSHIFT;
     printf("md0: at %08x, %u kbytes\n", MD_START, (u_int) mdkbytes);
     return 1;
 }
