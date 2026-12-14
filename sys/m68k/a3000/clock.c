@@ -1,8 +1,7 @@
 /*
- * Clock for the Amiga 3000.  A stub for the board skeleton (M9): there
- * is no tick yet, so nothing that sleeps with a timeout wakes up.  The
- * "early polled console and clock" task replaces it with a CIA timer
- * through Paula's level 6 (or 2) interrupt.
+ * Clock for the Amiga 3000: CIA-B timer A in continuous mode is the hz
+ * tick, through Paula's EXTER at level 6 (board_intr()), as in NetBSD's
+ * amiga/dev/clock.c.  No RTC driver yet (M10).
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -10,17 +9,35 @@
 #include <sys/user.h>
 #include <sys/proc.h>
 #include <machine/frame.h>
+#include <machine/a3000/a3000.h>
 
 static volatile u_int ticks;            /* since clkstart(), for sc_msec() */
 
+/*
+ * Setup CIA-B timer A for `hz' timer interrupts per second.  The period
+ * is rounded to the nearest E clock count: 3547 on PAL, 0.003% slow.
+ */
 void
 clkstart()
 {
-    printf("clock: no tick yet on the A3000\n");
+    int s = splhigh();
+    u_int period = (eclock + HZ / 2) / HZ;
+
+    CIA(CIAB_BASE, CIA_CRA) &= CIA_CR_KEEP;
+    CIA(CIAB_BASE, CIA_ICR) = CIA_ICR_TA;
+    CIA(CIAB_BASE, CIA_TALO) = period - 1;
+    CIA(CIAB_BASE, CIA_TAHI) = (period - 1) >> 8;
+    CIA(CIAB_BASE, CIA_CRA) = (CIA(CIAB_BASE, CIA_CRA) & CIA_CR_KEEP) |
+        CIA_CR_LOAD | CIA_CR_START;
+    CIA(CIAB_BASE, CIA_ICR) = CIA_ICR_SETCLR | CIA_ICR_TA;
+    CUSTOM(INTENA) = SETCLR | INT_EXTER;
+    splx(s);
+    printf("clock: CIA-B timer A, %d Hz from %u Hz E clock\n", HZ, eclock);
 }
 
 /*
- * The tick, from board_intr() once a timer is set up.
+ * The tick, from board_intr() at level 6, which has read and cleared
+ * the CIA-B interrupt.  The timer reloads itself, so ticks do not drift.
  */
 void
 clockintr(struct trapframe *tf)
@@ -31,7 +48,7 @@ clockintr(struct trapframe *tf)
 
 /*
  * msec system call: milliseconds since the clock started, at tick
- * resolution.
+ * resolution.  Wraps after 2^32 ms, about 49.7 days.
  */
 void
 sc_msec()

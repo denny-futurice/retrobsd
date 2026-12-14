@@ -102,8 +102,33 @@
 #define CIA_CRA         14      /* control, timer A */
 #define CIA_CRB         15      /* control, timer B */
 
-/* ICR: write bit 7 set to enable the sources written as 1, clear to disable */
+/*
+ * ICR: write bit 7 set to enable the sources written as 1, clear to
+ * disable.  A read returns the pending sources, bit 7 set if any is
+ * enabled, and clears them all.
+ */
 #define CIA_ICR_SETCLR  0x80
+#define CIA_ICR_TA      0x01    /* timer A underflow */
+#define CIA_ICR_TB      0x02    /* timer B underflow */
 #define CIA_ICR_ALL     0x1f
+
+/*
+ * CRA and CRB.  The timers count the E clock (INMODE 0), set START and
+ * LOAD to load the latch and run; in one-shot mode the CIA clears
+ * START at the underflow.  Bits 6 and 7 select the serial port and TOD
+ * modes and are kept.
+ */
+#define CIA_CR_START    0x01
+#define CIA_CR_RUNMODE  0x08    /* one-shot */
+#define CIA_CR_LOAD     0x10    /* load the latch now (strobe) */
+#define CIA_CR_KEEP     0xc0
+
+/*
+ * The CIA timers count the E clock, a tenth of the CPU clock of the
+ * original Amigas: 709379 Hz on PAL, 715909 Hz on NTSC machines.
+ * loadbsd passes the frequency in d4 (D75); without it, PAL.
+ */
+#define ECLOCK_PAL      709379
+extern u_int eclock;
 
 #endif /* _MACHINE_A3000_H_ */

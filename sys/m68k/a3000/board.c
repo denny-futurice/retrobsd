@@ -2,8 +2,9 @@
  * Board code for the Amiga 3000 (D72, D73): interrupt masking and
  * dispatch through Paula, memory size, udelay(), halt and reset.
  *
- * A skeleton for the bring-up (M9): no source has a handler yet except
- * the serial receive interrupt.  The memory size comes from loadbsd.
+ * A skeleton for the bring-up (M9): the sources with a handler are the
+ * serial receive interrupt and the clock (CIA-B timer A).  The memory
+ * size and the E clock come from loadbsd.
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -19,10 +20,13 @@
 /*
  * The registers loadbsd started the kernel with, saved by startup.S:
  * d0-d7 then a0-a7.  d0 is the size of the fast RAM segment, a0 its
- * start (D75).
+ * start, d4 the E clock frequency (D75).
  */
 extern u_int bootregs[16];
 #define BOOT_FASTSIZE   0
+#define BOOT_ECLOCK     4
+
+u_int eclock = ECLOCK_PAL;      /* E clock frequency, Hz */
 
 /* Paula's sources at each CPU level, 1 to 6. */
 static const u_short level_sources[7] = {
@@ -59,6 +63,11 @@ board_startup()
     if (physmem == 0)
         physmem = A3000_FASTRAM_END - KERNEL_DATA_START;
 
+    /* For udelay() and the clock; a value far from PAL or NTSC is not one. */
+    eclock = bootregs[BOOT_ECLOCK];
+    if (eclock < 500000 || eclock > 1000000)
+        eclock = ECLOCK_PAL;
+
     /*
      * Early setup for console devices.
      */
@@ -84,17 +93,31 @@ board_identify()
  * Levels 1 to 6 are Paula's: run the handler of every source of the
  * level that is both enabled and requested.  A source without a handler
  * is disabled, so that it cannot interrupt again.  Level 7 is NMI.
+ *
+ * EXTER (level 6) is CIA-B: its ICR is read once, since the read clears
+ * every pending flag, and Paula's request is cleared after it, once the
+ * CIA has released the interrupt line.  Timer A (the clock) is the only
+ * CIA-B source enabled; the read also shows the flags of disabled
+ * sources, such as timer B from udelay(), which are ignored.
  */
 void
 board_intr(struct trapframe *tf, int level)
 {
     u_short pending;
+    u_char icr;
 
     if (level > 6) {
         printf("*** stray interrupt, level %d\n", level);
         return;
     }
     pending = CUSTOM(INTREQR) & CUSTOM(INTENAR) & level_sources[level];
+    if (pending & INT_EXTER) {
+        icr = CIA(CIAB_BASE, CIA_ICR) & CIA_ICR_ALL;
+        CUSTOM(INTREQ) = INT_EXTER;
+        pending &= ~INT_EXTER;
+        if (icr & CIA_ICR_TA)
+            clockintr(tf);
+    }
 #ifdef SER_ENABLED
     if (pending & INT_RBF) {
         serintr(0);
@@ -109,25 +132,32 @@ board_intr(struct trapframe *tf, int level)
 }
 
 /*
- * Microsecond delay routine.
- *
- * A busy loop until the clock task gives a timer to wait on: about
- * right for a 25 MHz 68030 running from its instruction cache, longer
- * with the cache off.
+ * Microsecond delay routine: CIA-B timer B in one-shot mode, polled
+ * through its START bit (reading the ICR would clear the clock's
+ * timer A flag).  At most 4 ms per run of the timer, which keeps
+ * usec * eclock below 2^32.  Rounded up, so never short; each run also
+ * costs a few E clock register accesses.
  */
-#define LOOPS_PER_USEC  4
+#define UDELAY_STEP     4000
 
 void
 udelay(u_int usec)
 {
-    u_int n;
+    u_int n, count;
 
     while (usec > 0) {
-        n = (usec > 1000000) ? 1000000 : usec;
+        n = (usec > UDELAY_STEP) ? UDELAY_STEP : usec;
         usec -= n;
-        n *= LOOPS_PER_USEC;
-        while (n-- > 0)
-            __asm__ volatile ("");
+        count = (n * eclock + 999999) / 1000000;
+        if (count == 0)
+            continue;
+        CIA(CIAB_BASE, CIA_CRB) &= CIA_CR_KEEP;
+        CIA(CIAB_BASE, CIA_TBLO) = count;
+        CIA(CIAB_BASE, CIA_TBHI) = count >> 8;
+        CIA(CIAB_BASE, CIA_CRB) = (CIA(CIAB_BASE, CIA_CRB) & CIA_CR_KEEP) |
+            CIA_CR_LOAD | CIA_CR_RUNMODE | CIA_CR_START;
+        while (CIA(CIAB_BASE, CIA_CRB) & CIA_CR_START)
+            continue;
     }
 }
 
