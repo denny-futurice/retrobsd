@@ -2147,3 +2147,29 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - `boot-a3000` runs WinUAE with `TZ=UTC` and checks the time read at
     boot against host time, and that `date -u` can set the year to 2030.
     The RP5C01 write is not tested: WinUAE ignores it.
+
+## D81: The A3000 test disk is `sdcard.img` as a raw SCSI hardfile
+- **Context:** the first step of the M10 SCSI task: the disk driver needs
+  a WinUAE disk with RetroBSD's MBR image on the A3000's built-in
+  controller (SDMAC and WD33C93, present with the A3000 preset's
+  `cs_mbdmac=1`), while AmigaOS keeps booting loadbsd from its own disk.
+  WinUAE adds a virtual RDB in front of a hardfile (`hardfile.cpp`,
+  `hdf_hd_open()`) only when it is given a geometry (surfaces and
+  sectors) and the first block is not `RDSK`; it unscrambles AdIDE or
+  byte-swapped disks only when block 0 starts with their magic.
+- **Decision:**
+  - `sdcard.img` is used unchanged: no conversion and no `make` target.
+    It is attached as
+    `hardfile2=rw,DH1:<image>,0,0,0,512,-128,,scsi1_a3000`, SCSI ID 1 on
+    the built-in WD33C93. Geometry 0,0,0 adds no virtual RDB, so the
+    drive is the image sector for sector; boot priority -128 keeps
+    AmigaOS on the `uae0` boot disk (DH0).
+  - The README's WinUAE example is not changed yet; it gains the line
+    when the driver uses the disk.
+- **Consequences:**
+  - `boot-a3000` copies `sdcard.img` (built by `make` or the `userland`
+    test) and attaches it, fails if it is missing, and checks WinUAE's
+    log for "Adding SCSI HD 'scsi_a3000' unit 1". Until the driver
+    exists, it checks only that the boot is unaffected.
+  - That the drive shows the image unshifted is confirmed only when the
+    driver reads the MBR in sector 0.

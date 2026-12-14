@@ -4,7 +4,10 @@
 ; 0x07000000: a3000mem_size is the motherboard fast RAM below 0x08000000
 ; (mbresmem_size would be the bank above it).  The kernel's console is
 ; Paula serial, here a TCP socket on 127.0.0.1 (D78): WinUAE waits for
-; uae/serial.py to connect before it starts.
+; uae/serial.py to connect before it starts.  A copy of sdcard.img is
+; SCSI ID 1 on the built-in WD33C93 (scsi1_a3000, D81): with geometry
+; 0,0,0 WinUAE adds no virtual RDB, so the drive is the image sector for
+; sector.  Boot priority -128 keeps AmigaOS booting from DH0.
 use_gui=no
 kickstart_rom_file=@ROM@
 chipset=ecs
@@ -24,4 +27,5 @@ cpu_cycle_exact=false
 cpu_threaded=false
 nr_floppies=0
 hardfile2=rw,DH0:@HDF@,0,0,0,512,0,,uae0
+hardfile2=rw,DH1:@SCSI@,0,0,0,512,-128,,scsi1_a3000
 unix.serial_port=TCP://127.0.0.1:@PORT@/wait

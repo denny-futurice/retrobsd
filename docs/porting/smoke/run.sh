@@ -152,6 +152,8 @@
 #                     Paula serial, runs boot-a3000.cmds (a sleep timed
 #                     against host time, stty speeds and an output burst
 #                     through the transmit interrupt, D79) and halts.
+#                     A copy of sdcard.img is SCSI ID 1 on the built-in
+#                     WD33C93, as a raw hardfile (D81).
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
 #
@@ -730,6 +732,10 @@ run_boot_a3000() {
     command -v python3 >/dev/null || { echo "SKIP $name: python3 not found"; return 0; }
     [ -f "$rom" ] || { echo "SKIP $name: no A3000 Kickstart in docs/roms"; return 0; }
     [ -f "$template" ] || { echo "SKIP $name: no docs/disks/loadbsd_template.hdf"; return 0; }
+    [ -f "$top/sdcard.img" ] || {
+        echo "FAIL $name: no sdcard.img for the SCSI disk, run make (or the userland test) first" >&2
+        return 1
+    }
     a3000=$top/sys/m68k/a3000-nommu
     log=$out/$name-build.log
     if ! make -C "$top" -j"$(nproc)" CROSS="$CROSS" a3000 >"$log" 2>&1; then
@@ -743,8 +749,9 @@ run_boot_a3000() {
         echo "FAIL $name: no boot disk, see $out/$name-disk.log" >&2
         return 1
     fi
-    sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@PORT@|$port|" \
-        "$here/uae/a3000-boot.uae" >"$out/$name.uae"
+    cp "$top/sdcard.img" "$out/$name-scsi.img"
+    sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@SCSI@|$out/$name-scsi.img|" \
+        -e "s|@PORT@|$port|" "$here/uae/a3000-boot.uae" >"$out/$name.uae"
     # WinUAE's RP5C01 reads the host's local time: make that UTC (D80).
     (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TZ=UTC \
@@ -760,6 +767,10 @@ run_boot_a3000() {
         tail -5 "$out/$name-console.txt" >&2
         return 1
     fi
+    grep -q "Adding SCSI HD 'scsi_a3000' unit 1" "$out/$name-uae.log" || {
+        echo "FAIL $name: WinUAE added no SCSI disk, see $out/$name-uae.log" >&2
+        return 1
+    }
     result=$(tr '\n' ' ' <"$out/$name-console.txt")
     case "$result" in
     *"Amiga 3000, 16384 kbytes of RAM at 07000000"*) ;;

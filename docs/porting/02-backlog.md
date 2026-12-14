@@ -966,15 +966,19 @@ console, clock and probing are per-board.
       run on QEMU
 - [ ] Disk driver for the A3000 SCSI controller (SDMAC and WD33C93), so
       root mounts from the disk image WinUAE attaches instead of the M9
-      RAM disk (`MD_ROOT` stays an option, D78). Find how to put `sdcard.img` into a UAE hardfile. Check
-      whether 2.11BSD upstream (the M8 reference submodule) has SCSI
-      support that RetroBSD removed and should be reintroduced, against a
-      SCSI layer from 4.4BSD or NetBSD (D52); keep the SCSI layer apart
-      from the controller driver, so other controllers can use it. Write
-      the WD33C93 driver to the 33C93A's behaviour, with the B-only
-      features off. Allow for DMA that reaches only part of memory, with
-      bounce buffers: a Zorro II controller (A2091/A590) reaches only the
-      first 16 MB, and other boards have the same kind of limit
+      RAM disk (`MD_ROOT` stays an option, D78):
+  - [x] Put `sdcard.img` into a UAE hardfile: a copy is SCSI ID 1 in
+        `boot-a3000` as a raw hardfile, without a virtual RDB (D81)
+  - [ ] Check whether 2.11BSD upstream (the M8 reference submodule) has
+        SCSI support that RetroBSD removed and should be reintroduced,
+        against a SCSI layer from 4.4BSD or NetBSD (D52)
+  - [ ] Keep the SCSI layer apart from the controller driver, so other
+        controllers can use it
+  - [ ] Write the WD33C93 driver to the 33C93A's behaviour, with the
+        B-only features off
+  - [ ] Allow for DMA that reaches only part of memory, with bounce
+        buffers: a Zorro II controller (A2091/A590) reaches only the first
+        16 MB, and other boards have the same kind of limit
 - [ ] Partitions on the A3000 disk (after the disk driver). First take
       the simple route: root and swap on a second, non-Amiga drive (or
       UAE hardfile) with the MBR partitions `sdcard.img` already has, so
