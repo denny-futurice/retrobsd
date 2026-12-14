@@ -31,7 +31,7 @@ if [ $build = 1 ]; then
     make -C "$top" -j"$(nproc 2>/dev/null || echo 2)"
 fi
 
-kernel=$top/sys/m68k/virt/unix.elf
+kernel=$top/sys/m68k/virt-nommu/unix.elf
 image=$top/sdcard.img
 [ -f "$kernel" ] || { echo "no kernel: $kernel" >&2; exit 1; }
 [ -f "$image" ] || { echo "no image: $image" >&2; exit 1; }

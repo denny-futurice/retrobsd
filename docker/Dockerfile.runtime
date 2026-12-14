@@ -41,7 +41,7 @@ RUN apt-get update \
     && find /usr/bin -name 'qemu-system-*' ! -name qemu-system-m68k -delete \
     && useradd --system --no-create-home retrobsd
 
-COPY --from=build /retrobsd/sys/m68k/virt/unix.elf /retrobsd/sdcard.img.gz /opt/retrobsd/
+COPY --from=build /retrobsd/sys/m68k/virt-nommu/unix.elf /retrobsd/sdcard.img.gz /opt/retrobsd/
 COPY docker/run.sh /usr/local/bin/retrobsd
 
 USER retrobsd
