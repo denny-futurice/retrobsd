@@ -234,3 +234,41 @@ longjmp:
         move.w  #0x2000, %sr
         rts
         .size   longjmp, . - longjmp
+
+/*
+ * int badaddr(caddr_t addr, int size): read size bytes (1, 2 or 4) at
+ * addr and return 1 if that gives a bus error, else 0.  For probing
+ * devices on boards whose bus errors on an access to nothing (D76).
+ * trap() resumes a kernel bus error at nofault, if set, with the frame
+ * cut to format 0 so that the access is not retried.
+ */
+        .globl  badaddr
+        .type   badaddr, @function
+badaddr:
+        move.l  4(%sp), %a0
+        move.l  8(%sp), %d0
+        move.l  #2f, nofault
+        cmp.l   #1, %d0
+        bne.s   3f
+        tst.b   (%a0)
+        bra.s   1f
+3:      cmp.l   #2, %d0
+        bne.s   4f
+        tst.w   (%a0)
+        bra.s   1f
+4:      tst.l   (%a0)
+1:      nop                             /* the access is done */
+        clr.l   nofault
+        moveq   #0, %d0
+        rts
+2:      clr.l   nofault
+        moveq   #1, %d0
+        rts
+        .size   badaddr, . - badaddr
+
+        .bss
+        .balign 4
+        .globl  nofault
+nofault:
+        .space  4                       /* badaddr() recovery point */
+        .text

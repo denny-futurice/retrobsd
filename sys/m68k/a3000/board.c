@@ -47,6 +47,9 @@ board_startup()
     CUSTOM(INTREQ) = INT_ALL;
     CUSTOM(INTENA) = SETCLR | INT_INTEN;
 
+    /* An access to nothing gives a bus error, for badaddr(). */
+    GARY_TOENB = GARY_TOENB_BERR;
+
     /*
      * The fast RAM segment loadbsd put the kernel at the start of; without
      * a size from it, up to the top of the motherboard RAM.
@@ -69,6 +72,12 @@ board_identify()
 {
     printf("cpu: MC68030, Amiga 3000, %u kbytes of RAM at %08x\n",
         physmem >> 10, KERNEL_DATA_START);
+
+    /* Chip RAM is at 0. */
+    if (badaddr((void *) GARY_NOTHING, 4) && ! badaddr((void *) 0, 4))
+        printf("gary: bus error on timeout\n");
+    else
+        printf("gary: no bus error on timeout\n");
 }
 
 /*

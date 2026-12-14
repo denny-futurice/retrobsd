@@ -204,9 +204,16 @@ void savefpu(void);
 void restorefpu(void);
 
 /*
- * Turn a user trap frame into format 0 for the exit path (trap.c).
+ * Turn a trap frame into format 0 for the exit path (trap.c).
  */
 void trimframe(struct trapframe *tf);
+
+/*
+ * Probe for a bus error (locore.S); nofault is where trap() resumes a
+ * kernel bus error, 0 when none is expected.
+ */
+int badaddr(void *addr, int size);
+extern unsigned nofault;
 
 #endif /* KERNEL */
 

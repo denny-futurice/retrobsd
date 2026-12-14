@@ -13,6 +13,15 @@
 #define A3000_FASTRAM_END       0x08000000
 
 /*
+ * Fat Gary: bit 7 of GARY_TOENB set makes a bus timeout (an access to
+ * nothing) a bus error instead of ending the cycle (D76).  Nothing is
+ * at GARY_NOTHING.
+ */
+#define GARY_TOENB              (*(volatile u_char *) 0xde0001)
+#define GARY_TOENB_BERR         0x80
+#define GARY_NOTHING            0xd00000
+
+/*
  * Custom chip registers, 16 bits wide.  The write registers for the
  * interrupt and DMA controls take SETCLR in bit 15: set, it sets the
  * other bits written as 1; clear, it clears them.

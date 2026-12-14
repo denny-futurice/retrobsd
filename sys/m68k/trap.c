@@ -144,7 +144,8 @@ dumpregs(struct trapframe *tf)
  * A user bus or address error is not restarted (D26).  Drop the format
  * A or B state so that rte resumes at tf_pc from a format 0 frame;
  * trapret in locore.S moves SR and PC up by tf_stackadj bytes.  sendsig
- * also trims any other format before entering a handler (D31).
+ * also trims any other format before entering a handler (D31), and a
+ * kernel bus error in badaddr() is not restarted either (D76).
  */
 void
 trimframe(struct trapframe *tf)
@@ -291,6 +292,13 @@ trap(struct trapframe *tf)
     if (! USERMODE(tf->tf_sr)) {
         if (ISINTR(vec)) {
             intr(tf, vec);
+            return;
+        }
+        if (vec == T_BUSERR && nofault) {
+            /* badaddr() probing: resume at its recovery point. */
+            trimframe(tf);
+            tf->tf_pc = nofault;
+            nofault = 0;
             return;
         }
         if (vec == T_TRACE &&

@@ -60,6 +60,22 @@ _start:
 1:      movem.l %d0-%d7/%a0-%a7, bootregs
 #endif
         lea     u_end, %sp              /* kernel stack at the top of u */
+#ifdef A3000
+        /*
+         * PMMU translation off, whatever the loader left: TC on the
+         * 68030, the transparent translation registers on both it and the
+         * 68EC030 (whose TT0/TT1 are its ACUs, and which has no TC).  A
+         * PMMU kernel turns translation on later.  QEMU has no pmove, so
+         * this is per board (D76).
+         */
+        clr.l   -(%sp)
+#ifdef M68030
+        pmove   (%sp), %tc
+#endif
+        pmove   (%sp), %tt0
+        pmove   (%sp), %tt1
+        addq.l  #4, %sp
+#endif
         lea     vectors, %a0
         movec   %a0, %vbr
         move.l  #0x0808, %d0            /* CACR: clear both caches, all off */
