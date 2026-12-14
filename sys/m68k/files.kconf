@@ -57,6 +57,7 @@ kernel/vm_swp.c                 standard
 # written (M2 onwards); only files that exist are listed.  The board's
 # own files are in <board>/files.kconf (D72).
 #
+m68k/clock_subr.c               standard
 m68k/cons.c                     standard
 m68k/devsw.c                    standard
 m68k/disklabel.c                optional vd

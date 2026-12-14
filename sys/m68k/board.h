@@ -1,8 +1,9 @@
 /*
  * Board interface (D72).  The common m68k code calls these; each board
  * implements them in sys/m68k/<board>/.  The clock entry points,
- * clkstart(), clockintr(), udelay(), sc_msec() and inittodr(), are also
- * the board's and are declared with the rest of the kernel.
+ * clkstart(), clockintr(), udelay(), sc_msec(), inittodr() and
+ * resettodr(), are also the board's and are declared with the rest of
+ * the kernel.
  */
 #ifndef _MACHINE_BOARD_H_
 #define _MACHINE_BOARD_H_

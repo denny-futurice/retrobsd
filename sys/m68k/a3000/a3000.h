@@ -22,6 +22,41 @@
 #define GARY_NOTHING            0xd00000
 
 /*
+ * Battery-backed clock, a Ricoh RP5C01 (RF5C01A): sixteen 4-bit
+ * registers in the low nibble of every fourth byte (NetBSD amiga/dev/
+ * rtc.h).  Registers 0 to 12 are BCD digits, low digit first; the
+ * mode in RTC_MODE selects bank 0, the time, or bank 1, the alarm with
+ * the 12/24 hour select and the leap year counter.  Clearing TIMER_EN
+ * holds the count so the digits read and write as one.
+ */
+#define RTC_BASE        0xdc0003
+#define RTC(r)          (*(volatile unsigned char*) (RTC_BASE + ((r) << 2)))
+
+#define RTC_SEC1        0       /* bank 0 */
+#define RTC_SEC10       1
+#define RTC_MIN1        2
+#define RTC_MIN10       3
+#define RTC_HOUR1       4
+#define RTC_HOUR10      5       /* bit 1 is PM in 12 hour mode */
+#define RTC_WDAY        6
+#define RTC_DAY1        7
+#define RTC_DAY10       8
+#define RTC_MON1        9
+#define RTC_MON10       10
+#define RTC_YEAR1       11
+#define RTC_YEAR10      12
+#define RTC_MODE        13
+#define RTC_TEST        14
+#define RTC_RESET       15
+
+#define RTC_24H         10      /* bank 1: bit 0 set for 24 hours */
+#define RTC_LEAP        11      /* bank 1: year % 4 */
+
+#define RTC_MODE_BANK1  0x01
+#define RTC_MODE_TIMER  0x08    /* TIMER_EN: the clock counts */
+#define RTC_HOUR10_PM   0x02
+
+/*
  * Custom chip registers, 16 bits wide.  The write registers for the
  * interrupt and DMA controls take SETCLR in bit 15: set, it sets the
  * other bits written as 1; clear, it clears them.

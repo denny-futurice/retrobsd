@@ -3,4 +3,5 @@
 #
 m68k/a3000/board.c              standard
 m68k/a3000/clock.c              standard
+m68k/a3000/rtc.c                standard
 m68k/a3000/ser.c                optional ser

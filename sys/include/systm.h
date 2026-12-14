@@ -184,9 +184,11 @@ void coutinit (void);
 
 /*
  * Set the time of day from the hardware clock, or from base (the root
- * filesystem time) if the clock is behind it.  Machine dependent.
+ * filesystem time) if the clock is behind it; write it back to the
+ * clock when it is set.  Machine dependent.
  */
 void inittodr (time_t base);
+void resettodr (void);
 
 /*
  * Syscalls.

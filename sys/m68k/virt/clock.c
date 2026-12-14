@@ -114,3 +114,22 @@ inittodr(time_t base)
     if (! ok)
         printf("WARNING: RTC behind file system time -- CHECK AND RESET THE DATE!\n");
 }
+
+/*
+ * Write the time of day to RTC 2: the high word, then the low.
+ */
+void
+resettodr()
+{
+    unsigned long long ns;
+    int s;
+
+    if (time.tv_sec < 0)
+        return;
+    s = splhigh();
+    ns = (unsigned long long) (u_int) time.tv_sec * 1000000000 +
+        (u_int) time.tv_usec * 1000;
+    RTC(VIRT_RTC_TOD, GF_RTC_TIME_HIGH) = ns >> 32;
+    RTC(VIRT_RTC_TOD, GF_RTC_TIME_LOW) = ns;
+    splx(s);
+}

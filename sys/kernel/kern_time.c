@@ -44,12 +44,7 @@ setthetime (struct timeval *tv)
     time = *tv;
     lbolt = time.tv_usec / usechz;
     splx(s);
-#ifdef  notyet
-    /*
-     * if you have a time of day board, use it here
-     */
     resettodr();
-#endif
 }
 
 /*

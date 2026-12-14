@@ -1,7 +1,7 @@
 /*
  * Clock for the Amiga 3000: CIA-B timer A in continuous mode is the hz
  * tick, through Paula's EXTER at level 6 (board_intr()), as in NetBSD's
- * amiga/dev/clock.c.  No RTC driver yet (M10).
+ * amiga/dev/clock.c.  The time of day is in rtc.c.
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -54,15 +54,4 @@ void
 sc_msec()
 {
     u.u_rval = ticks * (1000 / HZ);
-}
-
-/*
- * Set the time of day.  No RTC driver yet: take the root filesystem time.
- */
-void
-inittodr(time_t base)
-{
-    time.tv_sec = base;
-    time.tv_usec = 0;
-    lbolt = 0;
 }
