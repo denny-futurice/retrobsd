@@ -14,6 +14,10 @@
  *      u0                      u area of process 0 / swap buffer (USIZE)
  *      u                       u area of the running process (USIZE)
  *      u_end                   kernel stack top = KERNEL_DATA_END
+ *
+ * With option MD_ROOT (D78) a root filesystem image follows, linked at
+ * USER_DATA_END, above the user window, in a segment of its own: loadbsd
+ * copies it into place with the kernel, and md1 uses it there.
  */
 #include <machine/machparam.h>
 
@@ -33,6 +37,9 @@ PHDRS
   vectors PT_LOAD FLAGS (6);    /* RW: handlers may be installed at run time */
   text    PT_LOAD FLAGS (5);    /* RX */
   data    PT_LOAD FLAGS (6);    /* RW */
+#ifdef MD_ROOT
+  mdroot  PT_LOAD FLAGS (6);    /* RW: the root filesystem, md1 */
+#endif
 }
 
 SECTIONS
@@ -75,6 +82,15 @@ SECTIONS
   }
   __bss_end = .;
   _end = .;
+
+#ifdef MD_ROOT
+  .mdroot USER_DATA_END :
+  {
+    mdroot_start = .;
+    KEEP (*(.mdroot))
+    mdroot_end = .;
+  } :mdroot
+#endif
 
   ASSERT (SIZEOF (.vectors) == 0x400, "vector table overflows 0x400")
   ASSERT (_end <= u0, "kernel does not fit below the u areas")

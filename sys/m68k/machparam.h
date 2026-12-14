@@ -81,7 +81,8 @@
  * QEMU virt has RAM from 0.  The A3000's motherboard fast RAM fills down
  * from 0x07FFFFFF (Ramsey); 0x07000000 is 16 MB, WinUAE's mbresmem_size=16.
  * A Config may set it with options "KERNEL_DATA_START=...".  Userland is
- * linked for virt until it is built per board.
+ * built per board too (D78): src/elf32-m68k.ld includes this file, and
+ * the A3000 userland is built with -DA3000 in a board tree (make a3000).
  *
  * The linker scripts include this file through cpp (D73): keep the part
  * outside KERNEL to preprocessor lines.

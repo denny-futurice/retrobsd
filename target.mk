@@ -1,4 +1,13 @@
 MACHINE     = m68k
+
+# The board the programs are linked for (D78): no-MMU programs run at the
+# board's fixed USER_DATA_START (machparam.h).  A board tree made by
+# tools/boardtree.sh sets it in board.mk; the source tree builds for virt.
+-include $(TOPSRC)/board.mk
+BOARD       ?= virt
+BOARD_DEFS_virt   =
+BOARD_DEFS_a3000  = -DA3000
+BOARD_DEFS  = $(BOARD_DEFS_$(BOARD))
 DESTDIR     ?= $(TOPSRC)
 RELEASE     = 0.0
 BUILD       = $(shell git rev-list HEAD --count)
@@ -11,7 +20,8 @@ CROSS       ?= m68k-linux-gnu-
 CC		= $(CROSS)gcc -mcpu=68030 -m68881 -std=gnu99 -ffreestanding \
                   -fno-pic -fno-pie -fno-stack-protector \
                   -fomit-frame-pointer -I$(TOPSRC)/include \
-                  -U__linux__ -U__linux -U__gnu_linux__ -Ulinux
+                  -U__linux__ -U__linux -U__gnu_linux__ -Ulinux $(BOARD_DEFS)
+CPP		= $(CROSS)cpp
 LD		= $(CROSS)ld -m m68kelf
 AR		= $(CROSS)ar
 RANLIB          = $(CROSS)ranlib
@@ -30,7 +40,7 @@ ELF2AOUT	= $(TOPSRC)/tools/elf2aout/elf2aout
 
 CFLAGS		= -Os -nostdinc
 
-LDFLAGS		= --nmagic -T$(TOPSRC)/src/elf32-m68k.ld $(TOPSRC)/src/crt0.o -L$(TOPSRC)/src
+LDFLAGS		= --nmagic -T$(TOPSRC)/src/elf32-m68k.lds $(TOPSRC)/src/crt0.o -L$(TOPSRC)/src
 LIBS		= -lc
 
 # Catch all warnings

@@ -2,7 +2,10 @@
  * Linker script for RetroBSD m68k user programs.
  *
  * There is no MMU: every program is linked at the fixed USER_DATA_START address
- * from sys/m68k/machparam.h (D16).  tools/elf2aout turns the ELF into an OMAGIC
+ * from sys/m68k/machparam.h (D16), which depends on the board (D73, D78).
+ * src/Makefile runs this file through cpp with the board's flags from
+ * target.mk to elf32-m68k.lds, which the programs link with.
+ * tools/elf2aout turns the ELF into an OMAGIC
  * a.out, and the kernel (exec_aout.c) reads text and data in one piece to
  * USER_DATA_START, so text, data and bss must be contiguous and in that order.
  * The stack grows down from USER_DATA_END.
@@ -11,8 +14,10 @@ OUTPUT_FORMAT("elf32-m68k")
 OUTPUT_ARCH(m68k)
 ENTRY(_start)
 
-USER_DATA_START = 0x00080000;
-USER_DATA_END   = 0x000c0000;
+#include <machine/machparam.h>
+
+user_data_start = USER_DATA_START;
+user_data_end   = USER_DATA_END;
 
 PHDRS
 {
@@ -22,7 +27,7 @@ PHDRS
 
 SECTIONS
 {
-  . = USER_DATA_START;
+  . = user_data_start;
 
   .text :
   {
@@ -58,7 +63,7 @@ SECTIONS
   _end = .;
   PROVIDE (end = .);
 
-  ASSERT (_end <= USER_DATA_END, "program does not fit in the user region")
+  ASSERT (_end <= user_data_end, "program does not fit in the user region")
 
   /* Stabs and DWARF debugging sections, kept for gdb; elf2aout ignores them. */
   .stab          0 : { *(.stab) }

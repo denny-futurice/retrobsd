@@ -73,10 +73,30 @@ SYSTEM_LD_TAIL  += ; $(OBJCOPY) --strip-all \
                   $@ kernel.img
 endif
 
+# Option MD_ROOT (D78): the kernel carries a root filesystem image for
+# md1, from MDROOT (by default the one "make a3000" builds at the top).
+ifneq ($(filter -DMD_ROOT,$(PARAM)),)
+all:
+
+MDROOT          ?= ../../../build/a3000/root.img
+SYSTEM_OBJ      += mdroot.o
+
+# mdroot.path records MDROOT, so that another image path relinks too.
+$(shell echo '$(MDROOT)' | cmp -s - mdroot.path 2>/dev/null || echo '$(MDROOT)' >mdroot.path)
+
+mdroot.o: $(MDROOT) mdroot.path
+	$(OBJCOPY) -I binary -O elf32-m68k -B m68k \
+	    --rename-section .data=.mdroot,alloc,load,data,contents $(MDROOT) $@
+
+$(MDROOT):
+	@echo "$@: no root image for MD_ROOT; run \"make a3000\" at the top, or set MDROOT" >&2
+	@false
+endif
+
 %LOAD
 
 clean:
-	rm -rf *.elf *.o *.nm *.dis *.bin kernel.lds kernel.img
+	rm -rf *.elf *.o *.nm *.dis *.bin kernel.lds kernel.img mdroot.path
 
 clean-all: clean
 	rm -f *.h ioconf.c swap*.c vers.c machine sys .deps

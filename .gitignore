@@ -53,3 +53,8 @@ compile_commands.json
 /docs/disks/*.hdf
 /docs/disks/*.rdb
 /docs/disks/*~
+
+# Board trees (tools/boardtree.sh) and the generated userland linker script
+/build/
+src/elf32-m68k.lds
+sys/m68k/*/mdroot.path

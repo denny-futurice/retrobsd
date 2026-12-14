@@ -35,6 +35,7 @@ dir /u
 #   0     11  vd1c  Partition 3
 #   0     12  vd1d  Partition 4
 #   1     0   md0   Memory disk above the user window, for swap (D41)
+#   1     8   md1   Root image embedded in the kernel, MD_ROOT (D78)
 #   4     64  swap  Virtual swap device, mapped to real swap partition
 #   4     0   swap0 Virtual i/o area, allocated from swap space
 #   4     1   swap1 Virtual i/o area, allocated from swap space
@@ -73,6 +74,9 @@ minor 12
 bdev /dev/md0
 major 1             # Memory disk for swap (D41)
 minor 0
+bdev /dev/md1
+major 1             # Root image embedded in the kernel, MD_ROOT (D78)
+minor 8
 bdev /dev/swap
 major 4             # Virtual swap device, mapped to real swap partition
 minor 64

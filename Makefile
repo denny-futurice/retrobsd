@@ -65,6 +65,23 @@ sdcard.img:	$(FSUTIL) rootfs.manifest userfs.manifest
 # uncomment the following line.
 #		$(FSUTIL) --new --partition=3 --manifest=userfs.manifest $@ u
 
+# The Amiga 3000 (D78).  No-MMU userland is linked at the board's user
+# window, so the A3000 gets its own userland build, in a board tree under
+# build/a3000 (tools/boardtree.sh), and a smaller root image, root.img,
+# which the a3000-nommu kernel embeds (MD_ROOT).  The boot image is
+# sys/m68k/a3000-nommu/kernel.img.
+A3000_TREE      = build/a3000
+A3000_FS_KBYTES = 8192
+
+.PHONY: a3000
+a3000: tools
+		sh tools/boardtree.sh a3000 $(A3000_TREE)
+		$(MAKE) -C $(A3000_TREE)/src
+		$(MAKE) -C $(A3000_TREE)/src install
+		rm -f $(A3000_TREE)/root.img
+		$(FSUTIL) --new --size=$(A3000_FS_KBYTES) --manifest=$(A3000_TREE)/rootfs.manifest $(A3000_TREE)/root.img $(A3000_TREE)
+		$(MAKE) -C sys/m68k/a3000-nommu MDROOT=$(TOPSRC)/$(A3000_TREE)/root.img
+
 $(FSUTIL):
 		cd tools/fsutil; $(MAKE)
 
@@ -76,6 +93,7 @@ clean:
 		for dir in tools src sys/m68k/virt-nommu sys/m68k/virt-pmmu sys/m68k/a3000-nommu sys/m68k/a3000-030; do $(MAKE) -C $$dir -k clean; done
 
 cleanall:       clean
+		rm -rf build
 		rm -f bin/* sbin/* libexec/*
 		rm -f games/[a-k]* games/[m-z]* share/man/cat*/*
 		rm -f games/lib/adventure.dat games/lib/cfscores
