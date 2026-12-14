@@ -234,6 +234,26 @@ instructions), `rte` format errors or the 68030 PMMU (`pmove` raises a
 line F trap). Code for these is written against the Motorola manuals and
 tested with hand-built frames; real validation is M11, on the platform chosen in M7 (D25, D49).
 
+## Running the A3000 kernel on WinUAE
+
+The A3000 kernel is started from AmigaOS by NetBSD's `loadbsd` (D75). The A3000 builds also
+write `kernel.img`, the kernel moved to address 0 as loadbsd wants it. Put it on a copy of the
+template boot disk, whose `S:Startup-Sequence` runs `C:LoadBSD sys:kernel.img`:
+
+```shell
+make -C sys/m68k/a3000-nommu -j$(nproc)
+tools/mkbootdisk.sh sys/m68k/a3000-nommu/kernel.img /tmp/a3000.hdf
+```
+
+`mkbootdisk.sh` needs `xdftool` (amitools) and copies `docs/disks/loadbsd_template.hdf`; the
+template itself is never changed. Boot the copy as an A3000 with the A3000 Kickstart 3.1 and 16
+MB of motherboard fast RAM: `docs/porting/smoke/uae/a3000-boot.uae` is such a configuration,
+with `@ROM@`, `@HDF@` and `@SERIAL@` to fill in. The fast RAM must be `a3000mem_size=16`, at
+`0x07000000` where the kernel is linked; `mbresmem_size` puts it at `0x08000000`, and the kernel
+then stops at its first instruction. The console is Paula serial, at 9600 baud. The
+`boot-a3000` smoke test does all this and is skipped without `winuae`, `xdftool`, the ROM in
+`docs/roms` or the template.
+
 ## Debugging the kernel with GDB
 
 Build with debug info. `DEBUG` on the command line does the same as regenerating the board

@@ -40,7 +40,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`). The `uae-*` tests
   check the 68030 behaviour QEMU lacks on a headless WinUAE, each test built as the Kickstart ROM,
   reporting on the serial port and quitting through uaelib `ExitEmu`; they are skipped without
-  `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub.
+  `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub. `boot-a3000` boots the
+  A3000 kernel through AmigaOS and loadbsd on WinUAE (D75); it also needs `xdftool` and the local
+  A3000 Kickstart and template disk in `docs/roms` and `docs/disks`.
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
   clangd parse for m68k against the tree's headers only (see docs/porting/README.md). Keep them in
   step with the build flags.
@@ -112,6 +114,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   `PMMU_68030`, checked in `sys/include/vmmodel.h` (D68, D69); `sys/m68k/virt-pmmu/` is a
   build-only PMMU configuration whose `pmap.c` is a stub until M12. The kernel builds and boots
   (`make -C sys/m68k/virt-nommu`), with root on `vd0a` and swap on the memory disk `md0` (D41);
+  the A3000 builds also write `kernel.img` (vaddr 0), which loadbsd starts from a copy of the
+  template disk made by `tools/mkbootdisk.sh`, never the template itself (D75);
   `elf2aout` converts big-endian m68k ELF (D39); `src/crt0.o`, `src/libc.a` and `src/libm.a` build
   (D42, the string routines are NetBSD's; FP fixes in D44, where `double` results may keep
   the 68881's extended precision, so tests store them to `volatile`). The top-level `make` builds the

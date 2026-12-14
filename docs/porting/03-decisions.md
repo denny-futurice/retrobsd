@@ -1888,3 +1888,54 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   at `0x07000400` and that `ser.c` is linked in. Nothing runs them yet.
   The A3000 headers are installed under `/include/machine/a3000` with
   the virt ones.
+- **Amended by D75:** the entry point moved to `0x07000404` for loadbsd's
+  version word, and `physmem` comes from loadbsd.
+
+## D75: The A3000 kernel is started by NetBSD's loadbsd from a template disk
+
+- **Context:** the M9 kernel-loader task. The A3000 boots from ROM into
+  AmigaOS, so the kernel needs a loader run from there. The user provides
+  `docs/disks/loadbsd_template.hdf` (local, gitignored): a 12 MB RDB
+  disk image with one bootable FFS partition holding AmigaOS and NetBSD's
+  `loadbsd` 3.3 (`sys/arch/amiga/stand/loadbsd/loadbsd.c` 1.38,
+  `startit.s`; BSD licence), whose `S:Startup-Sequence` runs
+  `C:LoadBSD sys:kernel.img`.
+- **Decision:**
+  - The loader is that `loadbsd`, unchanged and not built here: no hunk
+    executable has to be made with our toolchain. No NetBSD code is
+    copied into the tree; the kernel only follows loadbsd's interface.
+  - loadbsd loads an ELF's segments at their `p_vaddr` plus the start of
+    the fast RAM segment it picks, then copies the image there and jumps
+    to the entry. A3000 builds (`-DA3000` in `PARAM`) therefore also
+    write `kernel.img`: `unix.elf` without symbols, moved down by the
+    address of `vectors` (`KERNEL_DATA_START`) so its segments start at
+    vaddr 0 and the entry is `0x404`. The rule is in `Makefile.kconf`,
+    after the link.
+  - `startup.S` (A3000 only) puts loadbsd's kernel interface version
+    before `_start`: the words 0 and 3 (version 3, the fast RAM load).
+    `_start` moves to `0x07000404`.
+  - The kernel stays linked for `0x07000000` and is not relocatable.
+    `startup.S` compares `_start`'s run address (PC-relative) with its
+    link address and stops the CPU if they differ, before any absolute
+    reference. loadbsd takes the largest fast segment, so the machine's
+    only fast RAM must be the A3000 motherboard bank below `0x08000000`
+    (WinUAE `a3000mem_size`; `mbresmem_size` is the bank above it).
+  - `startup.S` saves the registers loadbsd passes, `d0`-`d7` then
+    `a0`-`a7`, in `bootregs` (`.data`, so that clearing BSS keeps them):
+    `d0` the fast segment's size, `a0` its start, `d1` the chip RAM size,
+    `d3` the Amiga flags, `d4` the E clock frequency, `d5` the CPU and
+    machine id, `d7` `boothowto`, `a4` the end of symbols. A3000
+    `board_startup()` takes `physmem` from `d0`. The AutoConfig devices
+    and the memory list loadbsd stores after `_end` are not read yet.
+  - `tools/mkbootdisk.sh kernel.img out.hdf [template]` copies the
+    template (default `docs/disks/loadbsd_template.hdf`) to `out.hdf` and
+    writes the kernel to its root as `kernel.img` with amitools'
+    `xdftool`. It never writes the template.
+- **Consequences:** the `boot-a3000` smoke test builds `a3000-nommu`,
+  makes the boot disk and boots it on WinUAE as an A3000 with the A3000
+  Kickstart 3.1 (`docs/roms`, local) and 16 MB at `0x07000000`
+  (`uae/a3000-boot.uae`). AmigaOS runs loadbsd, and the kernel prints on
+  Paula serial up to the root filesystem panic in about 10 s. It is
+  skipped without `winuae`, `xdftool`, the ROM or the template. Other
+  Amiga boards use the same loader; their kernels need the same version
+  word and a link address at the start of the fast RAM loadbsd picks.

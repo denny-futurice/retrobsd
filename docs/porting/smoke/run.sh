@@ -82,7 +82,7 @@
 #                 with the PMMU model's stub pmap.c in place of vm_nommu.c
 #        kernel-a3000  build only: the a3000-nommu configuration (D73)
 #                 builds, linked in the A3000 fast RAM at 0x07000000 with
-#                 the Paula serial console
+#                 the Paula serial console and loadbsd's version word
 #        kernel-a3000-pmmu  build only: the a3000-030 configuration builds,
 #                 with the PMMU model's stub pmap.c
 #        rootfs   the kernel mounts an fsutil image as root on vd0a, runs
@@ -140,6 +140,12 @@
 #        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
 #        uae-fmterr   RTE of an unknown frame format: format error
 #        uae-serial   the harness alone: ROM start, serial result, ExitEmu
+#        boot-a3000   the a3000-nommu kernel, on a copy of the loadbsd
+#                     template disk (tools/mkbootdisk.sh), boots from AmigaOS
+#                     through loadbsd under WinUAE to the root filesystem
+#                     panic, with its fast RAM size from loadbsd (D75).
+#                     Needs the A3000 Kickstart 3.1 and the template in
+#                     docs/roms and docs/disks, and xdftool.
 #
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
 # machdep tests add sys/m68k/machdep.c, the virt board's board.c and
@@ -189,7 +195,7 @@ expected() {
     sigframe|sigreturn|sigfpu|sigfault|uentry|icode|ttyrx|ttyrxopen|intrnest|\
     consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes) echo "$1 ok" ;;
     halt) echo "halted" ;;
-    kernel) echo "panic: No root filesystem found!" ;;
+    kernel|boot-a3000) echo "panic: No root filesystem found!" ;;
     rootfs) echo "rootfs ok: end of /etc/motd" ;;
     swap|mdswap) echo "swap ok" ;;
     libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem|libexecargs) echo "$1 ok" ;;
@@ -270,15 +276,15 @@ run_kernel_pmmu() {
     fi
 }
 
-# kernel-a3000: the A3000 kernel builds (M9); nothing runs it until the
-# loader.  Its entry point is in the fast RAM (D73) and the Paula serial
-# driver is the console.
+# kernel-a3000: the A3000 kernel builds (M9).  Its entry point is in the
+# fast RAM (D73), after the loadbsd version word (D75), and the Paula
+# serial driver is the console.
 run_kernel_a3000() {
     a3000=$top/sys/m68k/a3000-nommu
     build_kernel kernel-a3000 "$a3000" || return 1
     start=$(${CROSS}nm "$a3000/unix.elf" | awk '$3 == "_start" { print $1 }')
-    if [ "$start" != 07000400 ]; then
-        echo "FAIL kernel-a3000: _start at '$start', not 07000400" >&2
+    if [ "$start" != 07000404 ]; then
+        echo "FAIL kernel-a3000: _start at '$start', not 07000404" >&2
         return 1
     fi
     if ! ${CROSS}nm "$a3000/unix.elf" | grep -q ' T serputc$'; then
@@ -688,6 +694,47 @@ run_uae() {
     check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
 }
 
+# boot-a3000: AmigaOS runs loadbsd from the boot disk, and the kernel
+# prints on Paula serial up to the root filesystem panic and "halted".
+# WinUAE does not stop by itself: stop it once "halted" is on the serial
+# port, or after the time limit.
+run_boot_a3000() {
+    name=boot-a3000
+    rom="$top/docs/roms/Kickstart 3.1 (40.055) (A3000) (Commodore) (1993).rom"
+    template=$top/docs/disks/loadbsd_template.hdf
+    command -v winuae >/dev/null || { echo "SKIP $name: winuae not found"; return 0; }
+    command -v xdftool >/dev/null || { echo "SKIP $name: xdftool not found"; return 0; }
+    [ -f "$rom" ] || { echo "SKIP $name: no A3000 Kickstart in docs/roms"; return 0; }
+    [ -f "$template" ] || { echo "SKIP $name: no docs/disks/loadbsd_template.hdf"; return 0; }
+    a3000=$top/sys/m68k/a3000-nommu
+    build_kernel $name "$a3000" || return 1
+    hdf=$out/$name.hdf serial=$out/$name-serial.txt
+    rm -f "$serial"
+    if ! "$top/tools/mkbootdisk.sh" "$a3000/kernel.img" "$hdf" >"$out/$name-disk.log" 2>&1; then
+        echo "FAIL $name: no boot disk, see $out/$name-disk.log" >&2
+        return 1
+    fi
+    sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@SERIAL@|$serial|" \
+        "$here/uae/a3000-boot.uae" >"$out/$name.uae"
+    (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
+        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
+        timeout -s INT -k 5 60 winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
+    uae=$!
+    i=0
+    while [ $i -lt 60 ] && ! grep -q halted "$serial" 2>/dev/null; do
+        sleep 1
+        i=$((i + 1))
+    done
+    kill -INT $uae 2>/dev/null || true
+    wait $uae 2>/dev/null || true
+    result=$(tr -d '\r' <"$serial" 2>/dev/null | tr '\n' ' ')
+    case "$result" in
+    *"Amiga 3000, 16384 kbytes of RAM at 07000000"*) ;;
+    *) echo "FAIL $name: no A3000 cpu line with 16 MB from loadbsd: '$result'" >&2; return 1 ;;
+    esac
+    check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
+}
+
 run_test() {
     name=$1
     case $name in uae-*) run_uae $name; return ;; esac
@@ -695,6 +742,7 @@ run_test() {
     [ "$name" = kernel-pmmu ] && { run_kernel_pmmu; return; }
     [ "$name" = kernel-a3000 ] && { run_kernel_a3000; return; }
     [ "$name" = kernel-a3000-pmmu ] && { run_kernel_a3000_pmmu; return; }
+    [ "$name" = boot-a3000 ] && { run_boot_a3000; return; }
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
     [ "$name" = rootfs ] && { run_rootfs; return; }
@@ -801,7 +849,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial boot-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

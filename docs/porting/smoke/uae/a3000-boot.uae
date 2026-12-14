@@ -1,0 +1,26 @@
+; WinUAE boot of the A3000 kernel (D75): the A3000 Kickstart starts
+; AmigaOS from a copy of docs/disks/loadbsd_template.hdf, whose
+; Startup-Sequence runs loadbsd on kernel.img.  The kernel is linked at
+; 0x07000000: a3000mem_size is the motherboard fast RAM below 0x08000000
+; (mbresmem_size would be the bank above it).  The serial port is written
+; to a file; the kernel's console is Paula serial.
+use_gui=no
+kickstart_rom_file=@ROM@
+chipset=ecs
+chipset_compatible=A3000
+fatgary=0
+ramsey=15
+chipmem_size=4
+fastmem_size=0
+a3000mem_size=16
+cpu_model=68030
+fpu_model=68881
+fpu_softfloat=true
+mmu_model=68030
+cpu_compatible=true
+cpu_24bit_addressing=false
+cpu_cycle_exact=false
+cpu_threaded=false
+nr_floppies=0
+hardfile2=rw,DH0:@HDF@,0,0,0,512,0,,uae0
+unix.serial_port=@SERIAL@

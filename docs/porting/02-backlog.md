@@ -895,7 +895,7 @@ console, clock and probing are per-board.
       builds `a3000-nommu` and `a3000-030` are checked by the
       `kernel-a3000` and `kernel-a3000-pmmu` smoke tests; userland is
       still linked for virt
-- [ ] Kernel loader: the A3000 boots from ROM into AmigaOS, so the kernel
+- [x] Kernel loader: the A3000 boots from ROM into AmigaOS, so the kernel
       is started by a loader program run from there (an AmigaOS
       executable). It reads the kernel from a file, finds the board's
       memory and machine type, takes over the machine (OS interrupts and
@@ -910,7 +910,12 @@ console, clock and probing are per-board.
       conversion, or another toolchain for the loader only); the hunk
       constants are in the developer CD's `dos/doshunks.h`. Keep the kernel's
       boot-parameter entry per-board, since each loader passes different
-      information
+      information. Done: loadbsd 3.3 unchanged, from a copy of the template
+      disk made by `tools/mkbootdisk.sh`; A3000 builds write `kernel.img`
+      (vaddr 0), `startup.S` has the version word, checks the run address
+      and saves loadbsd's registers, `physmem` comes from `d0`; checked by
+      the `boot-a3000` smoke test on WinUAE (D75). The AutoConfig and
+      memory lists loadbsd leaves after `_end` are not read yet
 - [ ] Put the CPU in a known state in `startup.S`, whatever the boot
       firmware left: interrupts masked, VBR set, caches off (D34) and PMMU
       translation off (`TC`, `TT0`, `TT1`). Also put Fat Gary's bus
