@@ -76,8 +76,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
 - **Code layout (D13, D14, D54):** m68k code goes in `sys/m68k/`, `sys/m68k/<machine>/` and
   `src/libc/m68k/`. The MIPS native tools kept for M17 (`src/cmd/{as,ld,cc,smlrc,...}`,
   `include/smallc`, `share/examples/{smallc,asm}`) are left alone until then.
-- **Reference and copied code (D52):** 4.4BSD (hp300, luna68k) and NetBSD are valid references;
-  NetBSD code may be copied to fill in an implementation, keeping its copyright notice and naming
+- **Reference and copied code (D52, D82):** 4.4BSD (hp300, luna68k) and NetBSD are valid
+  references; NetBSD and 4.4BSD-Lite2 code may be copied to fill in an implementation, keeping its copyright notice and naming
   the source file. Always tell the user when implementation code is transferred: source, file,
   version, what was changed and the licence.
 - **No Linux sources (D60):** for hardware and drivers, use NetBSD (and 4.4BSD) as the reference,

@@ -1247,6 +1247,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     checked and a decision of its own.
 - **Consequences:** copied code stays traceable to its origin, and the
   user can review each transfer and its licence when it happens.
+- **Amended by D82:** 4.4BSD-Lite2 code may be copied too, under the same
+  rules.
 
 ## D53: Assess bringing TCP/IP back (new M16)
 
@@ -2173,3 +2175,38 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     exists, it checks only that the boot is unaffected.
   - That the drive shows the image unshifted is confirmed only when the
     driver reads the MBR in sector 0.
+
+## D82: SCSI layer copied from 4.4BSD-Lite2 `sys/dev/scsi`
+- **Context:** the second step of the M10 SCSI task: is there SCSI code
+  in 2.11BSD to bring back, and which SCSI layer to use. The
+  2.11BSD tree (`docs/BSD2.11`) has none: its disk drivers (`pdpuba/`:
+  `ra` for MSCP, `xp`, `rk`, `rl`, `si` for the SI 9500) talk to disk
+  controllers, and on a PDP-11 a SCSI disk sits behind an MSCP adapter
+  that handles SCSI in its firmware. Only `DTYPE_SCSI` in `disklabel.h`
+  remains. NetBSD's `dev/scsipi` is about 200 KB of source and needs
+  kernel threads, mutexes, autoconf(9), bus_dma and pools. 4.4BSD-Lite2's
+  hp300 `scsi.c`/`sd.c` is tied to HP's SPC chip. 4.4BSD-Lite2's
+  `sys/dev/scsi` (Torek, LBL, for the sparc) is about 40 KB with its
+  disk driver and has the split M10 asks for: an `hbadriver` (polled
+  `hd_icmd`, queued `hd_start`, `hd_reset`) and a `unitdriver`, with
+  helpers for TEST UNIT READY, REQUEST SENSE and INQUIRY.
+- **Decision:**
+  - **Copying 4.4BSD-Lite2 code is allowed**, under D52's rules (notices
+    kept, the source file named, the user told at each transfer; amends
+    D52). Its files are copyright the Regents of the University of
+    California, whose 1999 rescission removes the advertising clause, as
+    NetBSD did for the same files.
+  - **The SCSI layer is 4.4BSD-Lite2's `sys/dev/scsi`**, in
+    `sys/m68k/scsi/`, apart from any controller driver: `scsi.h` and
+    `scsivar.h` copied (`__P` and types adapted), `scsi_subr.c` copied
+    with 4.4BSD's autoconf (`struct device`, `config_found`) replaced by
+    a static probe of the targets. Its `sd.c` is built on 4.4BSD's disk
+    framework and `readdisklabel()`, so the disk driver is rewritten as
+    a 2.11BSD block and character driver that uses
+    `sys/m68k/disklabel.c` (D36) for the MBR.
+  - **The A3000 controller driver** (SDMAC and WD33C93) uses NetBSD's
+    `amiga/dev/sbic.c`, `sbicreg.h` and `ahsc.c` as reference; parts may
+    be copied under D52. It starts polled, without disconnect and
+    reselect, and then moves to interrupt-driven DMA.
+- **Consequences:** the definitions and probe code come from a tested
+  source. The disk driver and the WD33C93 driver are this port's work.

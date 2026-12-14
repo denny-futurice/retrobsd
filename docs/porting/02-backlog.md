@@ -969,11 +969,14 @@ console, clock and probing are per-board.
       RAM disk (`MD_ROOT` stays an option, D78):
   - [x] Put `sdcard.img` into a UAE hardfile: a copy is SCSI ID 1 in
         `boot-a3000` as a raw hardfile, without a virtual RDB (D81)
-  - [ ] Check whether 2.11BSD upstream (the M8 reference submodule) has
+  - [x] Check whether 2.11BSD upstream (the M8 reference submodule) has
         SCSI support that RetroBSD removed and should be reintroduced,
-        against a SCSI layer from 4.4BSD or NetBSD (D52)
+        against a SCSI layer from 4.4BSD or NetBSD (D52): it has none;
+        the layer comes from 4.4BSD-Lite2's `sys/dev/scsi` (D82)
   - [ ] Keep the SCSI layer apart from the controller driver, so other
-        controllers can use it
+        controllers can use it: `sys/m68k/scsi/`, 4.4BSD-Lite2's
+        `scsi.h`, `scsivar.h` and `scsi_subr.c` adapted, and a 2.11BSD
+        disk driver over `disklabel.c` (D82)
   - [ ] Write the WD33C93 driver to the 33C93A's behaviour, with the
         B-only features off
   - [ ] Allow for DMA that reaches only part of memory, with bounce
