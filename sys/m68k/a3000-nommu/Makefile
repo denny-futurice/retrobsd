@@ -158,7 +158,8 @@ sys:
 
 # The linker script goes through cpp with the build's options, for the
 # memory map in machparam.h (D73).  -undef keeps cpp from expanding "m68k".
-kernel.lds: ../$(subst ",,${LDSCRIPT}) Makefile | machine sys .deps
+# SYSTEM_DEP orders it after ioconf.c, whose kconfig run ends in make clean.
+kernel.lds: ../$(subst ",,${LDSCRIPT}) ${SYSTEM_DEP}
 	${CPP} -P -undef -nostdinc -I. ${PARAM} -MT $@ -MD -MF .deps/kernel.lds.dep $< -o $@
 
 unix.elf: kernel.lds
