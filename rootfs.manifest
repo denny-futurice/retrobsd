@@ -526,6 +526,7 @@ filemode 0664
 dir /include
 dir /include/arpa
 dir /include/machine
+dir /include/machine/a3000
 dir /include/machine/virt
 dir /include/readline
 dir /include/sys
@@ -543,6 +544,8 @@ file /include/grp.h
 file /include/kmem.h
 file /include/lastlog.h
 file /include/limits.h
+file /include/machine/a3000/a3000.h
+file /include/machine/a3000/ser.h
 file /include/machine/asm.h
 file /include/machine/cpu.h
 file /include/machine/debug.h

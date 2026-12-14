@@ -33,6 +33,9 @@
 #ifdef VD_ENABLED
 #   include <machine/virt/vd.h>
 #endif
+#ifdef SER_ENABLED
+#   include <machine/a3000/ser.h>
+#endif
 #ifdef MD_ENABLED
 #   include <machine/md.h>
 #endif
@@ -157,14 +160,18 @@ const struct cdevsw cdevsw[] = {
     NOCDEV
 #endif
 },
-{   /* 6 - serial tty: Goldfish TTY */
+{   /* 6 - serial tty: Goldfish TTY or Amiga Paula serial */
 #if UART_MAJOR != 6
 #   error Wrong UART_MAJOR value!
 #endif
-#ifdef GFTTY_ENABLED
+#if defined(GFTTY_ENABLED)
     gfttyopen,      gfttyclose,     gfttyread,      gfttywrite,
     gfttyioctl,     nulldev,        gfttyttys,      gfttyselect,
     nostrategy,     gfttygetc,      gfttyputc,
+#elif defined(SER_ENABLED)
+    seropen,        serclose,       serread,        serwrite,
+    serioctl,       nulldev,        serttys,        serselect,
+    nostrategy,     sergetc,        serputc,
 #else
     NOCDEV
 #endif

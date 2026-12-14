@@ -1,0 +1,15 @@
+Amiga 3000 (WinUAE first, D63), Motorola 68030 with 68881/68882 FPU.
+
+The board's sources (D72): board.c (interrupt masking and dispatch through
+Paula, memory size, udelay, halt and reset), clock.c (a stub until the CIA
+timer), the Paula serial driver ser.c (polled output, the console), the
+register header a3000.h, files.kconf (read by kconfig after ../files.kconf)
+and the kernel linker script kernel.ld, which the build runs through cpp to
+kernel.lds for the memory map in machparam.h (D73).  The kernel and the
+no-MMU user window are in the motherboard fast RAM, from 0x07000000.
+
+The kernels are built in ../a3000-nommu (no MMU, the bring-up target) and
+../a3000-030 (the 68030 PMMU memory model), each with a Config and the
+Makefile generated from it by kconfig (D69).  Neither boots yet: a loader,
+the clock and a root filesystem are still to come (docs/porting/02-backlog.md,
+M9).

@@ -1,0 +1,36 @@
+#
+# Amiga 3000, Motorola 68030, PMMU memory model
+# =============================================
+# WinUAE, A3000 configuration (see docs/porting/).  Build only until the
+# loader, the clock and a root filesystem exist (M9).
+#
+# To build the kernel, use:
+#   cd sys/m68k/a3000-030
+#   ../../../tools/kconfig/kconfig Config
+#   make clean
+#   make
+#
+architecture    "m68k"
+cpu             "M68030"                    # Processor variant
+board           "A3000"                     # Board type, sources in ../a3000
+ldscript        "a3000/kernel.ld"           # Linker script
+
+# No disk driver yet: the root is a placeholder on the memory disk until
+# the RAM-disk root task (M9).  Swap on the memory disk md0, the fast RAM
+# above the user window (D41).
+config          unix    root on md0
+                        swap on md0
+
+# Paula serial port, the console (9600 baud)
+device          ser0
+
+# Memory disk for swap (D41)
+device          md0
+
+# Memory model (D68): the 68030 PMMU.  Build-only: the model is a stub
+# until M12.
+options         "PMMU_68030"
+
+# Console options
+options         "CONS_MAJOR=UART_MAJOR"     # Paula serial
+options         "CONS_MINOR=0"              # /dev/tty0

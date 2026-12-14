@@ -1,0 +1,6 @@
+#
+# Amiga 3000 (D72): read by kconfig after ../files.kconf.
+#
+m68k/a3000/board.c              standard
+m68k/a3000/clock.c              standard
+m68k/a3000/ser.c                optional ser
