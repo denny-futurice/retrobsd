@@ -131,7 +131,7 @@ connect to the serial port, which WinUAE waits for before it starts:
 ```shell
 sed -e "s|@ROM@|$PWD/kick31-a3000.rom|" -e "s|@HDF@|$PWD/a3000.hdf|" -e "s|@PORT@|5555|" \
     docs/porting/smoke/uae/a3000-boot.uae >a3000.uae
-winuae -f a3000.uae &
+TZ=UTC winuae -f a3000.uae &
 socat -,raw,echo=0,escape=0x1d tcp:127.0.0.1:5555
 ```
 
@@ -139,6 +139,12 @@ socat -,raw,echo=0,escape=0x1d tcp:127.0.0.1:5555
 itself. Ctrl-] quits `socat`. `nc 127.0.0.1 5555` also works, but sends a line at a time. Avoid
 `telnet`: the port is a plain socket, not a telnet server, so telnet echoes every character a
 second time and sends its option negotiation to the guest as input.
+
+Keep WinUAE's CPU emulation speed at "Approximate A500/A1200 or cycle-exact" (`cpu_speed=real`,
+the default). With "Fastest possible" (`cpu_speed=max`), emulated time runs faster than real
+time while the CPU is idle, so the kernel's clock gains time and `sleep` returns early. The
+kernel reads the battery-backed clock at boot as UTC; WinUAE's clock gives the host's local time,
+so start WinUAE with `TZ=UTC` (as `boot-a3000` does) for `date` to match.
 
 The system boots to the login prompt; log in as `root` with an empty password and halt with
 `sync; halt`. Changes made in the guest are lost, because the root filesystem is in memory.
