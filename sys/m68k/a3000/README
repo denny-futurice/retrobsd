@@ -3,8 +3,9 @@ Amiga 3000 (WinUAE first, D63), Motorola 68030 with 68881/68882 FPU.
 The board's sources (D72): board.c (interrupt masking and dispatch through
 Paula, memory size, Fat Gary's bus error for badaddr() probing (D76),
 udelay on CIA-B timer B, halt and reset), clock.c (the tick from CIA-B
-timer A at level 6, D77), the Paula serial driver ser.c (polled output, the console), the
-register header a3000.h, files.kconf (read by kconfig after ../files.kconf)
+timer A at level 6, D77), the Paula serial driver ser.c (the tty on the
+transmit and receive interrupts, a polled console, D79), the register
+header a3000.h, files.kconf (read by kconfig after ../files.kconf)
 and the kernel linker script kernel.ld, which the build runs through cpp to
 kernel.lds for the memory map in machparam.h (D73).  The kernel and the
 no-MMU user window are in the motherboard fast RAM, from 0x07000000.

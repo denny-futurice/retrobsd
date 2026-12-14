@@ -7,3 +7,13 @@ sleep 5
 echo root `df / | sed -n 2p | awk '{ print $1 }'`
 echo update `ps ax | grep -c '[u]pdate'`
 echo fpu `echo '3 4' | awk '{ print sqrt($1 * $1 + $2 * $2) }'`
+# Paula speeds (D79): a speed it can do is set, one it cannot is refused.
+# stty reads its standard output, so it is the tty, not a pipe; sh's
+# echo -n ends each word with a space.
+stty 38400
+echo -n speed; stty speed
+stty 75
+echo -n still; stty speed
+# Transmit interrupt (D79): a burst well past the output queue's high water.
+# This awk reads its input even after a BEGIN-only program.
+awk 'BEGIN { for (i = 1; i <= 300; i++) printf "line %d of 300\n", i }' </dev/null

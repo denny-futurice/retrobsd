@@ -148,7 +148,8 @@
 #                     nothing at 0xd00000 through Fat Gary's bus error (D76)
 #                     and the CIA clock (D77).  uae/serial.py logs in on
 #                     Paula serial, runs boot-a3000.cmds (a sleep timed
-#                     against host time, among others) and halts.
+#                     against host time, stty speeds and an output burst
+#                     through the transmit interrupt, D79) and halts.
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
 #

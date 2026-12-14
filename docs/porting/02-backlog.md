@@ -948,9 +948,13 @@ console, clock and probing are per-board.
       in over WinUAE's TCP serial port and runs commands at the shell
 
 ## M10: Board hardware support
-- [ ] Hardware serial ports: an interrupt-driven TTY driver for the
+- [x] Hardware serial ports: an interrupt-driven TTY driver for the
       Paula UART, usable as the console and for logins, with `etc/ttys`
-      and `etc/MAKEDEV` entries
+      and `etc/MAKEDEV` entries.
+      Done (D79): `ser.c` sends from the transmit interrupt and receives
+      from the receive interrupt, sets the speed from the tty (150 to
+      115200 baud, 8N1) and keeps a polled console; `etc/MAKEDEV` has
+      `tty0`. `boot-a3000` checks `stty` speeds and an output burst
 - [ ] Battery-backed real-time clock: read the RF5C01/RP5C01 for the
       time of day at boot (`inittodr`, as RTC 2 on `virt`, D27) and write
       it when the time is set (`settimeofday`, `date`), after NetBSD's

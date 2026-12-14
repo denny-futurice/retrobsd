@@ -1893,6 +1893,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   the virt ones.
 - **Amended by D75:** the entry point moved to `0x07000404` for loadbsd's
   version word, and `physmem` comes from loadbsd.
+- **Amended by D79:** the tty's output uses the transmit interrupt and its
+  speed is set from the tty; only the console stays polled.
 
 ## D75: The A3000 kernel is started by NetBSD's loadbsd from a template disk
 
@@ -2066,3 +2068,45 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - A full A3000 userland build is a second build of all of `src/`.
     `MD_ROOT` stays optional: root moves to the disk with the M10 SCSI
     driver.
+
+## D79: Interrupt-driven Paula serial on the A3000
+
+- **Context:** the first M10 task. `ser.c` (D74) took input from the
+  receive interrupt but sent output by polling, a whole output queue at a
+  time, and ran at a fixed 9600 baud. Paula has a one-byte buffer each
+  way, no FIFO and no parity.
+- **Decision:**
+  - **Transmit interrupt (TBE, level 1).** `serstart()` sends one byte
+    and sets `TS_BUSY`; `serxint()`, from `board_intr()`, clears the
+    request, and if the buffer is empty clears `TS_BUSY` and starts the
+    next byte, as 2.11BSD's `dz.c` and the PIC32 `uart.c` did. Both
+    interrupts are enabled by the first open. A process now sleeps on the
+    output queue above its high water mark and is woken by
+    `ttyowake()`.
+  - **The console stays polled** (`serputc()`, `sergetc()`), so that it
+    works before interrupts and in a panic. `serputc()` runs at
+    `spltty` so that the interrupt cannot fill the buffer between its
+    wait and its write. When the console holds the buffer, `serstart()`
+    sends nothing but still sets `TS_BUSY`: the console's byte raises
+    TBE too, and `serxint()` sends only when `SERDATR` shows the buffer
+    empty.
+  - **Speed.** `serparam()` sets `SERPER` from `t_ospeed`, with the
+    colour clock as five times loadbsd's E clock (D75), so PAL and NTSC
+    are both right; on open and after `TIOCSETP`/`TIOCSETN`. Paula has
+    one speed for both directions: `serioctl()` refuses (`EINVAL`)
+    different input and output speeds and speeds outside 150 to 115200
+    baud (B0, B50 and B75 need a `SERPER` above 15 bits). Always 8 data
+    bits, no parity, one stop bit.
+  - Receive overruns are counted (`seroverruns`) only. No modem lines
+    (DTR, RTS, CD, CTS on CIA-B) or hardware flow control: WinUAE's TCP
+    serial port has none.
+  - `etc/MAKEDEV` (still PIC32's, D45) gains a `tty0` case (c 6 0);
+    `etc/ttys` already has `tty0`, off since it is the console.
+- **Consequences:**
+  - `boot-a3000` sets 38400 baud with `stty`, checks that `stty 75` is
+    refused, and prints a 300-line burst through the transmit interrupt
+    and the output queue's sleep and wakeup. WinUAE's TCP serial port
+    ignores the speed.
+  - Found on the way, not bugs: this `awk` reads its standard input even
+    for a program with only a `BEGIN` block, so at a terminal it waits
+    for input; `sh`'s `echo -n` ends each word with a space.

@@ -3,3 +3,6 @@ host m68k m68k
 root /dev/md1
 update 1
 fpu 5
+speed 38400
+still 38400
+line 300 of 300
