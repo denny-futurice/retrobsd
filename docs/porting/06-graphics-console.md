@@ -359,6 +359,99 @@ emulator", as in 4.4BSD hp300 and NetBSD amiga).
   value cannot select files, so the options name the struct and every
   listed font is linked (D87).
 
+- **How the pieces connect,** on the A3000 as built in tasks 1-5. Solid
+  arrows are output, dashed arrows keyboard input. Everything in
+  `cons/` and `vterm/` is shared; a board supplies a `struct itedisplay`,
+  a keyboard that calls `itekbd_key()`, and the setup in its `board.c`,
+  so an Atari backend would replace the Amiga box and draw everything
+  with `planar.c` (E4, E5). The scroll of the whole screen moves no
+  pixels: the bitmap is a ring and `amifb` rewrites the copper list set
+  not shown, then switches to it.
+
+```mermaid
+flowchart TD
+    subgraph User["User space"]
+        getty["getty / login / sh<br/>TERM=amigaterm-color"]
+        dmesg["dmesg"]
+    end
+
+    subgraph MI["Machine-independent kernel"]
+        printf["printf / log"]
+        msgbuf["msgbuf<br/>subr_log.c"]
+        tty["tty layer<br/>tty.c, line discipline"]
+    end
+
+    subgraph Cons["sys/m68k: console switch"]
+        cons["cons.c<br/>/dev/console, cnputc<br/>CONS_MAJOR = ITE_MAJOR"]
+        uart["a3000/ser.c<br/>Paula serial, /dev/tty0"]
+    end
+
+    subgraph ITE["sys/m68k/cons: board-independent terminal (D86)"]
+        ite["ite.c<br/>/dev/ttye0, itestart, iteputc<br/>vterm callbacks to display ops"]
+        vterm["libvterm<br/>sys/m68k/vterm<br/>parser, state, keyboard"]
+        itekbd["itekbd.c<br/>modifiers, dead keys, repeat"]
+        kmap["kmap_us.c<br/>struct kmap"]
+        fonts["fonts<br/>font8x8 / spleen8x16"]
+        itedisp{{"struct itedisplay<br/>init, putc, copyrows, eraserows,<br/>copycols, erasecols, scroll,<br/>cursor, setcolor, bell, sync"}}
+        planar["planar.c<br/>CPU bitplane rendering"]
+    end
+
+    subgraph Amiga["sys/m68k/amiga: Amiga backend"]
+        amifb["amifb.c<br/>amifb_display, modes,<br/>ring buffer, amifb_vbl"]
+        amiblit["amiblit.c<br/>glyph blits, line copy/erase"]
+        chipmem["chipmem.c<br/>chip RAM allocator"]
+        amikbd["amikbd.c<br/>CIA-A serial, handshake"]
+    end
+
+    subgraph HW["Hardware (chip RAM and custom chips)"]
+        glyphs[("glyph cache")]
+        bitmap[("bitplanes<br/>640x512, 4 planes")]
+        copper["Copper lists<br/>double set, COP1LC switch"]
+        blitter["Blitter"]
+        denise["Display"]
+        ciaa["CIA-A SDR<br/>keyboard"]
+    end
+
+    board["a3000/board.c<br/>itecninit, amikbd_cninit,<br/>interrupt dispatch, d7 boothowto"]
+
+    getty -- "write" --> tty
+    printf --> cons
+    printf --> msgbuf
+    msgbuf -- "/dev/klog" --> dmesg
+    cons -- "cdevsw ITE_MAJOR" --> ite
+    cons -. "cons_uartcopy (loadbsd -v)" .-> uart
+    tty -- "itestart" --> ite
+    ite -- "vterm_input_write" --> vterm
+    vterm -- "state callbacks" --> ite
+    ite --> itedisp
+    fonts --> ite
+    itedisp -- "implemented by" --> amifb
+    amifb -- "blits" --> amiblit
+    amifb -- "column ops, cursor" --> planar
+    amifb --> chipmem
+    chipmem --> glyphs
+    chipmem --> bitmap
+    chipmem --> copper
+    amiblit --> blitter
+    blitter -- "glyph cache to screen" --> bitmap
+    glyphs --> blitter
+    planar --> bitmap
+    amifb -- "scroll: rewrite unseen set" --> copper
+    copper -- "bitplane pointers" --> denise
+    bitmap --> denise
+
+    ciaa -. "level 2 interrupt" .-> board
+    board -. "amikbdintr" .-> amikbd
+    amikbd -. "itekbd_key(code, up)" .-> itekbd
+    kmap -.-> itekbd
+    itekbd -. "ite_char / ite_key" .-> ite
+    ite -. "vterm_keyboard_*" .-> vterm
+    vterm -. "output callback, ite_input" .-> tty
+    tty -. "read" .-> getty
+
+    board -- "attach at boot" --> ite
+```
+
 ### E2 Device and console
 - `ite` is a tty driver with character major 7. That slot is unused,
   left over from PIC32 USB serial (`UARTUSB_MAJOR`), and becomes
