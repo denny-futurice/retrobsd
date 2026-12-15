@@ -14,15 +14,21 @@
 
 /*
  * Attach a display, in mode "mode" of its list, with a font; returns 0 or
- * an error.  The keyboard's console input, cngetc(), comes from pollc,
- * which returns a character or -1; NULL until there is a keyboard.
+ * an error.  The keyboard's console input, cngetc(), runs poll, which
+ * gives a pending key, if any, to itekbd_key(); NULL until there is a
+ * keyboard.
  */
 int ite_attach(const struct itedisplay *disp, int mode, const struct itefont *font);
 int itecninit(const struct itedisplay *disp, int mode);
-void ite_attach_kbd(int (*pollc)(void));
+void ite_attach_kbd(void (*poll)(void));
 
 /* Input from the keyboard to the tty, a byte at a time. */
 void ite_input(int c);
+
+/* From itekbd.c: characters, other keys, whether keys may repeat. */
+void ite_char(int c, int meta);
+void ite_key(int key, int mod);
+int ite_canrepeat(void);
 
 int iteopen(dev_t dev, int flag, int mode);
 int iteclose(dev_t dev, int flag, int mode);

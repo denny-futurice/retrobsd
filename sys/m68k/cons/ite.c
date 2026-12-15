@@ -4,8 +4,11 @@
  * Output to the tty, and console output, goes through libvterm's state
  * layer (sys/m68k/vterm), whose callbacks draw on the display backend in
  * character cells (struct itedisplay in ite.h).  The backend is attached
- * by the board with ite_attach(); keyboard input comes from ite_input()
- * and, for the console, the poll routine from ite_attach_kbd().
+ * by the board with ite_attach().  Keyboard input comes from itekbd.c
+ * (D89) as characters, ite_char(), and keys, ite_key(), which libvterm
+ * turns into the sequences of the terminal's modes; for the console,
+ * cngetc() runs the keyboard driver's poll routine, from
+ * ite_attach_kbd().
  *
  * Character set (06-graphics-console.md, E3): libvterm runs in UTF-8
  * mode.  Output bytes 0xa0-0xff are Latin-1 and are passed to it as
@@ -37,7 +40,7 @@ struct tty itettys[NITE];
 static struct ite {
     const struct itedisplay *disp;
     const struct itefont *font;
-    int (*pollc)(void);
+    void (*kbdpoll)(void);
     int mode, depth, rows, cols;
     VTerm *vt;
     VTermState *vts;
@@ -50,6 +53,9 @@ static struct ite {
     /* Output that came while busy. */
     int busy, npend;
     unsigned char pend[128];
+    /* Input while cngetc() waits: for it, not for the tty. */
+    int polling, nkbq;
+    unsigned char kbq[16];
 } ite;
 
 /*
@@ -519,19 +525,57 @@ itecninit(const struct itedisplay *disp, int mode)
 }
 
 void
-ite_attach_kbd(int (*pollc)(void))
+ite_attach_kbd(void (*poll)(void))
 {
-    ite.pollc = pollc;
+    ite.kbdpoll = poll;
 }
 
-/* A byte typed, or a reply: input to the tty once it is open. */
+/*
+ * A byte typed, or a reply: input to the tty once it is open, or to
+ * cngetc() while it waits.
+ */
 void
 ite_input(int c)
 {
     struct tty *tp = &itettys[0];
 
-    if (tp->t_state & TS_ISOPEN)
+    if (ite.polling) {
+        if (ite.nkbq < sizeof(ite.kbq))
+            ite.kbq[ite.nkbq++] = c;
+    } else if (tp->t_state & TS_ISOPEN)
         ttyinput(c, tp);
+}
+
+/*
+ * A character typed, Latin-1, with Meta as an ESC before it.  The tty
+ * is 7-bit unless it passes 8 bits (PASS8): then the bell instead.
+ */
+void
+ite_char(int c, int meta)
+{
+    if (c >= 0x80 && ! (itettys[0].t_flags & PASS8)) {
+        if (ite.disp && ite.disp->bell)
+            ite.disp->bell();
+        return;
+    }
+    if (meta)
+        ite_input('\033');
+    ite_input(c);
+}
+
+/* Any other key, a VTermKey, as the terminal's modes send it. */
+void
+ite_key(int key, int mod)
+{
+    if (ite.vt)
+        vterm_keyboard_key(ite.vt, key, mod);
+}
+
+/* Whether keys repeat: input to the open tty, not to cngetc(). */
+int
+ite_canrepeat()
+{
+    return (itettys[0].t_state & TS_ISOPEN) && ! ite.polling;
 }
 
 int
@@ -640,12 +684,19 @@ iteputc(dev_t dev, char c)
 char
 itegetc(dev_t dev)
 {
-    int c;
+    int c, s;
 
-    if (! ite.pollc)
+    if (! ite.kbdpoll)
         return 0;
-    while ((c = ite.pollc()) < 0)
-        continue;
+    s = spltty();
+    ite.polling++;
+    while (ite.nkbq == 0)
+        ite.kbdpoll();
+    c = ite.kbq[0];
+    ite.nkbq--;
+    bcopy(ite.kbq + 1, ite.kbq, ite.nkbq);
+    ite.polling--;
+    splx(s);
     return c;
 }
 

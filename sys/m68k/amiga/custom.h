@@ -171,6 +171,7 @@
 #define CIA_TAHI        5
 #define CIA_TBLO        6       /* timer B */
 #define CIA_TBHI        7
+#define CIA_SDR         12      /* serial data: the keyboard on CIA-A */
 #define CIA_ICR         13      /* interrupt control: read clears it */
 #define CIA_CRA         14      /* control, timer A */
 #define CIA_CRB         15      /* control, timer B */
@@ -183,6 +184,7 @@
 #define CIA_ICR_SETCLR  0x80
 #define CIA_ICR_TA      0x01    /* timer A underflow */
 #define CIA_ICR_TB      0x02    /* timer B underflow */
+#define CIA_ICR_SP      0x08    /* serial port: a byte in, or out */
 #define CIA_ICR_ALL     0x1f
 
 /*
@@ -194,6 +196,7 @@
 #define CIA_CR_START    0x01
 #define CIA_CR_RUNMODE  0x08    /* one-shot */
 #define CIA_CR_LOAD     0x10    /* load the latch now (strobe) */
+#define CIA_CRA_SPMODE  0x40    /* CRA: serial port output (CIA-A: KDAT low) */
 #define CIA_CR_KEEP     0xc0
 
 /*

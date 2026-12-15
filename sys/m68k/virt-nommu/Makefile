@@ -61,7 +61,7 @@ COMPILE_S       = ${CC} -c ${DEFS} $<
 # which sys/m68k/vterm/shim provides for the kernel.  Its own sources
 # give false -Wmaybe-uninitialized warnings at -O.
 VTERM_OBJS      = vterm.o parser.o state.o pen.o encoding.o keyboard.o unicode.o
-${VTERM_OBJS} vterm_kern.o ite.o: CFLAGS += -I$S/m68k/vterm/shim -I$S/m68k/vterm/include
+${VTERM_OBJS} vterm_kern.o ite.o itekbd.o kmap_us.o: CFLAGS += -I$S/m68k/vterm/shim -I$S/m68k/vterm/include
 ${VTERM_OBJS}: CFLAGS += -Wno-maybe-uninitialized
 
 OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \

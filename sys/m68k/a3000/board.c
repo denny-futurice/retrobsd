@@ -28,6 +28,9 @@
 #   include <machine/cons/itedisp.h>
 int itecninit(const struct itedisplay *disp, int mode);
 #endif
+#ifdef AMIKBD_ENABLED
+#   include <machine/amiga/amikbd.h>
+#endif
 
 /*
  * The registers loadbsd started the kernel with, saved by startup.S:
@@ -107,6 +110,9 @@ board_startup()
 #if defined(ITE_ENABLED) && defined(AMIFB_ENABLED)
     itecninit(&amifb_display, amifb_mode(ITE_LACE, ITE_DEPTH));
 #endif
+#if defined(ITE_ENABLED) && defined(AMIKBD_ENABLED)
+    amikbd_cninit();
+#endif
 }
 
 void
@@ -169,14 +175,24 @@ board_intr(struct trapframe *tf, int level)
         pending &= ~INT_VERTB;
     }
 #endif
-#ifdef AHSC_ENABLED
+#if defined(AMIKBD_ENABLED) || defined(AHSC_ENABLED)
     /*
-     * PORTS (level 2) is INT2: the SDMAC.  The request is cleared after
-     * the handler, once the SDMAC has let go of the line; it also stays
-     * set from the commands polled with the CPU at a higher level.
+     * PORTS (level 2) is INT2: CIA-A, whose only source enabled is the
+     * keyboard's serial port, and the SDMAC.  The ICR is read once, as
+     * for CIA-B.  The request is cleared after the handlers, once both
+     * have let go of the line; it also stays set from the SCSI commands
+     * polled, and the keys taken by cngetc(), with the CPU at a higher
+     * level.
      */
     if (pending & INT_PORTS) {
+#ifdef AMIKBD_ENABLED
+        icr = CIA(CIAA_BASE, CIA_ICR);
+        if (icr & CIA_ICR_SP)
+            amikbdintr();
+#endif
+#ifdef AHSC_ENABLED
         ahscintr();
+#endif
         CUSTOM(INTREQ) = INT_PORTS;
         pending &= ~INT_PORTS;
     }
