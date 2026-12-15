@@ -82,6 +82,12 @@
 #        itevterm ite.c over libvterm (D86) on a fake display: drawing,
 #                 scrolling, colours, DEC graphics, Latin-1 and C1 input,
 #                 replies as typed input, three screen sizes
+#        itekbd   itekbd.c and the US keymap through ite.c (D89): shift,
+#                 caps, ctrl, Alt Latin-1 only with PASS8, dead keys,
+#                 cursor keys in both modes, keypad, function keys, Meta
+#                 as ESC, cngetc() input kept from the tty
+#        itekbdrep itekbd.c's key repeat, timeout() stubbed: delay, rate,
+#                 stopped by release or another key, not by modifiers
 #        mdio     md.c: the memory disk spans the RAM above the user window,
 #                 copies any byte count both ways at once, and keeps its
 #                 bounds (D41)
@@ -169,6 +175,9 @@
 #                     copy and erase operations on two bitmaps must leave
 #                     them equal, at depths 1 and 4, both fonts,
 #                     interleaved and separate planes (D88)
+#        uae-kbd      the keyboard protocol (amikbd.c) on WinUAE's keyboard,
+#                     polled, keys typed through its GDB stub: decoding,
+#                     the handshake, Caps Lock; needs gdb-multiarch (D89)
 #        boot-a3000   "make a3000" (D78): the a3000-nommu kernel, on a
 #                     copy of the loadbsd template disk (tools/mkbootdisk.sh), boots from AmigaOS
 #                     through loadbsd under WinUAE to multi-user, with its
@@ -232,7 +241,7 @@ expected() {
     hello) echo "hello m68030" ;;
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
-    bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio|itevterm) echo "$1 ok" ;;
+    bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio|itevterm|itekbd|itekbdrep) echo "$1 ok" ;;
     ktrap) echo "panic: kernel trap" ;;
     uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
@@ -743,15 +752,19 @@ uae_port=${UAE_GDB_PORT:-23456}
 run_uae() {
     name=$1 src=${1#uae-}
     command -v winuae >/dev/null || { echo "SKIP $name: winuae not found"; return 0; }
+    # uae-kbd types through WinUAE's GDB stub (D89).
+    [ "$src" = kbd ] && [ -z "$UAE_DEBUG" ] && ! command -v gdb-multiarch >/dev/null &&
+        { echo "SKIP $name: gdb-multiarch not found"; return 0; }
     cfg=a1200 rtarea=0xf00000
     # The A3000's SCSI DMA moves the UAE boot ROM (WinUAE check_boot_rom).
     [ "$src" = buserr ] && cfg=a3000 rtarea=0xef0000
     ucflags="-DRTAREA=$rtarea"
     [ -n "$UAE_DEBUG" ] && ucflags="$ucflags -DUAE_DEBUG"
-    # Kernel sources a test runs, from sys/m68k (uae-blit: D88).
+    # Kernel sources a test runs, from sys/m68k (uae-blit: D88, uae-kbd: D89).
     ksrc=
     [ "$src" = blit ] && ksrc="amiga/amiblit.c cons/planar.c cons/fonts/font8x8.c
         cons/fonts/spleen8x16.c"
+    [ "$src" = kbd ] && ksrc=amiga/amikbd.c
     log=$out/$name-build.log buildfail= objs=
     rm -f "$log" "$out/$name.elf" "$out/$name.rom"
     for f in crt.S uae.c $src.c; do
@@ -783,9 +796,31 @@ run_uae() {
             "-ex 'file $out/$name.elf' -ex 'target remote 127.0.0.1:$uae_port'" \
             "-ex 'set \$pc = go + 2'"
     fi
+    keys=
+    if [ "$src" = kbd ] && [ -z "$UAE_DEBUG" ]; then
+        printf 'debugging_features=gdbserver\ngdb_port=%s\n' $uae_port >>"$out/$name.uae"
+        # Steps "frames kind port code value" in hex; kind 0 is the
+        # keyboard, value 1 down and 0 up; Caps Lock too sends both,
+        # where the keyboard sends one code a press.  The stub plays them
+        # only while GDB stays connected: GDB continues until WinUAE ends.
+        keys="32 0 0 20 1;5 0 0 20 0;5 0 0 60 1;5 0 0 35 1;5 0 0 35 0;5 0 0 60 0"
+        keys="$keys;5 0 0 62 1;5 0 0 62 0;5 0 0 46 1;5 0 0 46 0"
+    fi
     (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-        $limit winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null)
+        $limit winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
+    uaepid=$!
+    if [ -n "$keys" ]; then
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+            sleep 1
+            timeout 25 gdb-multiarch -batch -ex 'set architecture m68k:68030' \
+                -ex 'set endian big' -ex "target remote 127.0.0.1:$uae_port" \
+                -ex "monitor input sequence $keys" -ex continue \
+                >"$out/$name-gdb.log" 2>&1 </dev/null
+            grep -q "could not connect\|Connection refused" "$out/$name-gdb.log" || break
+        done
+    fi
+    wait $uaepid
     result=$(head -1 "$serial" 2>/dev/null)
     check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
 }
@@ -915,7 +950,7 @@ run_test() {
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
-    machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio itevterm"
+    machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio itevterm itekbd itekbdrep"
     traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
@@ -981,6 +1016,11 @@ run_test() {
         m68k/cons/fonts/font8x8 m68k/cons/fonts/spleen8x16" ;;
     *) extra= ;;
     esac
+    case $name in itekbd*)
+        extra="$extra m68k/cons/itekbd m68k/cons/kmap_us"
+        build ${CROSS}gcc $cflags -c "$here/kbdstub.c" -o "$out/$name-kbdstub.o"
+        objs="$objs $out/$name-kbdstub.o" ;;
+    esac
     for f in $extra; do
         build ${CROSS}gcc $cflags -c "$top/sys/$f.c" -o "$out/$name-${f##*/}.o"
         objs="$objs $out/$name-${f##*/}.o"
@@ -1023,10 +1063,10 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm mdio elf2aout fsutil \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial uae-blit boot-a3000}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial uae-blit uae-kbd boot-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

@@ -2504,3 +2504,70 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     must keep it cache-inhibited.
   - NetBSD `amiga/dev/grfabs_cc.c` was a reference for the register
     values and the interlace handling; no code is copied.
+
+## D89: Amiga keyboard: `amikbd` raw codes into the shared `itekbd` layer, US map built in
+- **Context:** M10 task 4 (E11) adds keyboard input to the screen console. E6
+  gives the outline: Amiga raw key codes as the shared codes, `itekbd` for
+  modifiers, dead keys and repeat, a `{mode, code}` keymap. It leaves open
+  what Meta and the reset warning do, how the console reads keys while the
+  interrupts are off, how repeat starts before the callouts exist, and how
+  the CIA handshake is tested without hardware.
+- **Decision:**
+  - **`amikbd`** (`sys/m68k/amiga/amikbd.c`, `device amikbd`): the core
+    (`amikbd_init`, `amikbd_rx`, `amikbd_event`) needs only `custom.h` and
+    `udelay`, so the WinUAE test links it as is. `amikbd_rx` reads the CIA-A
+    `SDR`, inverts it, pulses KDAT low through `CRA` SPMODE for 200 us (the
+    HRM asks for at least 85 us) and rotates right one bit. `amikbd_event`
+    counts lost-sync (0xF9) and overflow (0xFA) codes, ignores the
+    power-up stream (0xFD..0xFE) except for the modifiers, prints a
+    self-test failure (0xFC) once and the reset warning (0x78). The
+    interrupt is CIA-A SP on PORTS: `board_intr` reads the CIA-A `ICR`
+    once and calls `amikbdintr` and then `ahscintr`.
+  - **Reset warning, option (a):** the driver handshakes as for any code
+    and prints a warning; the keyboard resets the machine about 10 s
+    later. Holding KDAT low on the second 0x78 to sync before the reset
+    is a backlog item.
+  - **`itekbd`** (`sys/m68k/cons/itekbd.c`, shared, with `device ite`):
+    Shift, Alt, Ctrl and Caps Lock select and alter the map entry. Ctrl
+    turns `@`..`~` and space into control codes. The Amiga keys are
+    **Meta**: a character is sent with `ESC` in front, a `VTermKey` with
+    `VTERM_MOD_ALT`. Characters go straight to the tty as Latin-1 bytes;
+    a byte of 0x80 or more without `PASS8` rings the bell and is dropped.
+    Dead keys compose with the next character from the dead-key table,
+    or send the accent and then the character. Cursor, function, keypad
+    and editing keys go through `vterm_keyboard_key`, so they follow the
+    cursor and keypad application modes.
+  - **Single-character keys:** Return, Backspace, Esc, Tab and the keypad
+    in numeric mode are sent without Shift and Ctrl (Shift-Tab still gives
+    `CSI Z`), as libvterm would otherwise send `CSI n;m u` sequences that
+    no program here reads.
+  - **Repeat:** after `hz/2`, then every `hz/30`, through `timeout`; armed
+    only while the tty is open and the console is not polling, since
+    2.11's `timeout` cannot run before the callouts exist. Another key or
+    the release stops it.
+  - **Polled console input:** `itegetc` raises to `spltty`, marks the
+    console as polling and calls the backend's poll routine
+    (`ite_attach_kbd`) until a byte is queued; while polling `ite_input`
+    queues bytes (16) instead of passing them to the tty.
+  - **US map** (`sys/m68k/cons/kmap_us.c`): written for this tree from
+    the HRM raw key code table; Alt gives the Latin-1 letters å, þ, ø, æ,
+    ð, ç and the dead keys ´ ` ^ ~ ¨ on Alt-f..k; Help is F11.
+  - **Tests:** `itekbd` (map, modifiers, Caps Lock, Meta, dead keys,
+    `PASS8`, `VTermKey` sequences in both modes, polled input) and
+    `itekbdrep` (repeat delay and rate, stop on release and on another
+    key, no repeat before the tty is open) on QEMU with stubs
+    (`kbdstub.c`); `uae-kbd` runs the `amikbd` core on WinUAE, which
+    types keys injected through its GDB stub (`monitor input sequence`),
+    and checks the decoded events.
+- **Consequences:**
+  - `uae-kbd` needs `gdb-multiarch` and is skipped without it. The input
+    sequence only advances while GDB stays attached, so GDB continues
+    until WinUAE exits.
+  - WinUAE does not time the handshake: removing the delay still passes,
+    while removing the pulse or the rotate fails. The pulse length is
+    checked on hardware (M11).
+  - WinUAE's injected Caps Lock is a plain press and release
+    (0x62, 0xE2), unlike the keyboard's toggle; the test presses it once.
+  - KP Enter sends `\n` in numeric mode, as libvterm does.
+  - NetBSD `amiga/dev/kbd.c` and `kbdmap.c` were references only; no code
+    is copied.

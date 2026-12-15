@@ -7,8 +7,8 @@ timer A at level 6, D77), rtc.c (the RP5C01 battery-backed clock, in
 UTC unless option RTC_OFFSET is set, D80), the Paula serial driver ser.c
 (the tty on the transmit and receive interrupts, a polled console, D79),
 the register header a3000.h (it includes the custom chip and CIA
-definitions in ../amiga/custom.h, shared with the screen console in
-../amiga, D88), files.kconf (read by kconfig after
+definitions in ../amiga/custom.h, shared with the screen console and
+the keyboard driver amikbd.c in ../amiga, D88, D89), files.kconf (read by kconfig after
 ../files.kconf) and the kernel linker script kernel.ld, which the build
 runs through cpp to kernel.lds for the memory map in machparam.h (D73).  The kernel and the
 no-MMU user window are in the motherboard fast RAM, from 0x07000000.

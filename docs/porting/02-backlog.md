@@ -1042,8 +1042,12 @@ console, clock and probing are per-board.
         kernel messages on screen in `pal-lace-4`, test `uae-blit`, a
         WinUAE screenshot of the screen and a scroll. Open: the
         measurement on a cycle-exact WinUAE
-  - [ ] Amiga keyboard `amikbd` and `itekbd` with the US map (modifiers,
-        Caps Lock, dead keys, repeat, `PASS8` rule); test `itekbd` (E6)
+  - [x] Amiga keyboard `amikbd` and `itekbd` with the US map (modifiers,
+        Caps Lock, dead keys, repeat, `PASS8` rule); test `itekbd` (E6).
+        Done (D89): `amikbd.c`, `itekbd.c`, `kmap_us.c`, polled console
+        input; tests `itekbd`, `itekbdrep`, `uae-kbd`
+  - [ ] Keyboard reset warning: hold KDAT low on the second 0x78 to sync
+        the disks before the keyboard resets the machine (D89)
   - [ ] Screen as the A3000 console: Configs, `ttys`, `/dev/ttye0`,
         TERM, option `log`, `dmesg`, `boot-a3000` on the serial login (E8)
   - [ ] Mode switch: `ITEIOCSMODE`/`ITEIOCGMODE`, winsize and SIGWINCH,

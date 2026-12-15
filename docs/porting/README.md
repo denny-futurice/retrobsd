@@ -35,7 +35,7 @@ also need a host `gcc` for the tools, and `fsutil`, `font` and `planar` a host C
 decision D10. Run `make check` to validate the setup.
 
 The `uae-*` tests also need WinUAE 6.1.1 or later (the `docs/winuae` submodule pins the
-version used); without `winuae` they are skipped (D62). Each test is built as the Kickstart ROM,
+version used); without `winuae` they are skipped (D62), and `uae-kbd` also without `gdb-multiarch` (D89). Each test is built as the Kickstart ROM,
 so no Kickstart file is needed: it writes its result to the serial port, which WinUAE writes to a
 file (`unix.serial_port=<file>`; plain `serial_port` is not accepted on Linux), and ends WinUAE
 through uaelib `ExitEmu` (D71). To debug one, run `UAE_DEBUG=1 sh docs/porting/smoke/run.sh

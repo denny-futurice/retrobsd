@@ -519,7 +519,8 @@ struct itedisplay {
   - characters and dead keys go to the tty as Latin-1 bytes;
   - special keys (cursor, function, keypad and editing keys) become
     `VTermKey` and go through `vterm_keyboard_key`.
-  Repeat runs on `timeout`, with a delay and a rate.
+  Repeat runs on `timeout`, with a delay and a rate. The details
+  (Meta, the reset warning, polled input) are in D89.
 - **Keymap format:**
   - Four tables (plain, shift, alt, alt-shift) of `{mode, code}` pairs
     over the 0x68 key codes, plus a dead-key table. This is the shape of
@@ -586,9 +587,10 @@ struct itedisplay {
 | `planar` | host | `planar.c` with the Amiga and the Atari layouts, against a pixel model and fixed byte addresses |
 | `font` | host | both fonts have a glyph for every code point the renderer maps |
 | `fontgen` | host | the committed font C files are what `bdf2font.awk` makes of the BDFs |
-| `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, dead keys, `VTermKey` sequences in normal and application mode, a map loaded through `ITEIOCSKMAP` |
+| `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, Meta, dead keys, `PASS8`, `VTermKey` sequences in normal and application mode, polled input (D89); later a map loaded through `ITEIOCSKMAP` |
+| `itekbdrep` | QEMU | key repeat: delay and rate, stop on release or another key, none before the tty is open (D89) |
 | `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
-| `uae-kbd` | WinUAE ROM, if WinUAE can type headless | the CIA-A handshake; otherwise a manual check |
+| `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89) |
 | `boot-a3000` | WinUAE | boots with the screen as console, logs in on serial, `dmesg` shows the probe lines |
 
 The copper display itself (modes, interlace, scroll) is checked by eye on
