@@ -91,6 +91,15 @@
 #        fsutil   host test, no QEMU: tools/fsutil writes a big-endian file
 #                 system (D37) that --check passes and the independent reader
 #                 bsdread.c reads back, past block 65535 and through ".."
+#        fontgen  host test, no QEMU: the committed font C files in
+#                 sys/m68k/cons/fonts are what bdf2font.awk makes of the BDF
+#                 files (D86)
+#        font     host test, no QEMU: font.c, both ite fonts have a glyph
+#                 for every Latin-1 printable and DEC graphics character
+#        planar   host test, no QEMU: planar.c, the CPU bitplane renderer
+#                 matches a pixel model through random operations in the
+#                 Amiga (separate, interleaved) and Atari layouts, at depths
+#                 1, 2 and 4, with both fonts, never writing line padding
 #        kernel   the whole kernel boots to the M2 root filesystem panic
 #                 when it has no disk
 #        kernel-pmmu  build only: the virt-pmmu configuration (D68) builds,
@@ -587,6 +596,40 @@ run_fsutil() {
     echo "PASS fsutil"
 }
 
+# fontgen: regenerate the font C files into $out with the commands of
+# sys/m68k/cons/fonts/Makefile and compare them with the committed ones.
+run_fontgen() {
+    d=$out/fontgen fonts=$top/sys/m68k/cons/fonts
+    rm -rf "$d" && mkdir -p "$d"
+    for f in "spleen8x16 spleen-8x16 decgraphics8x16" "font8x8 font8x8 decgraphics8x8"; do
+        set -- $f
+        (cd "$fonts" && awk -v name=$1 -f bdf2font.awk $2.bdf $3.bdf) >"$d/$1.c" 2>"$d/$1.err" ||
+            { echo "FAIL fontgen: bdf2font.awk failed on $2.bdf:" >&2; cat "$d/$1.err" >&2; return 1; }
+        cmp -s "$d/$1.c" "$fonts/$1.c" ||
+            { echo "FAIL fontgen: $1.c is not what bdf2font.awk makes, run make in $fonts" >&2; return 1; }
+    done
+    rm -rf "$d"
+    echo "PASS fontgen"
+}
+
+# run_hostc name sources...: build the host test $here/name.c with the
+# given sources and run it; it prints "name ok" on success.
+run_hostc() {
+    name=$1 log=$out/$1.log
+    shift
+    if ! ${HOSTCC:-cc} -O2 -Wall -Werror -o "$out/$name" "$here/$name.c" "$@" >"$log" 2>&1; then
+        echo "FAIL $name: build failed, see $log" >&2
+        tail -20 "$log" >&2
+        return 1
+    fi
+    if ! timeout 60 "$out/$name" >>"$log" 2>&1 || ! grep -q "^$name ok" "$log"; then
+        echo "FAIL $name: see $log" >&2
+        tail -5 "$log" >&2
+        return 1
+    fi
+    echo "PASS $name"
+}
+
 # Run one build step, logging to $log.  run_test is called in an || list,
 # where set -e does not apply, so failures are recorded in $buildfail.
 build() {
@@ -844,6 +887,11 @@ run_test() {
     [ "$name" = boot-a3000 ] && { run_boot_a3000; return; }
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
+    [ "$name" = fontgen ] && { run_fontgen; return; }
+    cons=$top/sys/m68k/cons
+    [ "$name" = font ] && { run_hostc font "$cons/fonts/font8x8.c" "$cons/fonts/spleen8x16.c"; return; }
+    [ "$name" = planar ] && { run_hostc planar "$cons/planar.c" \
+        "$cons/fonts/font8x8.c" "$cons/fonts/spleen8x16.c"; return; }
     [ "$name" = rootfs ] && { run_rootfs; return; }
     [ "$name" = swap ] && { run_swap; return; }
     [ "$name" = mdswap ] && { run_mdswap; return; }
@@ -960,7 +1008,8 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm mdio elf2aout fsutil \
+        fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial boot-a3000}; do
     run_test "$t" || status=1

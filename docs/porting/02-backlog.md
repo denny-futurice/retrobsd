@@ -1028,9 +1028,12 @@ console, clock and probing are per-board.
         hooks, callbacks, Latin-1/C1 conversion); test `vterm` against a
         fake renderer (D86, E3). Done: option `ite`, test `itevterm`;
         libvterm uses about 1 KB of the 2 KB arena at 80x32 and 160x120
-  - [ ] Fonts (Spleen 8x16, font8x8, DEC graphics, BDF to `itefont`
+  - [x] Fonts (Spleen 8x16, font8x8, DEC graphics, BDF to `itefont`
         script) and the CPU planar renderer `planar.c`; tests `font` and
-        `planar` (E1, E4)
+        `planar` (E1, E4). Done: `sys/m68k/cons/fonts/` (Spleen 2.3.0,
+        `bdf2font.awk`), `planar.c` for the Amiga and Atari layouts,
+        renderer types in `itedisp.h` (D87); tests `fontgen`, `font`,
+        `planar`. About 8 KB of kernel text with both fonts
   - [ ] Amiga display: `chipmem`, `amifb` (copper modes PAL/NTSC and
         interlace, ring scroll, blitter, colours, bell), `custom.h`;
         early console through `itecninit`; test `uae-blit`; blitter

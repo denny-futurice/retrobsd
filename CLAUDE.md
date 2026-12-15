@@ -36,7 +36,7 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   tests are in `make check` (D62); do not integrate other emulators.
 - **Test:** `make check` (runs `sh docs/porting/smoke/run.sh`) runs the single-purpose smoke tests
   (toolchain/boot, FPU, the kernel `startup.S`, `machdep.c`, trap handling, the clock, system calls and
-  a whole-kernel build and boot, builds of the PMMU configuration `virt-pmmu` and the A3000 configurations `a3000-nommu` and `a3000-030`, the SCSI layer and disk driver on a fake adapter, the screen console's terminal layer `ite` over libvterm on a fake display, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus a host test of `tools/fsutil`'s big-endian output
+  a whole-kernel build and boot, builds of the PMMU configuration `virt-pmmu` and the A3000 configurations `a3000-nommu` and `a3000-030`, the SCSI layer and disk driver on a fake adapter, the screen console's terminal layer `ite` over libvterm on a fake display, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus host tests of `tools/fsutil`'s big-endian output, the console fonts (`fontgen`, `font`) and the CPU bitplane renderer `planar`
   (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`). The `uae-*` tests
   check the 68030 behaviour QEMU lacks on a headless WinUAE, each test built as the Kickstart ROM,
   reporting on the serial port and quitting through uaelib `ExitEmu`; they are skipped without

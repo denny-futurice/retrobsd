@@ -31,7 +31,7 @@ sudo apt install gcc-m68k-linux-gnu binutils-m68k-linux-gnu qemu-system-misc gdb
 Debian has no `m68k-elf` or `qemu-system-m68k` package: the compiler is the
 `m68k-linux-gnu-` one, used freestanding, and `qemu-system-m68k` comes from
 `qemu-system-misc`. `gdb-multiarch` is only needed for debugging; the `elf2aout`, `fsutil`, `rootfs`, `swap`, `mdswap` and `lib*` tests
-also need a host `gcc` for the tools, and `fsutil` a host C compiler for its reader (`cc`, or set `HOSTCC`). Verified versions are listed in
+also need a host `gcc` for the tools, and `fsutil`, `font` and `planar` a host C compiler (`cc`, or set `HOSTCC`); `fontgen` uses `awk`. Verified versions are listed in
 decision D10. Run `make check` to validate the setup.
 
 The `uae-*` tests also need WinUAE 6.1.1 or later (the `docs/winuae` submodule pins the
@@ -195,6 +195,9 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `sderror` | `sd` errors: REQUEST SENSE after CHECK CONDITION, a medium error fails at once, recovered errors and unit attentions retried twice, no target fails without sense | `sderror ok` |
 | `elf2aout` | host only, no QEMU: `tools/elf2aout` turns an m68k ELF (`aoutprog.S`) into an a.out whose big-endian header matches the section headers and whose image matches `objcopy -O binary`; an object file and little-endian, non-m68k and shared-object ELF files are refused (D39) | `PASS elf2aout` |
 | `fsutil`   | host only, no QEMU: `tools/fsutil` writes a big-endian filesystem (D37) that `--check` passes cleanly and `bsdread.c`, an independent reader, reads back past block 65535 and through `..` | `PASS fsutil` |
+| `fontgen`  | host only, no QEMU: `bdf2font.awk` turns the BDF files in `sys/m68k/cons/fonts` into exactly the committed `font8x8.c` and `spleen8x16.c` (D86, D87) | `PASS fontgen` |
+| `font`     | host only, no QEMU: both `ite` fonts are 8 pixels wide and have a non-blank glyph for every printable Latin-1 code and the DEC Special Graphics slots 1-31 that `ite.c` maps (blank allowed only for the spaces and the soft hyphen) | `font ok` |
+| `planar`   | host only, no QEMU: `planar.c`, the CPU bitplane renderer, against a model with one byte per pixel, through random `putc` (colours, bold, underline), row and column copies and erases and cursor flips; Amiga separate and interleaved planes and the Atari word-interleaved layout, with and without line padding (never written), 16 and 15 columns, depths 1, 2 and 4, both fonts; plus the exact byte addresses of a glyph in each layout | `planar ok` |
 | `kernel`   | the whole kernel builds and boots to the M2 finish line, without a disk | `panic: No root filesystem found!`, exit status 0 |
 | `rootfs`   | the kernel mounts an `fsutil` image as root on `vd0a`, swaps process 1 out and in on `vd0b`, and runs its `/sbin/init` (`rootinit.S`, converted by `elf2aout`), which copies `/etc/motd` (past the direct blocks) to the console and halts; the image then passes `fsutil --check` | `rootfs ok: end of /etc/motd`, exit status 0 |
 | `swap`     | as `rootfs`, with `/sbin/init` from `swapinit.c`: a parent and a child take turns over two pipes, so each is swapped out and in at every turn while it sleeps, and both check patterns in their data, bss and stack; the kernel is relinked to swap on `vd0b`, and afterwards all six patterns are on that partition and the image passes `fsutil --check` (D40) | `swap ok`, exit status 0 |
