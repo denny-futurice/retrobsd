@@ -1,1 +1,4 @@
-/dev/md1	/	ufs	rw,async	1	1
+# The kernel takes the root from the first SCSI disk with a 2.11BSD
+# partition 1 (D85); behind an AmigaOS drive on SCSI it is /dev/sd1a.
+/dev/sd0a	/	ufs	rw,async	1	1
+#/dev/sd0c	/u	ufs	rw,async	1	2

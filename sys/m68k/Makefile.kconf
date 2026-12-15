@@ -74,7 +74,7 @@ SYSTEM_LD_TAIL  += ; $(OBJCOPY) --strip-all \
 endif
 
 # Option MD_ROOT (D78): the kernel carries a root filesystem image for
-# md1, from MDROOT (by default the one "make a3000" builds at the top).
+# md1, from MDROOT (by default the one "make a3000-mdroot" builds at the top).
 ifneq ($(filter -DMD_ROOT,$(PARAM)),)
 all:
 
@@ -89,7 +89,7 @@ mdroot.o: $(MDROOT) mdroot.path
 	    --rename-section .data=.mdroot,alloc,load,data,contents $(MDROOT) $@
 
 $(MDROOT):
-	@echo "$@: no root image for MD_ROOT; run \"make a3000\" at the top, or set MDROOT" >&2
+	@echo "$@: no root image for MD_ROOT; run \"make a3000-mdroot\" at the top, or set MDROOT" >&2
 	@false
 endif
 

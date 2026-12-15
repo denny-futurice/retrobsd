@@ -67,20 +67,30 @@ sdcard.img:	$(FSUTIL) rootfs.manifest userfs.manifest
 
 # The Amiga 3000 (D78).  No-MMU userland is linked at the board's user
 # window, so the A3000 gets its own userland build, in a board tree under
-# build/a3000 (tools/boardtree.sh), and a smaller root image, root.img,
-# which the a3000-nommu kernel embeds (MD_ROOT).  The boot image is
-# sys/m68k/a3000-nommu/kernel.img.
+# build/a3000 (tools/boardtree.sh), and its own disk image, disk.img,
+# partitioned as sdcard.img with the whole tree on its root (D85), for a
+# SCSI disk.  The boot image is sys/m68k/a3000-nommu/kernel.img.
 A3000_TREE      = build/a3000
 A3000_FS_KBYTES = 8192
 
-.PHONY: a3000
-a3000: tools
+.PHONY: a3000 a3000-userland a3000-mdroot
+a3000: a3000-userland
+		rm -f $(A3000_TREE)/disk.img
+		$(FSUTIL) --repartition=fs=$(FS_MBYTES)M:swap=$(SWAP_MBYTES)M:fs=$(U_MBYTES)M $(A3000_TREE)/disk.img
+		$(FSUTIL) --new --partition=1 --manifest=rootfs.manifest $(A3000_TREE)/disk.img $(A3000_TREE)
+		$(MAKE) -C sys/m68k/a3000-nommu
+
+a3000-userland: tools
 		sh tools/boardtree.sh a3000 $(A3000_TREE)
 		$(MAKE) -C $(A3000_TREE)/src
 		$(MAKE) -C $(A3000_TREE)/src install
+
+# A smaller root image without the manual pages, games and headers
+# (sys/m68k/a3000/rootfs.exclude), for a kernel that carries it as md1
+# (options "MD_ROOT" and device md1 in its Config, D78).
+a3000-mdroot: a3000-userland
 		rm -f $(A3000_TREE)/root.img
 		$(FSUTIL) --new --size=$(A3000_FS_KBYTES) --manifest=$(A3000_TREE)/rootfs.manifest $(A3000_TREE)/root.img $(A3000_TREE)
-		$(MAKE) -C sys/m68k/a3000-nommu MDROOT=$(TOPSRC)/$(A3000_TREE)/root.img
 
 $(FSUTIL):
 		cd tools/fsutil; $(MAKE)

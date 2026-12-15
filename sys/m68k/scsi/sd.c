@@ -559,6 +559,41 @@ sdioctl(dev_t dev, u_int cmd, caddr_t addr, int flag)
     return EINVAL;
 }
 
+#ifdef SDROOT_ENABLED
+/*
+ * The sdroot service (D85), called before the root is mounted: the root
+ * is partition 1 of the first disk whose MBR gives it as a 2.11BSD file
+ * system, so that the disk is found behind an AmigaOS drive on a lower
+ * SCSI ID too.  The Config puts the root on an sd partition, which gives
+ * the major and stays the root when no disk has one.  The reads sleep,
+ * so the interrupts are let in, as for the root mount that follows.
+ */
+void
+sdrootattach(int n)
+{
+    int unit, s;
+    dev_t dev;
+
+    s = spl0();
+    for (unit = 0; unit < NSD; unit++) {
+        if (! sddrives[unit].alive)
+            continue;
+        dev = makedev(major(rootdev), unit << 3 | 1);
+        if (sdopen(dev, 0, 0) != 0)
+            continue;
+        sdclose(dev, 0, 0);
+        if (sddrives[unit].part[1].dp_type == PTYPE_BSDFFS) {
+            rootdev = dev;
+            printf("sdroot: root on %sa\n", sddrives[unit].dev.dv_xname);
+            splx(s);
+            return;
+        }
+    }
+    splx(s);
+    printf("sdroot: no disk with a 2.11BSD partition 1\n");
+}
+#endif
+
 /*
  * The disks were attached by the hba probe, which comes first in the
  * Config; report whether this one was found.

@@ -15,10 +15,10 @@ cpu             "M68030"                    # Processor variant
 board           "A3000"                     # Board type, sources in ../a3000
 ldscript        "a3000/kernel.ld"           # Linker script
 
-# The root is a placeholder on the memory disk; the SCSI disks are
-# not root until the partitions task (M10).  Swap on the memory disk md0, the fast RAM
-# above the user window (D41).
-config          unix    root on md0
+# The root is partition 1 of the first SCSI disk that gives it as a
+# 2.11BSD file system (the sdroot service below, D85), sd0a if none does.
+# Swap on the memory disk md0, the fast RAM above the user window (D41).
+config          unix    root on sd0a
                         swap on md0
 
 # Paula serial port, the console (9600 baud)
@@ -28,6 +28,7 @@ device          ser0
 device          ahsc0
 device          sd0
 device          sd1
+service         sdroot                      # find the root disk (D85)
 
 # Memory disk for swap (D41)
 device          md0

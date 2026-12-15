@@ -2,10 +2,11 @@
 # Amiga 3000, Motorola 68030, no MMU
 # ==================================
 # WinUAE, A3000 configuration (see docs/porting/).  The root filesystem
-# is embedded in the kernel (MD_ROOT, D78): "make a3000" at the top builds
-# the A3000 userland, its root image and this kernel.
+# is on a SCSI disk with MBR partitions (D85): "make a3000" at the top
+# builds the A3000 userland, its disk image build/a3000/disk.img and this
+# kernel.
 #
-# To build the kernel alone, once build/a3000/root.img exists, use:
+# To build the kernel alone, use:
 #   cd sys/m68k/a3000-nommu
 #   ../../../tools/kconfig/kconfig Config
 #   make clean
@@ -16,9 +17,10 @@ cpu             "M68030"                    # Processor variant
 board           "A3000"                     # Board type, sources in ../a3000
 ldscript        "a3000/kernel.ld"           # Linker script
 
-# The root is the image embedded in the kernel, md1, until the SCSI
-# partitions task (M10), and swap is the rest of the fast RAM above it, md0 (D41, D78).
-config          unix    root on md1
+# The root is partition 1 of the first SCSI disk that gives it as a
+# 2.11BSD file system (the sdroot service below, D85), sd0a if none does;
+# swap is the fast RAM above the user window, md0 (D41), faster than a disk.
+config          unix    root on sd0a
                         swap on md0
 
 # Paula serial port, the console (9600 baud)
@@ -28,18 +30,16 @@ device          ser0
 device          ahsc0
 device          sd0
 device          sd1
+service         sdroot                      # find the root disk (D85)
 
-# Memory disks: swap (D41) and the embedded root (D78)
+# Memory disk for swap (D41).  A root image linked into the kernel
+# (option MD_ROOT with device md1, D78) is still possible, from
+# "make a3000-mdroot".
 device          md0
-device          md1
 
 # Memory model (D68): no MMU, the bring-up target (M9).  The kernel and
 # the user window are in the motherboard fast RAM (D73).
 options         "MMU_NONE"
-
-# The root filesystem image is linked into the kernel (D78), from MDROOT
-# (default ../../../build/a3000/root.img)
-options         "MD_ROOT"
 
 # Console options
 options         "CONS_MAJOR=UART_MAJOR"     # Paula serial

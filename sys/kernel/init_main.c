@@ -146,12 +146,11 @@ main()
     nchinit();
     clkstart();
 
-    pipedev = rootdev;
-
-    /* Attach services. */
+    /* Attach services; one may choose the root device (sdroot). */
     struct conf_service *svc;
     for (svc = conf_service_init; svc->svc_attach != NULL; svc++)
         (*svc->svc_attach)();
+    pipedev = rootdev;
 
     /* Mount a root filesystem. */
     s = spl0();
