@@ -26,6 +26,14 @@ config          unix    root on sd0a
 # Paula serial port, the console (9600 baud)
 device          ser0
 
+# The screen (D86, D88): hires in chip RAM, drawn by the blitter.  It
+# shows the console output; the console stays on the serial port.
+device          amifb0
+device          ite0
+options         "ITE_LACE=1"                # 1: 640x512 (PAL), 0: 640x256
+options         "ITE_DEPTH=4"               # bitplanes: 1 or 4
+options         "ITE_FONT=16"               # font height: 8 or 16
+
 # Built-in SCSI: the SDMAC and WD33C93 (D84), then its disks (D82)
 device          ahsc0
 device          sd0

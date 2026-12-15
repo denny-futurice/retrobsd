@@ -492,6 +492,32 @@ ite_attach(const struct itedisplay *disp, int mode, const struct itefont *font)
     return 0;
 }
 
+/*
+ * The fonts (D87): options ITE_FONT8 and ITE_FONT16 name them, ITE_FONT
+ * picks the console's (E7).
+ */
+#ifndef ITE_FONT
+#define ITE_FONT        16
+#endif
+#ifndef ITE_FONT8
+#define ITE_FONT8       itefont_font8x8
+#endif
+#ifndef ITE_FONT16
+#define ITE_FONT16      itefont_spleen8x16
+#endif
+extern const struct itefont ITE_FONT8, ITE_FONT16;
+
+/*
+ * The early console (E2): the board attaches its display in mode "mode"
+ * with the configured font, from board_startup(); from then on console
+ * output is drawn.
+ */
+int
+itecninit(const struct itedisplay *disp, int mode)
+{
+    return ite_attach(disp, mode, ITE_FONT == 8 ? &ITE_FONT8 : &ITE_FONT16);
+}
+
 void
 ite_attach_kbd(int (*pollc)(void))
 {

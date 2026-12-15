@@ -3,8 +3,9 @@
  * dispatch through Paula, memory size, udelay(), halt and reset.
  *
  * The sources with a handler are the serial transmit and receive
- * interrupts, the clock (CIA-B timer A) and the SCSI (PORTS).  The memory size and the
- * E clock come from loadbsd.
+ * interrupts, the clock (CIA-B timer A), the SCSI (PORTS) and the
+ * display's vertical blank.  The memory sizes and the E clock come from
+ * loadbsd.
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -19,15 +20,30 @@
 #ifdef AHSC_ENABLED
 #   include <machine/a3000/ahsc.h>
 #endif
+#ifdef AMIFB_ENABLED
+#   include <machine/amiga/chipmem.h>
+#   include <machine/amiga/amifb.h>
+#endif
+#ifdef ITE_ENABLED
+#   include <machine/cons/itedisp.h>
+int itecninit(const struct itedisplay *disp, int mode);
+#endif
 
 /*
  * The registers loadbsd started the kernel with, saved by startup.S:
  * d0-d7 then a0-a7.  d0 is the size of the fast RAM segment, a0 its
- * start, d4 the E clock frequency (D75).
+ * start, d1 the size of the chip RAM, d4 the E clock frequency (D75;
+ * NetBSD amiga/amiga/locore.s).
  */
 extern u_int bootregs[16];
 #define BOOT_FASTSIZE   0
+#define BOOT_CHIPSIZE   1
 #define BOOT_ECLOCK     4
+
+/* An A3000 has 1 or 2 MB of chip RAM, an ECS Agnus reaches 2 MB. */
+#define CHIPMEM_MIN     0x40000
+#define CHIPMEM_MAX     0x200000
+#define CHIPMEM_DEFAULT 0x100000
 
 u_int eclock = ECLOCK_PAL;      /* E clock frequency, Hz */
 
@@ -71,11 +87,25 @@ board_startup()
     if (eclock < 500000 || eclock > 1000000)
         eclock = ECLOCK_PAL;
 
+#ifdef AMIFB_ENABLED
+    {
+        u_int chipsize = bootregs[BOOT_CHIPSIZE];
+
+        if (chipsize < CHIPMEM_MIN || chipsize > CHIPMEM_MAX)
+            chipsize = CHIPMEM_DEFAULT;
+        chipmem_init(chipsize);
+    }
+#endif
+
     /*
-     * Early setup for console devices.
+     * Early setup for console devices.  The screen shows the console
+     * output even while the serial port is the console (D88).
      */
 #if defined(SER_ENABLED) && CONS_MAJOR == UART_MAJOR
     serinit();
+#endif
+#if defined(ITE_ENABLED) && defined(AMIFB_ENABLED)
+    itecninit(&amifb_display, amifb_mode(ITE_LACE, ITE_DEPTH));
 #endif
 }
 
@@ -129,6 +159,14 @@ board_intr(struct trapframe *tf, int level)
     if (pending & INT_TBE) {
         serxint(0);
         pending &= ~INT_TBE;
+    }
+#endif
+#ifdef AMIFB_ENABLED
+    /* VERTB (level 3): the interlaced display's copper lists. */
+    if (pending & INT_VERTB) {
+        CUSTOM(INTREQ) = INT_VERTB;
+        amifb_vbl();
+        pending &= ~INT_VERTB;
     }
 #endif
 #ifdef AHSC_ENABLED

@@ -12,6 +12,9 @@
 #include <sys/ioctl.h>
 #include <sys/tty.h>
 #include <sys/systm.h>
+#ifdef ITE_ENABLED
+#   include <machine/cons/ite.h>
+#endif
 
 struct tty cnttys [1];
 
@@ -71,6 +74,10 @@ void cnputc(char c)
         ttstart(&cdevsw[CONS_MAJOR].d_ttys[CONS_MINOR]);
         ttyflush(&cdevsw[CONS_MAJOR].d_ttys[CONS_MINOR],0);
     }
+#if defined(ITE_ENABLED) && CONS_MAJOR != ITE_MAJOR
+    /* The screen shows the console output too (E2). */
+    iteputc(makedev(ITE_MAJOR, 0), c);
+#endif
     if(c=='\n')
         cnputc('\r');
 }

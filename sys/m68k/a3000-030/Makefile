@@ -2,6 +2,8 @@ PARAM = -DA3000
 PARAM += -DM68030
 CPU = M68030
 PARAM += -DSER_ENABLED
+PARAM += -DAMIFB_ENABLED
+PARAM += -DITE_ENABLED
 PARAM += -DAHSC_ENABLED
 PARAM += -DSD_ENABLED
 PARAM += -DSD1_ENABLED
@@ -10,6 +12,9 @@ PARAM += -DMD_ENABLED
 PARAM += -DCONS_MINOR=0
 PARAM += -DCONS_MAJOR=UART_MAJOR
 PARAM += -DPMMU_68030
+PARAM += -DITE_FONT=16
+PARAM += -DITE_DEPTH=4
+PARAM += -DITE_LACE=1
 LDSCRIPT = "a3000/kernel.ld"
 #
 # Makefile for RetroBSD, m68k target (GCC, see docs/porting decision D14)
@@ -74,9 +79,12 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	tty.o tty_subr.o tty_tty.o ufs_alloc.o ufs_bio.o ufs_bmap.o \
 	ufs_dsort.o ufs_fio.o ufs_inode.o ufs_mount.o ufs_namei.o \
 	ufs_subr.o ufs_syscalls.o ufs_syscalls2.o vfs_vnops.o vm_sched.o \
-	vm_swp.o clock_subr.o cons.o devsw.o disklabel.o md.o machdep.o \
-	mem.o signal.o swap.o sysctl.o locore.o trap.o pmap.o \
-	scsi_subr.o sd.o wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
+	vm_swp.o amiblit.o amifb.o chipmem.o clock_subr.o cons.o ite.o \
+	planar.o font8x8.o spleen8x16.o devsw.o disklabel.o md.o \
+	machdep.o mem.o signal.o swap.o sysctl.o locore.o trap.o \
+	vterm_kern.o encoding.o keyboard.o parser.o pen.o state.o \
+	unicode.o vterm.o pmap.o scsi_subr.o sd.o wd33c93.o board.o \
+	clock.o rtc.o ser.o ahsc.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -98,10 +106,18 @@ CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/ufs_namei.c $S/kernel/ufs_subr.c \
 	$S/kernel/ufs_syscalls.c $S/kernel/ufs_syscalls2.c \
 	$S/kernel/vfs_vnops.c $S/kernel/vm_sched.c $S/kernel/vm_swp.c \
-	$S/m68k/clock_subr.c $S/m68k/cons.c $S/m68k/devsw.c \
-	$S/m68k/disklabel.c $S/m68k/md.c $S/m68k/machdep.c $S/m68k/mem.c \
-	$S/m68k/signal.c $S/m68k/swap.c $S/m68k/sysctl.c $S/m68k/trap.c \
-	$S/m68k/pmap.c $S/m68k/scsi/scsi_subr.c $S/m68k/scsi/sd.c \
+	$S/m68k/amiga/amiblit.c $S/m68k/amiga/amifb.c \
+	$S/m68k/amiga/chipmem.c $S/m68k/clock_subr.c $S/m68k/cons.c \
+	$S/m68k/cons/ite.c $S/m68k/cons/planar.c \
+	$S/m68k/cons/fonts/font8x8.c $S/m68k/cons/fonts/spleen8x16.c \
+	$S/m68k/devsw.c $S/m68k/disklabel.c $S/m68k/md.c \
+	$S/m68k/machdep.c $S/m68k/mem.c $S/m68k/signal.c $S/m68k/swap.c \
+	$S/m68k/sysctl.c $S/m68k/trap.c $S/m68k/vterm/vterm_kern.c \
+	$S/m68k/vterm/src/encoding.c $S/m68k/vterm/src/keyboard.c \
+	$S/m68k/vterm/src/parser.c $S/m68k/vterm/src/pen.c \
+	$S/m68k/vterm/src/state.c $S/m68k/vterm/src/unicode.c \
+	$S/m68k/vterm/src/vterm.c $S/m68k/pmap.c \
+	$S/m68k/scsi/scsi_subr.c $S/m68k/scsi/sd.c \
 	$S/m68k/scsi/wd33c93.c $S/m68k/a3000/board.c \
 	$S/m68k/a3000/clock.c $S/m68k/a3000/rtc.c $S/m68k/a3000/ser.c \
 	$S/m68k/a3000/ahsc.c swapunix.c 
@@ -342,10 +358,31 @@ vm_sched.o: $S/kernel/vm_sched.c ${SYSTEM_DEP}
 vm_swp.o: $S/kernel/vm_swp.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
+amiblit.o: $S/m68k/amiga/amiblit.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+amifb.o: $S/m68k/amiga/amifb.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+chipmem.o: $S/m68k/amiga/chipmem.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
 clock_subr.o: $S/m68k/clock_subr.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 cons.o: $S/m68k/cons.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+ite.o: $S/m68k/cons/ite.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+planar.o: $S/m68k/cons/planar.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+font8x8.o: $S/m68k/cons/fonts/font8x8.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+spleen8x16.o: $S/m68k/cons/fonts/spleen8x16.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 devsw.o: $S/m68k/devsw.c ${SYSTEM_DEP}
@@ -376,6 +413,30 @@ locore.o: $S/m68k/locore.S ${SYSTEM_DEP}
 	${COMPILE_S}
 
 trap.o: $S/m68k/trap.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+vterm_kern.o: $S/m68k/vterm/vterm_kern.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+encoding.o: $S/m68k/vterm/src/encoding.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+keyboard.o: $S/m68k/vterm/src/keyboard.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+parser.o: $S/m68k/vterm/src/parser.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+pen.o: $S/m68k/vterm/src/pen.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+state.o: $S/m68k/vterm/src/state.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+unicode.o: $S/m68k/vterm/src/unicode.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+vterm.o: $S/m68k/vterm/src/vterm.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 pmap.o: $S/m68k/pmap.c ${SYSTEM_DEP}

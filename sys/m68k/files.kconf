@@ -57,6 +57,9 @@ kernel/vm_swp.c                 standard
 # written (M2 onwards); only files that exist are listed.  The board's
 # own files are in <board>/files.kconf (D72).
 #
+m68k/amiga/amiblit.c            optional amifb
+m68k/amiga/amifb.c              optional amifb
+m68k/amiga/chipmem.c            optional amifb
 m68k/clock_subr.c               standard
 m68k/cons.c                     standard
 m68k/cons/ite.c                 optional ite

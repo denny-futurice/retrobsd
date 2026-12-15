@@ -18,6 +18,7 @@
  * which returns a character or -1; NULL until there is a keyboard.
  */
 int ite_attach(const struct itedisplay *disp, int mode, const struct itefont *font);
+int itecninit(const struct itedisplay *disp, int mode);
 void ite_attach_kbd(int (*pollc)(void));
 
 /* Input from the keyboard to the tty, a byte at a time. */
