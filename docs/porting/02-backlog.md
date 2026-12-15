@@ -984,9 +984,8 @@ console, clock and probing are per-board.
         `a3000/ahsc.c`, with interrupt-driven DMA (D84). `boot-a3000`
         mounts `sd0a`, writes and reads back a file, and checks the image
         on the host; root on `sd0a` comes with the Partitions task
-  - [ ] Allow for DMA that reaches only part of memory, with bounce
-        buffers: a Zorro II controller (A2091/A590) reaches only the first
-        16 MB, and other boards have the same kind of limit
+  - Bounce buffers for DMA moved to M12: without the PMMU the SDMAC
+    reaches all of memory and unaligned buffers are polled (D84)
 - [ ] Partitions on the A3000 disk (after the disk driver). First take
       the simple route: root and swap on a second, non-Amiga drive (or
       UAE hardfile) with the MBR partitions `sdcard.img` already has, so
@@ -1075,6 +1074,13 @@ where possible. The no-MMU build keeps passing `make check`.
       (the A3000 SDMAC), `/dev/mem` for the PMMU model (map physical
       pages for a moment; `/dev/kmem` stays kernel addresses), core
       dumps read through the user access routines
+- [ ] Bounce buffers for DMA (moved from M10): a buffer the controller
+      cannot reach goes through a kernel buffer it can, for user pages
+      under the PMMU and for DMA that reaches only part of memory: a
+      Zorro II controller (A2091/A590, M18) reaches only the first 16 MB,
+      and other boards have the same kind of limit. Until then the
+      no-MMU A3000 needs none: the SDMAC reaches all fast RAM, kernel
+      addresses are physical and unaligned buffers are polled (D84)
 - [ ] `ps`, `w` and `pstat` for the new `proc` fields
 - [ ] Measure in M15 before adopting: 4 KB against 8 KB pages
       (7/6/6/13), and the context switch and fork costs against the
