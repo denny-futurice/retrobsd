@@ -2489,7 +2489,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     (16), set in the A3000 Configs, and `AMIGA_NTSC`.
   - **Bell:** `COLOR00` inverted for a tenth of a second, only once the
     callouts exist (`callfree` set), as `timeout` cannot run before.
-  - **Measurement:** WinUAE is not cycle-exact in the test configurations,
+  - **Measurement** (superseded by D90: measured in M15 on hardware):
+    WinUAE is not cycle-exact in the test configurations,
     so blitter against CPU per character is measured by hand on a
     cycle-exact A3000 configuration and recorded here; until then the
     blitter draws characters, as E5 assumed.
@@ -2571,3 +2572,14 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - KP Enter sends `\n` in numeric mode, as libvterm does.
   - NetBSD `amiga/dev/kbd.c` and `kbdmap.c` were references only; no code
     is copied.
+
+## D90: Blitter against CPU character drawing measured in M15
+- **Context:** D88 left the choice between the blitter and the CPU for
+  single characters to a measurement by hand on a cycle-exact WinUAE.
+  WinUAE is not cycle-exact for the 68030 (M15), so the result would say
+  little about the hardware.
+- **Decision:** the measurement moves to M15 and is made on real
+  hardware, with the other performance work. Until then the blitter
+  draws characters (D88). This supersedes D88's measurement bullet.
+- **Consequences:** M10 task 3 no longer waits on it; the code keeps both
+  paths (`amiblit.c` and `planar.c`), so the switch is a small change.

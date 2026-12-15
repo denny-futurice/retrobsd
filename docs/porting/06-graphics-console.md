@@ -490,9 +490,9 @@ struct itedisplay {
   - The first version waits for each blit by polling `DMACONR` BBUSY,
     with no blitter interrupt. A flag held at `splhigh` claims the
     blitter, for the later M18 users.
-  - Measuring a character drawn by the blitter against one drawn by the
-    CPU through `planar.c` is part of the task, by hand on a cycle-exact
-    WinUAE (D88). The faster one draws single characters.
+  - A character drawn by the blitter is measured against one drawn by
+    the CPU through `planar.c` in M15, on real hardware (D90). Until
+    then the blitter draws characters.
 - **Cursor:** drawn with XOR through `planar.c`. A hardware sprite is a
   later option for the backend; it changes nothing above.
 - **Colours:** the 16 ANSI colours go into `COLOR00`-`COLOR15`. In the

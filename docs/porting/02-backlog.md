@@ -1034,14 +1034,14 @@ console, clock and probing are per-board.
         `bdf2font.awk`), `planar.c` for the Amiga and Atari layouts,
         renderer types in `itedisp.h` (D87); tests `fontgen`, `font`,
         `planar`. About 8 KB of kernel text with both fonts
-  - [ ] Amiga display: `chipmem`, `amifb` (copper modes PAL/NTSC and
+  - [x] Amiga display: `chipmem`, `amifb` (copper modes PAL/NTSC and
         interlace, ring scroll, blitter, colours, bell), `custom.h`;
-        early console through `itecninit`; test `uae-blit`; blitter
-        against CPU measured; checked by eye on WinUAE (E5). Done so far
+        early console through `itecninit`; test `uae-blit`; checked by
+        eye on WinUAE (E5). Done
         (D88): `amiblit.c`, `amifb.c`, `chipmem.c`, `custom.h`, the
         kernel messages on screen in `pal-lace-4`, test `uae-blit`, a
-        WinUAE screenshot of the screen and a scroll. Open: the
-        measurement on a cycle-exact WinUAE
+        WinUAE screenshot of the screen and a scroll. The measurement
+        moved to M15 (D90)
   - [x] Amiga keyboard `amikbd` and `itekbd` with the US map (modifiers,
         Caps Lock, dead keys, repeat, `PASS8` rule); test `itekbd` (E6).
         Done (D89): `amikbd.c`, `itekbd.c`, `kmap_us.c`, polled console
@@ -1185,6 +1185,9 @@ hardware.
       any change. Candidates:
   - [ ] Alignment experiment: build everything with `-malign-int` (4-byte
         `int`/`long`/`double`) and compare against the GCC default (D17)
+  - [ ] Console characters: time a character drawn by the blitter
+        (`amiblit.c`) against one drawn by the CPU (`planar.c`) on the
+        A3000, and let the faster one draw single characters (D88, D90)
   - [ ] Signal set calls: `sigemptyset`/`sigaddset`/... are now function
         calls into `sigsetops.c` instead of header macros (D19). Measure
         whether the call overhead matters and, if so, inline them without
