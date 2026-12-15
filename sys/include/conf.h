@@ -49,7 +49,7 @@ struct cdevsw
 };
 
 #define UART_MAJOR      6
-#define UARTUSB_MAJOR   7
+#define ITE_MAJOR       7       /* m68k screen console (D86) */
 #define GPANEL_MAJOR    16
 
 #ifdef KERNEL

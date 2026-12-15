@@ -1,0 +1,14 @@
+libvterm's state layer for the screen console ite (D86).
+
+Source:   libvterm 0.3.3, Paul Evans, MIT licence (LICENSE)
+          https://www.leonerd.org.uk/code/libvterm/libvterm-0.3.3.tar.gz
+          sha256 09156f43dd2128bd347cbeebe50d9a571d32c64e0cf18d211197946aff7226e0
+
+include/ and src/ are copied unchanged from the release; screen.c and
+mouse.c are left out.  Our own files:
+
+  shim/         the standard C headers libvterm includes, for the kernel
+  vterm_kern.c  the C library functions it needs (vsnprintf and others)
+
+To update, replace include/ and src/ with the new release's files and
+rerun the itevterm smoke test.

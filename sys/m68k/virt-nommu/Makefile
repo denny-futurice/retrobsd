@@ -57,6 +57,13 @@ CFLAGS          = -O ${DEFS}
 COMPILE_C       = ${CC} -c ${CFLAGS} $<
 COMPILE_S       = ${CC} -c ${DEFS} $<
 
+# The screen console's libvterm (D86) includes the standard C headers,
+# which sys/m68k/vterm/shim provides for the kernel.  Its own sources
+# give false -Wmaybe-uninitialized warnings at -O.
+VTERM_OBJS      = vterm.o parser.o state.o pen.o encoding.o keyboard.o unicode.o
+${VTERM_OBJS} vterm_kern.o ite.o: CFLAGS += -I$S/m68k/vterm/shim -I$S/m68k/vterm/include
+${VTERM_OBJS}: CFLAGS += -Wno-maybe-uninitialized
+
 OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	init_sysent.o kern_clock.o kern_descrip.o kern_exec.o \
 	kern_exit.o kern_fork.o kern_mman.o kern_proc.o kern_prot.o \
@@ -122,7 +129,7 @@ SYSTEM_LD_TAIL  += ; $(OBJCOPY) --strip-all \
 endif
 
 # Option MD_ROOT (D78): the kernel carries a root filesystem image for
-# md1, from MDROOT (by default the one "make a3000" builds at the top).
+# md1, from MDROOT (by default the one "make a3000-mdroot" builds at the top).
 ifneq ($(filter -DMD_ROOT,$(PARAM)),)
 all:
 
@@ -137,7 +144,7 @@ mdroot.o: $(MDROOT) mdroot.path
 	    --rename-section .data=.mdroot,alloc,load,data,contents $(MDROOT) $@
 
 $(MDROOT):
-	@echo "$@: no root image for MD_ROOT; run \"make a3000\" at the top, or set MDROOT" >&2
+	@echo "$@: no root image for MD_ROOT; run \"make a3000-mdroot\" at the top, or set MDROOT" >&2
 	@false
 endif
 

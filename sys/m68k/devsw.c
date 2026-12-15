@@ -36,6 +36,9 @@
 #ifdef SER_ENABLED
 #   include <machine/a3000/ser.h>
 #endif
+#ifdef ITE_ENABLED
+#   include <machine/cons/ite.h>
+#endif
 #ifdef MD_ENABLED
 #   include <machine/md.h>
 #endif
@@ -184,8 +187,14 @@ const struct cdevsw cdevsw[] = {
     NOCDEV
 #endif
 },
-{   /* 7 - unused (PIC32 USB serial) */
+{   /* 7 - ite, the screen console (D86) */
+#ifdef ITE_ENABLED
+    iteopen,        iteclose,       iteread,        itewrite,
+    iteioctl,       nulldev,        itettys,        iteselect,
+    nostrategy,     itegetc,        iteputc,
+#else
     NOCDEV
+#endif
 },
 {   /* 8, 9 - pty */
 #ifdef PTY_ENABLED
