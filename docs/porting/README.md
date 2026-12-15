@@ -107,7 +107,7 @@ The machdep tests (`bootinfo` to `mdio`) also link the kernel's `sys/m68k/machde
 virt board's `sys/m68k/virt/board.c` (D72), with `ktest.c` standing in for the rest of the kernel, and are built with the `virt` board's
 `FPU_NO_FSAVE` (D28); they stop QEMU through `boot(RB_HALT)`, and
 `run.sh` checks that `halt` makes QEMU exit by itself with status 0.
-The trap tests (`ktrap` to `vdbytes`) add the kernel's `sys/m68k/trap.c`, `sys/m68k/virt/clock.c`,
+The trap tests (`ktrap` to `sderror`) add the kernel's `sys/m68k/trap.c`, `sys/m68k/virt/clock.c`,
 `sys/kernel/kern_clock.c` and `ttest.c`, which stubs the scheduler and signal calls
 (`psignal()` calls the test's `got_signal()`), enters user mode with `rte`, and pushes
 hand-built exception frames for what QEMU does not raise (D25). The system call tests define
@@ -187,6 +187,11 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `vdwrite` | writes reach the disk through the raw disk and a partition; sector 0 and a read-only disk refuse them | `vdwrite ok` |
 | `vdpart`  | MBR partitions (`disklabel.c`): entries, offsets, EOF and truncation at the end, missing partitions, a disk without an MBR | `vdpart ok` |
 | `vdbytes` | transfers of part of a sector, as swap does: a partial last sector read without touching memory past the count, written zero padded (D38) | `vdbytes ok` |
+| `scsiprobe` | the SCSI layer (`sys/m68k/scsi`, D82, D83) on the fake adapter in `scsistub.h`: the probe skips the adapter's ID, empty targets, unconnected units and LUNs past 0; disks numbered in target order, a tape and a 2048-byte block disk left out, a unit attention on READ CAPACITY retried | `scsiprobe ok` |
+| `sdpart`  | `sd` MBR partitions: entries, offsets, EOF, truncation and `EINVAL` at the end, missing partitions, a disk without an MBR | `sdpart ok` |
+| `sdrw`    | `sd` reads and writes through the adapter's start, go and interrupt, queued on the disk and on the adapter; sector 0 refuses writes | `sdrw ok` |
+| `sdbytes` | `sd` transfers of part of a sector: whole sectors first, the partial one through the bounce sector, zero padded on write, nothing copied past the count on read | `sdbytes ok` |
+| `sderror` | `sd` errors: REQUEST SENSE after CHECK CONDITION, a medium error fails at once, recovered errors and unit attentions retried twice, no target fails without sense | `sderror ok` |
 | `elf2aout` | host only, no QEMU: `tools/elf2aout` turns an m68k ELF (`aoutprog.S`) into an a.out whose big-endian header matches the section headers and whose image matches `objcopy -O binary`; an object file and little-endian, non-m68k and shared-object ELF files are refused (D39) | `PASS elf2aout` |
 | `fsutil`   | host only, no QEMU: `tools/fsutil` writes a big-endian filesystem (D37) that `--check` passes cleanly and `bsdread.c`, an independent reader, reads back past block 65535 and through `..` | `PASS fsutil` |
 | `kernel`   | the whole kernel builds and boots to the M2 finish line, without a disk | `panic: No root filesystem found!`, exit status 0 |

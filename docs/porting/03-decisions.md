@@ -2210,3 +2210,51 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     reselect, and then moves to interrupt-driven DMA.
 - **Consequences:** the definitions and probe code come from a tested
   source. The disk driver and the WD33C93 driver are this port's work.
+- **Amended by D83:** the disk driver is a block driver only for now, as
+  `vd` is; the character device comes with the raw disk tools.
+
+## D83: SCSI layer shape: hba contract, probe and the `sd` driver
+- **Context:** the third step of the M10 SCSI task builds D82's layer in
+  `sys/m68k/scsi/` before any controller driver exists, so the interface
+  a controller must offer has to be fixed now, and it is tested without
+  hardware.
+- **Decision:**
+  - **The hba contract is 4.4BSD's, as `esp.c` implements it**, and is
+    written down in `scsivar.h`: `hd_icmd` is polled, returns the status
+    byte or -1 when no target answers, and may be called from a unit's
+    intr routine (for REQUEST SENSE); `hd_start` hands the bus out at once
+    or queues the request; `hd_go` gets the buffer to move (`b_addr`,
+    `b_bcount`, `B_READ`) and returns 0 once started; on completion the
+    hba marks itself idle but keeps `hba_busy`, calls the unit's intr
+    routine with the status (or -1) and the residual count, then hands
+    the bus to the next in its queue. `hba_softc` gains `hba_id`, the
+    adapter's own ID, which the probe skips.
+  - **The probe is static:** the controller driver calls
+    `scsi_hbaattach()` from its own kconfig probe; it sends TEST UNIT
+    READY to every other target, and on each answering target probes
+    LUNs 0 to `SCSI_NLUNS - 1` (default 1, as some SCSI-1 devices answer
+    on every LUN) with TEST UNIT READY, REQUEST SENSE and INQUIRY. Units
+    whose INQUIRY says not connected are skipped; each other unit is
+    offered to the unit drivers in a table (`sd` under `SD_ENABLED`).
+    Targets come from a static table of 8.
+  - **`sd`** is block major 2 (PIC32's unused `sdramp` slot), up to 4
+    disks numbered in probe order, minors as `vd`'s (unit << 3 | MBR
+    partition). It takes disks, WORM, CD-ROM and MO units with 512-byte
+    blocks only; READ CAPACITY is tried again after a CHECK CONDITION, up
+    to 3 times, for a unit attention or a disk spinning up. A partial last
+    sector is a second command through a bounce sector, as in `vd`, so
+    the hba never pads. Errors fetch the sense; no sense, recovered error
+    and unit attention (keys 0, 1 and 6; 4.4BSD retried only 0 and 1) are
+    retried twice, others fail with EIO, as does a short transfer.
+    Sector 0 refuses writes. The kconfig `sd` probe only reports
+    whether the hba probe attached that unit, so the Config lists the
+    controller before `sd0`.
+  - **Tests use a fake adapter** (`docs/porting/smoke/scsistub.h`) that
+    keeps the contract above, with RAM disks, a tape, a 2048-byte block
+    disk and a unit attention: `scsiprobe`, `sdpart`, `sdrw`, `sdbytes`
+    and `sderror`.
+- **Consequences:** a controller driver only implements the contract,
+  and the layer and disk driver are tested before it exists. `sd`'s
+  bounce sector and request queue are one request per disk at a time,
+  like `vd`; DMA limits of the controller are the controller's (the
+  bounce-buffer task). The layer and `sd` add about 5.5 KB of text.

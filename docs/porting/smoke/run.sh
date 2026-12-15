@@ -69,6 +69,14 @@
 #                 disk refuse them
 #        vdpart   vd.c, disklabel.c: MBR partitions, offsets and bounds
 #        vdbytes  vd.c: transfers of part of a sector, as swap does (D38)
+#        scsiprobe scsi_subr.c, sd.c: the target probe and disk attach on
+#                 a fake host adapter (scsistub.h, D82)
+#        sdpart   sd.c, disklabel.c: MBR partitions, offsets and bounds
+#        sdrw     sd.c: reads and writes through the adapter, queued on
+#                 the disk and the adapter; sector 0 refuses writes
+#        sdbytes  sd.c: transfers of part of a sector, as swap does
+#        sderror  sd.c: REQUEST SENSE after CHECK CONDITION, retries of
+#                 recovered errors and unit attentions only
 #        mdio     md.c: the memory disk spans the RAM above the user window,
 #                 copies any byte count both ways at once, and keeps its
 #                 bounds (D41)
@@ -163,7 +171,8 @@
 # trap.c, the board's clock.c, kern_clock.c and
 # ttest.c; the exec, pipe, ptrace, signal and tty tests also link the one
 # kernel file they test, and the tty tests get QEMU input on stdin.  The
-# vd tests get two disk images (see vdstub.h).  The kernel test builds sys/m68k/virt-nommu/unix.elf with the board Makefile (in place, like a
+# vd tests get two disk images (see vdstub.h); the SCSI tests link
+# sys/m68k/scsi with a fake host adapter instead (see scsistub.h).  The kernel test builds sys/m68k/virt-nommu/unix.elf with the board Makefile (in place, like a
 # developer build; the products are gitignored) and boots it; kernel-pmmu,
 # kernel-a3000 and kernel-a3000-pmmu build sys/m68k/virt-pmmu,
 # sys/m68k/a3000-nommu and sys/m68k/a3000-030 the same way.
@@ -206,7 +215,8 @@ expected() {
     uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
     sigframe|sigreturn|sigfpu|sigfault|uentry|icode|ttyrx|ttyrxopen|intrnest|\
-    consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes) echo "$1 ok" ;;
+    consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes|\
+    scsiprobe|sdpart|sdrw|sdbytes|sderror) echo "$1 ok" ;;
     halt) echo "halted" ;;
     kernel) echo "panic: No root filesystem found!" ;;
     boot-a3000) echo "halted" ;;
@@ -826,7 +836,8 @@ run_test() {
     traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
-        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes"
+        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
+        scsiprobe sdpart sdrw sdbytes sderror"
     class=plain
     case " startup cacr $machdep $traps " in *" $name "*) class=startup ;; esac
     case " $machdep " in *" $name "*) class=machdep ;; esac
@@ -848,6 +859,8 @@ run_test() {
             cflags="$cflags -DCONS_MAJOR=UART_MAJOR -DCONS_MINOR=0" ;;
         vd*)
             cflags="$cflags -DVD_ENABLED" ;;
+        scsi*|sd*)
+            cflags="$cflags -DSD_ENABLED" ;;
         esac
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/machdep.c" -o "$out/machdep.o"
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/virt/board.c" -o "$out/board.o"
@@ -871,6 +884,7 @@ run_test() {
     ttyrx|ttyrxopen|intrnest) extra=m68k/virt/gftty ;;
     consdev|errmsg|nlist) extra="kernel/kern_sysctl m68k/sysctl" ;;
     vd*) extra="m68k/virt/vd m68k/disklabel" ;;
+    scsi*|sd*) extra="m68k/scsi/scsi_subr m68k/scsi/sd m68k/disklabel" ;;
     mdio) extra=m68k/md ;;
     clocksubr) extra=m68k/clock_subr ;;
     *) extra= ;;
@@ -916,7 +930,8 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
-        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
+        consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
+        scsiprobe sdpart sdrw sdbytes sderror mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial boot-a3000}; do
     run_test "$t" || status=1

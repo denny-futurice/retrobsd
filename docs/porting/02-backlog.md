@@ -973,10 +973,12 @@ console, clock and probing are per-board.
         SCSI support that RetroBSD removed and should be reintroduced,
         against a SCSI layer from 4.4BSD or NetBSD (D52): it has none;
         the layer comes from 4.4BSD-Lite2's `sys/dev/scsi` (D82)
-  - [ ] Keep the SCSI layer apart from the controller driver, so other
+  - [x] Keep the SCSI layer apart from the controller driver, so other
         controllers can use it: `sys/m68k/scsi/`, 4.4BSD-Lite2's
         `scsi.h`, `scsivar.h` and `scsi_subr.c` adapted, and a 2.11BSD
-        disk driver over `disklabel.c` (D82)
+        disk driver over `disklabel.c` (D82): `sd`, tested on a fake
+        adapter by `scsiprobe`, `sdpart`, `sdrw`, `sdbytes` and
+        `sderror` (D83)
   - [ ] Write the WD33C93 driver to the 33C93A's behaviour, with the
         B-only features off
   - [ ] Allow for DMA that reaches only part of memory, with bounce
