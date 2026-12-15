@@ -18,6 +18,7 @@ and tools (until the M17 native compiler tasks, D55).
 | [03-decisions.md](03-decisions.md)     | Decision record (D1-D69)                  |
 | [04-emulators.md](04-emulators.md)     | M7 emulator evaluation (D61, D63)         |
 | [05-memory-model.md](05-memory-model.md) | M8 memory model inventory and study       |
+| [06-graphics-console.md](06-graphics-console.md) | M10 screen console requirements |
 | [smoke/](smoke/)                       | Freestanding toolchain/QEMU smoke test    |
 | [../hardware/](../hardware/README.md)  | Hardware manuals, fetched (D57-D59)       |
 
