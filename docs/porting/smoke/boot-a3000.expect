@@ -1,6 +1,6 @@
 # Expected lines for boot-a3000.cmds (D78), each matched as a whole line.
 host m68k m68k
-root /dev/md1
+root /dev/sd0a
 update 1
 fpu 5
 speed 38400
@@ -8,5 +8,6 @@ still 38400
 line 300 of 300
 year 2030
 ahsc0: WD33C93 SCSI at dd0000, ID 7
-sdfile /tmp/sd/etc/fstab
+sdroot: root on sd0a
+full /games/banner /include/stdio.h
 sdread 2000 row 2000

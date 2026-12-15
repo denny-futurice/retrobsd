@@ -255,11 +255,18 @@ The A3000 kernel is started from AmigaOS by NetBSD's `loadbsd` (D75). The A3000 
 write `kernel.img`, the kernel moved to address 0 as loadbsd wants it. No-MMU userland is linked
 at the board's user window, so the A3000 has its own userland build (D78): `make a3000` copies
 the sources to a board tree in `build/a3000` (`tools/boardtree.sh`), builds and installs the
-userland there with `-DA3000`, makes an 8 MB root image `build/a3000/root.img` (without
-`/share/man`, `/games`, `/include` and `/share/examples`, see `sys/m68k/a3000/rootfs.exclude`)
-and builds the `a3000-nommu` kernel, which carries that image as its root disk `md1` (option
-`MD_ROOT`; `MDROOT=` names another image). Put `kernel.img` on a copy of the template boot
-disk, whose `S:Startup-Sequence` runs `C:LoadBSD sys:kernel.img`:
+userland there with `-DA3000`, makes a disk image `build/a3000/disk.img` partitioned as
+`sdcard.img` (root, swap and `/u`) with the whole tree on its root, and builds the
+`a3000-nommu` kernel. Attach `disk.img` as a SCSI disk (it is not an Amiga drive: AmigaOS keeps
+its own boot disk); at boot the `sdroot` service takes the root from partition 1 of the first
+SCSI disk whose MBR gives it as a 2.11BSD file system (D85), and swap is the fast RAM above the
+user window (`md0`). `/etc/fstab` names `/dev/sd0a`: behind an AmigaOS drive on a lower SCSI ID
+the disk is `sd1`, so make it `/dev/sd1a` there. A kernel can still carry its root instead
+(option `MD_ROOT` and device `md1`, D78): `make a3000-mdroot` makes the 8 MB image
+`build/a3000/root.img` for it (without `/share/man`, `/games`, `/include` and
+`/share/examples`, see `sys/m68k/a3000/rootfs.exclude`; `MDROOT=` names another image). Put
+`kernel.img` on a copy of the template boot disk, whose `S:Startup-Sequence` runs
+`C:LoadBSD sys:kernel.img`:
 
 ```shell
 make -j$(nproc) a3000
@@ -280,8 +287,8 @@ smoke test does all this and is skipped without `winuae`, `xdftool`, `python3`, 
 `docs/roms` or the template. It checks the memory size and the E clock loadbsd passes, Fat Gary's
 bus error (D76) and the CIA clock line (D77), then `uae/serial.py` logs in, runs
 `boot-a3000.cmds` (a `sleep 5` timed against host time checks the tick) and halts. A copy of
-`sdcard.img` is the SCSI disk at ID 1: the commands mount its root as `/dev/sd0a` and write a
-file on it through the WD33C93 driver (D84), and the test then checks the image with
+`disk.img` is the SCSI disk at ID 1 and the root, `/dev/sd0a` (D85): the commands write a file
+on it through the WD33C93 driver (D84), and the test then checks the image with
 `fsutil --check` and compares that file on the host.
 
 ## Debugging the kernel with GDB

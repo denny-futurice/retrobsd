@@ -1,5 +1,6 @@
-# Paths left out of the A3000 root image (D78), which the kernel embeds
-# (MD_ROOT) and loadbsd copies at every boot: the formatted manual pages,
+# Paths left out of the A3000 root image of "make a3000-mdroot" (D78), which
+# a kernel with option MD_ROOT embeds and loadbsd copies at every boot (the
+# SCSI disk image has them all, D85): the formatted manual pages,
 # the games, and the headers and examples, which are of no use before a
 # native compiler (M17).  See tools/boardtree.sh.
 /share/man

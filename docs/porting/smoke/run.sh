@@ -72,6 +72,8 @@
 #        scsiprobe scsi_subr.c, sd.c: the target probe and disk attach on
 #                 a fake host adapter (scsistub.h, D82)
 #        sdpart   sd.c, disklabel.c: MBR partitions, offsets and bounds
+#        sdroot   sd.c: the sdroot service takes the first disk with a
+#                 2.11BSD partition 1 as the root (D85)
 #        sdrw     sd.c: reads and writes through the adapter, queued on
 #                 the disk and the adapter; sector 0 refuses writes
 #        sdbytes  sd.c: transfers of part of a sector, as swap does
@@ -150,9 +152,8 @@
 #        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
 #        uae-fmterr   RTE of an unknown frame format: format error
 #        uae-serial   the harness alone: ROM start, serial result, ExitEmu
-#        boot-a3000   "make a3000" (D78): the a3000-nommu kernel with the
-#                     A3000 root image in it, on a copy of the loadbsd
-#                     template disk (tools/mkbootdisk.sh), boots from AmigaOS
+#        boot-a3000   "make a3000" (D78): the a3000-nommu kernel, on a
+#                     copy of the loadbsd template disk (tools/mkbootdisk.sh), boots from AmigaOS
 #                     through loadbsd under WinUAE to multi-user, with its
 #                     fast RAM size from loadbsd (D75), badaddr() finding
 #                     nothing at 0xd00000 through Fat Gary's bus error (D76)
@@ -160,11 +161,12 @@
 #                     Paula serial, runs boot-a3000.cmds (a sleep timed
 #                     against host time, stty speeds and an output burst
 #                     through the transmit interrupt, D79) and halts.
-#                     A copy of sdcard.img is SCSI ID 1 on the built-in
-#                     WD33C93, as a raw hardfile (D81); the ahsc driver
-#                     (D84) finds it as sd0, the commands mount sd0a and
-#                     write a file through DMA, and on the host the image
-#                     passes fsutil --check and holds that file intact.
+#                     A copy of the A3000 disk.img is SCSI ID 1 on the
+#                     built-in WD33C93, as a raw hardfile (D81); the ahsc
+#                     driver (D84) finds it as sd0, the sdroot service
+#                     makes sd0a the root (D85), the commands write a file
+#                     on it through DMA, and on the host the image passes
+#                     fsutil --check and holds that file intact.
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
 #
@@ -219,7 +221,7 @@ expected() {
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
     sigframe|sigreturn|sigfpu|sigfault|uentry|icode|ttyrx|ttyrxopen|intrnest|\
     consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes|\
-    scsiprobe|sdpart|sdrw|sdbytes|sderror) echo "$1 ok" ;;
+    scsiprobe|sdpart|sdroot|sdrw|sdbytes|sderror) echo "$1 ok" ;;
     halt) echo "halted" ;;
     kernel) echo "panic: No root filesystem found!" ;;
     boot-a3000) echo "halted" ;;
@@ -307,18 +309,11 @@ run_kernel_pmmu() {
 
 # kernel-a3000: the A3000 kernel builds (M9).  Its entry point is in the
 # fast RAM (D73), after the loadbsd version word (D75), and the Paula
-# serial driver is the console.
+# serial driver is the console, and the sdroot service finds the root
+# disk (D85).
 run_kernel_a3000() {
     a3000=$top/sys/m68k/a3000-nommu
-    # The root image of "make a3000" (MD_ROOT, D78), so that the kernel.img
-    # left behind still boots; without one, a one-block dummy, too small
-    # for md1 to attach: this checks the build only.
-    mdroot=$top/build/a3000/root.img
-    if [ ! -f "$mdroot" ]; then
-        mdroot=$out/noroot.img
-        head -c 1024 /dev/zero >"$mdroot"
-    fi
-    build_kernel kernel-a3000 "$a3000" MDROOT="$mdroot" || return 1
+    build_kernel kernel-a3000 "$a3000" || return 1
     start=$(${CROSS}nm "$a3000/unix.elf" | awk '$3 == "_start" { print $1 }')
     if [ "$start" != 07000404 ]; then
         echo "FAIL kernel-a3000: _start at '$start', not 07000404" >&2
@@ -326,6 +321,10 @@ run_kernel_a3000() {
     fi
     if ! ${CROSS}nm "$a3000/unix.elf" | grep -q ' T serputc$'; then
         echo "FAIL kernel-a3000: the Paula serial driver is not linked in" >&2
+        return 1
+    fi
+    if ! ${CROSS}nm "$a3000/unix.elf" | grep -q ' T sdrootattach$'; then
+        echo "FAIL kernel-a3000: the sdroot service is not linked in" >&2
         return 1
     fi
     echo "PASS kernel-a3000"
@@ -732,7 +731,7 @@ run_uae() {
 }
 
 # boot-a3000: AmigaOS runs loadbsd from the boot disk, and the kernel
-# boots to multi-user from the root image it carries (D78).  WinUAE's serial
+# boots to multi-user from the SCSI disk (D78, D85).  WinUAE's serial
 # port is a TCP socket, on which uae/serial.py logs in and runs
 # boot-a3000.cmds.  WinUAE does not stop by itself: stop it once
 # serial.py is done.  UAE_SERIAL_PORT (default 23457) is the TCP port.
@@ -745,10 +744,6 @@ run_boot_a3000() {
     command -v python3 >/dev/null || { echo "SKIP $name: python3 not found"; return 0; }
     [ -f "$rom" ] || { echo "SKIP $name: no A3000 Kickstart in docs/roms"; return 0; }
     [ -f "$template" ] || { echo "SKIP $name: no docs/disks/loadbsd_template.hdf"; return 0; }
-    [ -f "$top/sdcard.img" ] || {
-        echo "FAIL $name: no sdcard.img for the SCSI disk, run make (or the userland test) first" >&2
-        return 1
-    }
     a3000=$top/sys/m68k/a3000-nommu
     log=$out/$name-build.log
     if ! make -C "$top" -j"$(nproc)" CROSS="$CROSS" a3000 >"$log" 2>&1; then
@@ -762,7 +757,7 @@ run_boot_a3000() {
         echo "FAIL $name: no boot disk, see $out/$name-disk.log" >&2
         return 1
     fi
-    cp "$top/sdcard.img" "$out/$name-scsi.img"
+    cp "$top/build/a3000/disk.img" "$out/$name-scsi.img"
     sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@SCSI@|$out/$name-scsi.img|" \
         -e "s|@PORT@|$port|" "$here/uae/a3000-boot.uae" >"$out/$name.uae"
     # WinUAE's RP5C01 reads the host's local time: make that UTC (D80).
@@ -813,10 +808,15 @@ run_boot_a3000() {
             echo "FAIL $name: no line '$want'"
     done >"$out/$name-missing"
     [ -s "$out/$name-missing" ] && { cat "$out/$name-missing" >&2; return 1; }
-    # SCSI (D84): sd0 was probed through the WD33C93, and the file written
-    # on it by boot-a3000.cmds is on the image, intact, in a clean file system.
+    # SCSI (D84): sd0 was probed through the WD33C93 and is the root (D85),
+    # and the file written on it by boot-a3000.cmds is on the image, intact,
+    # in a clean file system after the halt.
     grep -q '^sd0 at ahsc0 target 1 unit 0: .* 102401 kbytes$' "$out/$name-console.txt" || {
-        echo "FAIL $name: no sd0 on ahsc0 target 1 with the 100 MB sdcard.img" >&2
+        echo "FAIL $name: no sd0 on ahsc0 target 1 with the 100 MB disk.img" >&2
+        return 1
+    }
+    grep -q '^root dev  = (2,1)$' "$out/$name-console.txt" || {
+        echo "FAIL $name: the root is not sd0a, (2,1)" >&2
         return 1
     }
     fsutil_clean "$name" "$out/$name-scsi.img" || return 1
@@ -855,7 +855,7 @@ run_test() {
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdrw sdbytes sderror"
+        scsiprobe sdpart sdroot sdrw sdbytes sderror"
     class=plain
     case " startup cacr $machdep $traps " in *" $name "*) class=startup ;; esac
     case " $machdep " in *" $name "*) class=machdep ;; esac
@@ -877,6 +877,8 @@ run_test() {
             cflags="$cflags -DCONS_MAJOR=UART_MAJOR -DCONS_MINOR=0" ;;
         vd*)
             cflags="$cflags -DVD_ENABLED" ;;
+        sdroot)
+            cflags="$cflags -DSD_ENABLED -DSDROOT_ENABLED" ;;
         scsi*|sd*)
             cflags="$cflags -DSD_ENABLED" ;;
         esac
@@ -949,7 +951,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdrw sdbytes sderror mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial boot-a3000}; do
     run_test "$t" || status=1

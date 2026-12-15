@@ -964,9 +964,10 @@ console, clock and probing are per-board.
       `settimeofday` calls `resettodr()` on both boards. `boot-a3000`
       checks the boot time against the host, `settodr` and `clocksubr`
       run on QEMU
-- [ ] Disk driver for the A3000 SCSI controller (SDMAC and WD33C93), so
+- [x] Disk driver for the A3000 SCSI controller (SDMAC and WD33C93), so
       root mounts from the disk image WinUAE attaches instead of the M9
-      RAM disk (`MD_ROOT` stays an option, D78):
+      RAM disk (`MD_ROOT` stays an option, D78; root on the disk with
+      the Partitions task, D85):
   - [x] Put `sdcard.img` into a UAE hardfile: a copy is SCSI ID 1 in
         `boot-a3000` as a raw hardfile, without a virtual RDB (D81)
   - [x] Check whether 2.11BSD upstream (the M8 reference submodule) has
@@ -983,16 +984,23 @@ console, clock and probing are per-board.
         B-only features off: `scsi/wd33c93.c` and the SDMAC glue
         `a3000/ahsc.c`, with interrupt-driven DMA (D84). `boot-a3000`
         mounts `sd0a`, writes and reads back a file, and checks the image
-        on the host; root on `sd0a` comes with the Partitions task
+        on the host; root on `sd0a` came with the Partitions task
   - Bounce buffers for DMA moved to M12: without the PMMU the SDMAC
     reaches all of memory and unaligned buffers are polled (D84)
-- [ ] Partitions on the A3000 disk (after the disk driver). First take
-      the simple route: root and swap on a second, non-Amiga drive (or
-      UAE hardfile) with the MBR partitions `sdcard.img` already has, so
-      the existing parser in `sys/m68k/disklabel.c` (D36) is enough and
-      AmigaOS keeps its own boot drive; root and swap then move from
-      `md1` and `md0` to `sd0a` and `sd0b`. The RDB parser for sharing one
-      drive with AmigaOS is deferred to M18, before the A1200
+- [x] Partitions on the A3000 disk (after the disk driver). First take
+      the simple route: root on a second, non-Amiga drive (or UAE
+      hardfile) with the MBR partitions `sdcard.img` already has, so the
+      existing parser in `sys/m68k/disklabel.c` (D36) is enough and
+      AmigaOS keeps its own boot drive. The RDB parser for sharing one
+      drive with AmigaOS is deferred to M18, before the A1200.
+      Done (D85): `make a3000` builds `build/a3000/disk.img`, partitioned
+      as `sdcard.img` with the whole tree on its root; the `sdroot`
+      service makes partition 1 of the first SCSI disk with a 2.11BSD
+      partition 1 the root, so the disk is found behind an AmigaOS one;
+      swap stays on `md0` in the no-MMU builds, faster than the disk. The
+      kernel no longer carries `md1` (`make a3000-mdroot` still makes an
+      image for option `MD_ROOT`). `boot-a3000` boots with root on `sd0a`,
+      `sdroot` tests the search on the fake adapter
 - [ ] Console on screen with keyboard input: a terminal on the board's
       display and keyboard, usable as the console and for logins. A large
       item, started by an architecture plan:

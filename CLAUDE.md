@@ -42,8 +42,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   reporting on the serial port and quitting through uaelib `ExitEmu`; they are skipped without
   `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub. `boot-a3000` runs
   `make a3000` and boots the A3000 kernel through AmigaOS and loadbsd on WinUAE (D75) to
-  multi-user, then runs commands at a root shell over WinUAE's TCP serial port (D78), including
-  a mount of and a write to the SCSI disk `sd0a` through the WD33C93 driver (D84); it also
+  multi-user with root on the SCSI disk `sd0a` (D85), then runs commands at a root shell over
+  WinUAE's TCP serial port (D78), including a write through the WD33C93 driver (D84); it also
   needs `xdftool`, `python3` and the local A3000 Kickstart and template disk in `docs/roms` and
   `docs/disks`.
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
@@ -211,8 +211,9 @@ disassembly), `unix.nm` (sorted symbols).
   `ser.c`, `a3000.h`, `kernel.ld`, the SDMAC SCSI glue `ahsc.c` over the WD33C93 driver in
   `sys/m68k/scsi/`), built in `a3000-nommu/` and `a3000-030/` (D74). Its
   userland is a second build in the board tree `build/a3000` (`make a3000`,
-  `tools/boardtree.sh`, D78), whose 8 MB root image the `a3000-nommu` kernel embeds as `md1`
-  (option `MD_ROOT`).
+  `tools/boardtree.sh`, D78), and its disk image `build/a3000/disk.img` is a SCSI disk whose
+  partition 1 the `sdroot` service makes the root (D85); swap stays on `md0`. Option `MD_ROOT`
+  (`make a3000-mdroot`) can still embed an 8 MB root image as `md1`.
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
   `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.
 - `include/` — target userland headers (`machine` is a symlink). Distinct from `sys/include/`.

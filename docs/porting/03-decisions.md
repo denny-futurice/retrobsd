@@ -2309,3 +2309,44 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   by the emulator, hence the chip reset and the board clearing INTREQ;
   both are right on real hardware too. Real-hardware timing (the 5 s
   step limit, the 250 ms selection timeout) is untested until M11.
+
+## D85: A3000 root on a SCSI disk found at boot, swap on `md0`
+- **Context:** with the WD33C93 driver (D84) the A3000 can take its root
+  from a SCSI disk instead of the image the kernel carries (D78). The
+  M10 Partitions task keeps it simple: a second, non-Amiga drive with
+  the MBR partitions `sdcard.img` has, so `disklabel.c` (D36) is enough
+  and AmigaOS keeps its own boot drive; RDB partitions wait for M18.
+  `sdcard.img` itself cannot be that disk: its programs are linked at
+  virt's user window, not the A3000's (D78). And `sd` numbers disks in
+  probe order (D83), so behind an AmigaOS drive on a lower SCSI ID, as
+  on most real A3000s, the disk is `sd1`, not `sd0`.
+- **Decision:**
+  - **The root is found at boot:** a kconfig service, `sdroot` in
+    `sd.c`, runs just before the root is mounted (the buffers are ready
+    then, not at probe time). It opens each attached disk and makes
+    partition 1 of the first one whose MBR gives it as a 2.11BSD file
+    system (type 0xb7) the root, `rootdev`; without one, the root stays
+    as the Config set it (`root on sd0a`, which also gives the major),
+    and the mount fails. The interrupts are let in for its reads, as for
+    the mount. `init_main` sets `pipedev` after the services.
+  - **Swap stays on `md0`** in the no-MMU builds: whole-process swapping
+    to RAM is faster than to the disk. `md0` now has all the fast RAM
+    above the user window, 15.6 MB on a 16 MB A3000.
+  - **The kernel no longer carries a root:** `a3000-nommu` drops option
+    `MD_ROOT` and `md1`, so `kernel.img` shrinks from about 8.5 MB to
+    about 110 KB; the option stays, with `make a3000-mdroot` making its
+    8 MB image without the manual pages, games and headers.
+  - **The A3000 disk image:** `make a3000` builds `build/a3000/disk.img`
+    from the board tree, partitioned as `sdcard.img` (100 MB root, 2 MB
+    swap, 100 MB `/u`) and with the whole tree on its root.
+    `/etc/fstab` names `/dev/sd0a`; behind an AmigaOS drive on SCSI it
+    must be edited to `/dev/sd1a`, as the README says.
+  - **Tests:** `boot-a3000` attaches `disk.img` as SCSI ID 1 and checks
+    the root is `sd0a`, writes a file on it and compares it on the host;
+    `sdroot` checks the search on the fake adapter: `sd0a`, then `sd1a`
+    past a disk without a 2.11BSD partition 1, then neither.
+- **Consequences:** one kernel boots from the disk wherever it sits on
+  the bus, but the device name in `fstab` does not follow it, and with
+  two BSD disks the lower SCSI ID wins. The A3000 cannot boot without
+  the disk unless built with `MD_ROOT`. The PMMU build `a3000-030` has
+  the same root search; where it swaps is decided in M12.
