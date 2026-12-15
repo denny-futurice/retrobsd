@@ -61,6 +61,7 @@ m68k/clock_subr.c               standard
 m68k/cons.c                     standard
 m68k/devsw.c                    standard
 m68k/disklabel.c                optional vd
+m68k/disklabel.c                optional sd
 m68k/md.c                       optional md
 m68k/machdep.c                  standard
 m68k/mem.c                      standard
@@ -71,3 +72,5 @@ m68k/locore.S                   standard
 m68k/trap.c                     standard
 m68k/vm_nommu.c                 optional mmu_none
 m68k/pmap.c                     optional pmmu_68030
+m68k/scsi/scsi_subr.c           optional sd
+m68k/scsi/sd.c                  optional sd

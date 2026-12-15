@@ -39,6 +39,9 @@
 #ifdef MD_ENABLED
 #   include <machine/md.h>
 #endif
+#ifdef SD_ENABLED
+#   include <machine/scsi/sd.h>
+#endif
 
 /*
  * Null routine; placed in insignificant entries
@@ -90,8 +93,13 @@ const struct bdevsw bdevsw[] = {
     NOBDEV
 #endif
 },
-{   /* 2 - unused (PIC32 sdramp) */
+{   /* 2 - sd: SCSI disk (D82) */
+#ifdef SD_ENABLED
+    sdopen,         sdclose,        sdstrategy,
+    sdsize,         sdioctl,
+#else
     NOBDEV
+#endif
 },
 {   /* 3 - unused (PIC32 mrams) */
     NOBDEV

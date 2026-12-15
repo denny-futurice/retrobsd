@@ -3,3 +3,4 @@
 #
 vd      0       # virtio block disk (D36)
 md      1       # memory disk for swap (D41)
+sd      2       # SCSI disk (D82)
