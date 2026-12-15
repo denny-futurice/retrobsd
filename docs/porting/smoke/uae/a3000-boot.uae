@@ -2,9 +2,10 @@
 ; AmigaOS from a copy of docs/disks/loadbsd_template.hdf, whose
 ; Startup-Sequence runs loadbsd on kernel.img.  The kernel is linked at
 ; 0x07000000: a3000mem_size is the motherboard fast RAM below 0x08000000
-; (mbresmem_size would be the bank above it).  The kernel's console is
-; Paula serial, here a TCP socket on 127.0.0.1 (D78): WinUAE waits for
-; uae/serial.py to connect before it starts.  A copy of sdcard.img is
+; (mbresmem_size would be the bank above it).  The console is the
+; screen (D92); Paula serial, with a second login, is a TCP socket on
+; 127.0.0.1 (D78): WinUAE waits for uae/serial.py to connect before it
+; starts.  A copy of build/a3000/disk.img, the root disk (D85), is
 ; SCSI ID 1 on the built-in WD33C93 (scsi1_a3000, D81): with geometry
 ; 0,0,0 WinUAE adds no virtual RDB, so the drive is the image sector for
 ; sector.  Boot priority -128 keeps AmigaOS booting from DH0.
