@@ -42,7 +42,8 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   reporting on the serial port and quitting through uaelib `ExitEmu`; they are skipped without
   `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub. `boot-a3000` runs
   `make a3000` and boots the A3000 kernel through AmigaOS and loadbsd on WinUAE (D75) to
-  multi-user, then runs commands at a root shell over WinUAE's TCP serial port (D78); it also
+  multi-user, then runs commands at a root shell over WinUAE's TCP serial port (D78), including
+  a mount of and a write to the SCSI disk `sd0a` through the WD33C93 driver (D84); it also
   needs `xdftool`, `python3` and the local A3000 Kickstart and template disk in `docs/roms` and
   `docs/disks`.
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
@@ -207,7 +208,8 @@ disassembly), `unix.nm` (sorted symbols).
   (`board.c`, `clock.c`, Goldfish tty `gftty.c`, virtio disk `vd.c`, `kernel.ld`), and
   `sys/m68k/virt-nommu/` and `virt-pmmu/` its `Config`s and generated `Makefile`s;
   `sys/m68k/a3000/` holds the Amiga 3000 board (`board.c`, the CIA `clock.c`, Paula serial
-  `ser.c`, `a3000.h`, `kernel.ld`), built in `a3000-nommu/` and `a3000-030/` (D74). Its
+  `ser.c`, `a3000.h`, `kernel.ld`, the SDMAC SCSI glue `ahsc.c` over the WD33C93 driver in
+  `sys/m68k/scsi/`), built in `a3000-nommu/` and `a3000-030/` (D74). Its
   userland is a second build in the board tree `build/a3000` (`make a3000`,
   `tools/boardtree.sh`, D78), whose 8 MB root image the `a3000-nommu` kernel embeds as `md1`
   (option `MD_ROOT`).

@@ -2258,3 +2258,54 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   bounce sector and request queue are one request per disk at a time,
   like `vd`; DMA limits of the controller are the controller's (the
   bounce-buffer task). The layer and `sd` add about 5.5 KB of text.
+
+## D84: The A3000 SCSI driver: WD33C93 chip part and SDMAC glue
+- **Context:** the fourth step of the M10 SCSI task drives the A3000's
+  built-in controller, a WD33C93 behind the SDMAC DMA chip, under the hba
+  contract of D83. Only WinUAE runs it (QEMU has no Amiga), so the code
+  follows the WD33C93A/B data sheet and NetBSD's `amiga/dev/sbic.c`,
+  `sbicreg.h`, `ahsc.c` and `ahscreg.h` (netbsd-10), and WinUAE's model
+  (`a2091.cpp`) was read only to check what it emulates (D60).
+- **Decision:**
+  - **Chip part and glue apart:** `sys/m68k/scsi/wd33c93.c` drives the
+    chip through ports and DMA hooks in its softc; `sys/m68k/a3000/ahsc.c`
+    is the SDMAC glue (registers at 0xdd0000, adapter ID 7, chip clock
+    14.3 MHz), its kconfig probe and the level 2 (PORTS) interrupt, which
+    `board_intr` calls before it clears INTREQ. A2091/A590 glue or the
+    A1200 later reuse the chip part.
+  - **One Select-with-ATN-and-Transfer per command**, with an interrupt
+    only at its end (EDI), asynchronous transfers, no disconnect or
+    reselection, and none of the 33C93A/B advanced features, so the
+    original chip's behaviour is enough. After an unexpected phase the
+    driver goes on as `sbic.c` does: a data phase is moved by Transfer
+    Info, a status phase resumes the command at phase 0x46 (at most 4
+    times); anything else aborts the command.
+  - **Errors reset the chip** (RESET, own ID rewritten before it), which
+    also drops its state for the target; the A3000 cannot reset the SCSI
+    bus. The CDB size register is written only for CDB groups other than
+    0, 1 and 5, which the chip sizes itself.
+  - **DMA is interrupt-driven:** `hd_go` starts the SDMAC (word or
+    longword transfers, so the buffer and length must be 4-byte aligned)
+    before the command, and `wdc_intr` finishes it, with a 30 s watchdog.
+    A buffer the glue refuses is moved by polled I/O inside `hd_go`, as is
+    every `hd_icmd`: in polled mode the chip asks for each byte through
+    the aux status, not by interrupt. Completion and the next queued
+    command run in a loop in `wdc_finish`, not by recursion. The buffer
+    cache (`bufdata`) and `sd`'s bounce sector are 4-byte aligned so that
+    disk blocks always take DMA.
+  - **DMA addresses are kernel addresses**, as for `vd`; the caches are
+    off. A user buffer under the PMMU and the 16 MB limit of Zorro II
+    boards are the bounce-buffer step.
+  - **No code is copied:** register numbers and values are from the data
+    sheet, checked against `sbicreg.h` and `ahscreg.h`; the command
+    sequence follows `sbic.c` but is written anew for the hba contract.
+  - **Root stays on `md1`** (D78) until the Partitions task; `/dev/sd0*`
+    and `/dev/sd1*` are on the root images, and `boot-a3000` mounts
+    `sd0a` (the copy of `sdcard.img`), writes a file over several
+    blocks, reads it back after a remount, and on the host checks the
+    image with `fsutil --check` and compares the file.
+- **Consequences:** the A3000 kernels gain about 2.7 KB of text. WinUAE's
+  WD33C93 does nothing on ABORT and its SDMAC interrupt is never cleared
+  by the emulator, hence the chip reset and the board clearing INTREQ;
+  both are right on real hardware too. Real-hardware timing (the 5 s
+  step limit, the 250 ms selection timeout) is untested until M11.

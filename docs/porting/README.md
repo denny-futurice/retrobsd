@@ -279,7 +279,10 @@ The kernel boots to multi-user and a `login:` prompt (root has no password). The
 smoke test does all this and is skipped without `winuae`, `xdftool`, `python3`, the ROM in
 `docs/roms` or the template. It checks the memory size and the E clock loadbsd passes, Fat Gary's
 bus error (D76) and the CIA clock line (D77), then `uae/serial.py` logs in, runs
-`boot-a3000.cmds` (a `sleep 5` timed against host time checks the tick) and halts.
+`boot-a3000.cmds` (a `sleep 5` timed against host time checks the tick) and halts. A copy of
+`sdcard.img` is the SCSI disk at ID 1: the commands mount its root as `/dev/sd0a` and write a
+file on it through the WD33C93 driver (D84), and the test then checks the image with
+`fsutil --check` and compares that file on the host.
 
 ## Debugging the kernel with GDB
 

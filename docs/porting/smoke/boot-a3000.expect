@@ -7,3 +7,6 @@ speed 38400
 still 38400
 line 300 of 300
 year 2030
+ahsc0: WD33C93 SCSI at dd0000, ID 7
+sdfile /tmp/sd/etc/fstab
+sdread 2000 row 2000

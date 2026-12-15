@@ -22,3 +22,14 @@ awk 'BEGIN { for (i = 1; i <= 300; i++) printf "line %d of 300\n", i }' </dev/nu
 # Setting the date writes the RP5C01 (D80); WinUAE ignores the write.
 date -u 3001011200 >/dev/null
 echo year `date -u | awk '{ print $6 }'`
+# SCSI (D84): the WD33C93 and SDMAC driver under sd (D82).  sd0 is a copy
+# of sdcard.img: mount its root, write a file over several blocks by DMA,
+# then remount and read it back.  run.sh checks the image with fsutil.
+mkdir /tmp/sd
+mount /dev/sd0a /tmp/sd
+echo sdfile `ls /tmp/sd/etc/fstab`
+awk 'BEGIN { for (i = 1; i <= 2000; i++) print "row", i }' </dev/null >/tmp/sd/tmp/sdtest
+umount /dev/sd0a
+mount /dev/sd0a /tmp/sd
+echo sdread `wc -l </tmp/sd/tmp/sdtest` `tail -1 /tmp/sd/tmp/sdtest`
+umount /dev/sd0a

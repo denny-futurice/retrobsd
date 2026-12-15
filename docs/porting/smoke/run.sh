@@ -161,7 +161,10 @@
 #                     against host time, stty speeds and an output burst
 #                     through the transmit interrupt, D79) and halts.
 #                     A copy of sdcard.img is SCSI ID 1 on the built-in
-#                     WD33C93, as a raw hardfile (D81).
+#                     WD33C93, as a raw hardfile (D81); the ahsc driver
+#                     (D84) finds it as sd0, the commands mount sd0a and
+#                     write a file through DMA, and on the host the image
+#                     passes fsutil --check and holds that file intact.
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
 #
@@ -810,6 +813,21 @@ run_boot_a3000() {
             echo "FAIL $name: no line '$want'"
     done >"$out/$name-missing"
     [ -s "$out/$name-missing" ] && { cat "$out/$name-missing" >&2; return 1; }
+    # SCSI (D84): sd0 was probed through the WD33C93, and the file written
+    # on it by boot-a3000.cmds is on the image, intact, in a clean file system.
+    grep -q '^sd0 at ahsc0 target 1 unit 0: .* 102401 kbytes$' "$out/$name-console.txt" || {
+        echo "FAIL $name: no sd0 on ahsc0 target 1 with the 100 MB sdcard.img" >&2
+        return 1
+    }
+    fsutil_clean "$name" "$out/$name-scsi.img" || return 1
+    rm -rf "$out/$name-sd" && mkdir "$out/$name-sd"
+    (cd "$out/$name-sd" && timeout 60 "$top/tools/fsutil/fsutil" --extract --partition=1 \
+        "$out/$name-scsi.img") >/dev/null 2>&1
+    awk 'BEGIN { for (i = 1; i <= 2000; i++) print "row", i }' >"$out/$name-sdtest"
+    cmp -s "$out/$name-sdtest" "$out/$name-sd/tmp/sdtest" || {
+        echo "FAIL $name: /tmp/sdtest on sd0a differs from what boot-a3000.cmds wrote" >&2
+        return 1
+    }
     check_result "$name" "$result"
 }
 

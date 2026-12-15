@@ -979,8 +979,11 @@ console, clock and probing are per-board.
         disk driver over `disklabel.c` (D82): `sd`, tested on a fake
         adapter by `scsiprobe`, `sdpart`, `sdrw`, `sdbytes` and
         `sderror` (D83)
-  - [ ] Write the WD33C93 driver to the 33C93A's behaviour, with the
-        B-only features off
+  - [x] Write the WD33C93 driver to the 33C93A's behaviour, with the
+        B-only features off: `scsi/wd33c93.c` and the SDMAC glue
+        `a3000/ahsc.c`, with interrupt-driven DMA (D84). `boot-a3000`
+        mounts `sd0a`, writes and reads back a file, and checks the image
+        on the host; root on `sd0a` comes with the Partitions task
   - [ ] Allow for DMA that reaches only part of memory, with bounce
         buffers: a Zorro II controller (A2091/A590) reaches only the first
         16 MB, and other boards have the same kind of limit
@@ -988,7 +991,8 @@ console, clock and probing are per-board.
       the simple route: root and swap on a second, non-Amiga drive (or
       UAE hardfile) with the MBR partitions `sdcard.img` already has, so
       the existing parser in `sys/m68k/disklabel.c` (D36) is enough and
-      AmigaOS keeps its own boot drive. The RDB parser for sharing one
+      AmigaOS keeps its own boot drive; root and swap then move from
+      `md1` and `md0` to `sd0a` and `sd0b`. The RDB parser for sharing one
       drive with AmigaOS is deferred to M18, before the A1200
 - [ ] Console on screen with keyboard input: a terminal on the board's
       display and keyboard, usable as the console and for logins. A large
