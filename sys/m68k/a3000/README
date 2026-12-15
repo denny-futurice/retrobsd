@@ -5,7 +5,9 @@ Paula, memory size, Fat Gary's bus error for badaddr() probing (D76),
 udelay on CIA-B timer B, halt and reset), clock.c (the tick from CIA-B
 timer A at level 6, D77), rtc.c (the RP5C01 battery-backed clock, in
 UTC unless option RTC_OFFSET is set, D80), the Paula serial driver ser.c
-(the tty on the transmit and receive interrupts, a polled console, D79),
+(the tty on the transmit and receive interrupts, a polled console, D79;
+the console is the screen and keyboard, and loadbsd -v copies its output
+to the serial port, D92),
 the register header a3000.h (it includes the custom chip and CIA
 definitions in ../amiga/custom.h, shared with the screen console and
 the keyboard driver amikbd.c in ../amiga, D88, D89), files.kconf (read by kconfig after
@@ -24,5 +26,6 @@ Userland is built for the A3000's user window in a board tree (D78):
 "make a3000" at the top runs tools/boardtree.sh into build/a3000, builds
 the userland and an 8 MB root image there, and the a3000-nommu kernel with
 the image in it (option MD_ROOT, root on md1, swap on md0 after it).  The
-board tree takes root/ (etc/fstab) over the sources and leaves out the
+board tree takes root/ (etc/fstab, and etc/ttys with gettys on the
+screen console and the serial port, D92) over the sources and leaves out the
 paths in rootfs.exclude.  The kernel boots to multi-user.

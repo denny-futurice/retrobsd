@@ -550,24 +550,27 @@ struct itedisplay {
   is set to the new size, and `SIGWINCH` goes to its process group.
 - A small command `itemode` sets the mode from the shell.
 
-### E8 Console on the screen and logins (D2)
-- The A3000 Configs switch `CONS_MAJOR` to `ITE_MAJOR` once the screen
-  console works. Until then the serial port stays the console.
-- The A3000 board tree gets its own `etc/ttys`:
-  - `console` runs a getty with an existing TERM.
-  - `tty0` (the serial port) runs a getty by default. The comment says to
+### E8 Console on the screen and logins (D2, D92)
+- The A3000 Configs set `CONS_MAJOR` to `ITE_MAJOR`: the screen and
+  keyboard are the console, `/dev/ttye0` (major 7).
+- The A3000 board tree has its own `etc/ttys`:
+  - `console` runs getty `std.default` with TERM `amigaterm-color`.
+  - `tty0` (the serial port) runs getty `std.9600`. The comment says to
     turn it `off` to leave the port free for SLIP.
-- TERM is `xterm`, or a fixed `xterm-color`: the current entry refers to
-  `xterm-r6`, which `etc/termcap` lacks. Which one is chosen in the
-  console task.
+- TERM: `xterm-color` refers to `xterm-r6`, which `etc/termcap` lacks, so
+  `src/libtermlib/termcap/termcap.small` (installed as `/etc/termcap`)
+  has new self-contained entries `amigaterm` and
+  `amigaterm-color` (8 colours) for what libvterm and the Amiga keyboard
+  do (D92).
 - Kernel messages over the serial port:
-  - The A3000 builds enable the kernel message buffer (`log`,
-    `/dev/klog`).
+  - The A3000 builds enable the kernel message buffer (`service log`,
+    `/dev/klog`), started first in `main()`.
   - A new command `dmesg` reads `/dev/klog` without blocking and prints
     what is there. The 2.11BSD `dmesg` reads `/unix` through `nlist` and
     does not fit a kernel booted by loadbsd.
-  - `boot-a3000` logs in on the serial getty and checks the probe lines
-    in the `dmesg` output instead of the console.
+  - With loadbsd `-v` the kernel also copies the console output to the
+    serial port (D92). `boot-a3000` boots with `-v`, logs in on the
+    serial getty and checks `dmesg` too.
 
 ### E9 Sources and licences
 | Source | Licence | Use |
@@ -591,7 +594,7 @@ struct itedisplay {
 | `itekbdrep` | QEMU | key repeat: delay and rate, stop on release or another key, none before the tty is open (D89) |
 | `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
 | `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89); `UAE_KBD_MANUAL=1` opens WinUAE's window and shows each key typed there, until Esc (D91) |
-| `boot-a3000` | WinUAE | boots with the screen as console, logs in on serial, `dmesg` shows the probe lines |
+| `boot-a3000` | WinUAE | boots with the screen as console and loadbsd `-v`, logs in on serial, `dmesg` shows the banner and `amikbd0`; types a root login on the screen through the GDB stub (`@keys`) and reads its TERM back over serial (D92) |
 
 The copper display itself (modes, interlace, scroll) is checked by eye on
 WinUAE, and on the owner's hardware.

@@ -276,23 +276,29 @@ the disk is `sd1`, so make it `/dev/sd1a` there. A kernel can still carry its ro
 
 ```shell
 make -j$(nproc) a3000
-tools/mkbootdisk.sh sys/m68k/a3000-nommu/kernel.img /tmp/a3000.hdf
+tools/mkbootdisk.sh -l -v sys/m68k/a3000-nommu/kernel.img /tmp/a3000.hdf
 ```
+
+`-l` gives loadbsd flags: with `-v` the kernel copies its console output, the screen, to the
+serial port (D92).
 
 `mkbootdisk.sh` needs `xdftool` (amitools) and copies `docs/disks/loadbsd_template.hdf`; the
 template itself is never changed. Boot the copy as an A3000 with the A3000 Kickstart 3.1 and 16
 MB of motherboard fast RAM: `docs/porting/smoke/uae/a3000-boot.uae` is such a configuration,
 with `@ROM@`, `@HDF@` and `@PORT@` to fill in. The fast RAM must be `a3000mem_size=16`, at
 `0x07000000` where the kernel is linked; `mbresmem_size` puts it at `0x08000000`, and the kernel
-then stops at its first instruction. The console is Paula serial, at 9600 baud; that
-configuration makes it a TCP socket, `unix.serial_port=TCP://127.0.0.1:port/wait`, and WinUAE
+then stops at its first instruction. The console is the screen and keyboard (D92), with
+TERM `amigaterm-color`; Paula serial, at 9600 baud, has a second getty (`dmesg` there prints the
+kernel messages). That configuration makes the serial port a TCP socket, `unix.serial_port=TCP://127.0.0.1:port/wait`, and WinUAE
 waits for a connection (`socat -,raw,echo=0,escape=0x1d tcp:127.0.0.1:port`; not `telnet`,
 which echoes locally on a plain socket; or `unix.serial_port=` a file for output only).
-The kernel boots to multi-user and a `login:` prompt (root has no password). The `boot-a3000`
+The kernel boots to multi-user and a `login:` prompt on both (root has no password). The `boot-a3000`
 smoke test does all this and is skipped without `winuae`, `xdftool`, `python3`, the ROM in
 `docs/roms` or the template. It checks the memory size and the E clock loadbsd passes, Fat Gary's
 bus error (D76) and the CIA clock line (D77), then `uae/serial.py` logs in, runs
-`boot-a3000.cmds` (a `sleep 5` timed against host time checks the tick) and halts. A copy of
+`boot-a3000.cmds` (a `sleep 5` timed against host time checks the tick) and halts. The
+commands check `dmesg`, and `@keys` lines type a root login and a command on the screen as
+Amiga key codes through WinUAE's GDB stub (D92). A copy of
 `disk.img` is the SCSI disk at ID 1 and the root, `/dev/sd0a` (D85): the commands write a file
 on it through the WD33C93 driver (D84), and the test then checks the image with
 `fsutil --check` and compares that file on the host.

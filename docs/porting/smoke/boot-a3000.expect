@@ -1,5 +1,9 @@
 # Expected lines for boot-a3000.cmds (D78), each matched as a whole line.
 host m68k m68k
+banner 1
+kbd 1
+screen amigaterm-color
+termcap 2
 root /dev/sd0a
 update 1
 fpu 5

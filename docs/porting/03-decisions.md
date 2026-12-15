@@ -2599,3 +2599,54 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Consequences:** it checks the raw codes only, not the keymap or
   `itekbd`; those are tried by hand once the screen has a login
   (task 5). `make check` never sets the variable, so it stays automatic.
+
+## D92: The screen is the A3000 console
+- **Context:** with the display (D88) and the keyboard (D89) working,
+  M10 task 5 moves the A3000 console from Paula serial to the screen
+  (06 E8). `boot-a3000` (D78) drives a root shell over serial, and its
+  checks read the kernel messages from the serial port.
+- **Decision:**
+  - Both A3000 Configs set `CONS_MAJOR=ITE_MAJOR`, `CONS_MINOR=0` and
+    `service log`; virt is unchanged. The ite cdev (major 7) is
+    `/dev/ttye0` in `rootfs.manifest` and `etc/MAKEDEV`.
+  - `loginit()` runs first in `main()`, so the message buffer has the
+    banner and the probe lines too. The `service log` hook `logattach()`
+    does nothing.
+  - Kernel messages on serial are chosen at boot, not in the Config:
+    with loadbsd `-v` (NetBSD's `AB_VERBOSE`, 0x20000, in `d7`, see
+    NetBSD `stand/loadbsd/loadbsd.c` and `startit.s`), `board_startup`
+    initialises Paula and sets `cons_uartcopy`, and `cnputc` copies each
+    byte to `ser`'s polled output. Other loadbsd flags are ignored.
+  - A new `dmesg` (`src/cmd/dmesg.c`, our own code) reads `/dev/klog`
+    with `O_NDELAY` until it is empty. The log driver discards what it
+    returns, so a second `dmesg` prints only newer messages; without
+    `log` (virt) it fails on the open.
+  - TERM on the screen is a new self-contained termcap entry
+    `amigaterm-color` (in `src/libtermlib/termcap/termcap.small`, which
+    is installed as `/etc/termcap`) (8 colours, built on `amigaterm`): xterm's
+    sequences that libvterm handles, DEC graphics through `ac`, `kb`
+    0177, no Insert/Home/End/page keys (the Amiga keyboard has none),
+    and Help as F11. `xterm-color` was not usable: it needs the missing
+    `xterm-r6`.
+  - The A3000 board tree's `etc/ttys` runs getty `std.default` on the
+    console and `std.9600` on `tty0`; the comment says to turn `tty0` off
+    to use the port for SLIP.
+  - `etc/MAKEDEV` had the PIC32 majors for `klog` (3) and `fd` (4); they
+    are now 5 and 3, as in the manifest.
+  - Testing: `tools/mkbootdisk.sh -l flags` rewrites the copy's
+    `C:LoadBSD sys:kernel.img` line, and `boot-a3000` boots with `-v`.
+    `uae/serial.py` gains `@keys [text]`: it types text and Return as US
+    raw key codes through WinUAE's GDB stub, speaking the remote protocol
+    itself (connect, `monitor input sequence`, continue, poll `input
+    status` until completed, detach). `boot-a3000` logs in on the screen
+    as root, writes `$TERM` to a file there and reads it over serial,
+    and checks the banner and `amikbd0` in `dmesg`.
+- **Consequences:**
+  - The screen getty and the serial getty both run; `boot-a3000` keeps
+    its serial shell, so its other checks are unchanged.
+  - `@keys` needs no `gdb-multiarch`. Each call stops the machine briefly
+    when it connects; the stub cancels a sequence on detach, so it
+    detaches only once the sequence is completed.
+  - Without `-v` nothing goes to the serial port until getty opens it.
+  - The flag semantics come from NetBSD's loadbsd (reference only);
+    nothing is copied.

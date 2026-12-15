@@ -1,6 +1,22 @@
 # Commands for the boot-a3000 smoke test (D78), typed at the root prompt on
 # Paula serial by uae/serial.py; boot-a3000.expect has their output.
 echo host `uname -n` `uname -m`
+# The kernel message buffer (D92): the boot messages, from the banner on.
+dmesg >/tmp/dmesg
+echo banner `grep -c '^2.11 BSD Unix for m68k' /tmp/dmesg`
+echo kbd `grep -c '^amikbd0: keyboard on CIA-A' /tmp/dmesg`
+# The screen is the console (D92): log in on it with the keyboard; the
+# shell there writes TERM from /etc/ttys to a file read here.
+@keys root
+sleep 2
+# Root's empty password.
+@keys
+sleep 3
+@keys echo $TERM >/tmp/screen
+sleep 3
+echo screen `cat /tmp/screen`
+# Its termcap entries are installed (from libtermlib's termcap.small).
+echo termcap `grep -c '^amigaterm' /etc/termcap`
 # The CIA-B tick (D77) against host time: WinUAE runs in real time.
 sleep 5
 @elapsed 4.5 7

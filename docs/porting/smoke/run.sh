@@ -194,7 +194,11 @@
 #                     driver (D84) finds it as sd0, the sdroot service
 #                     makes sd0a the root (D85), the commands write a file
 #                     on it through DMA, and on the host the image passes
-#                     fsutil --check and holds that file intact.
+#                     fsutil --check and holds that file intact.  The
+#                     screen is the console; loadbsd -v copies it to
+#                     serial, the commands check dmesg, and @keys types a
+#                     root login on the screen through WinUAE's GDB stub,
+#                     whose TERM is read back over serial (D92).
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
 #
@@ -864,19 +868,23 @@ run_boot_a3000() {
     fi
     hdf=$out/$name.hdf serial=$out/$name-serial.txt port=${UAE_SERIAL_PORT:-23457}
     rm -f "$serial"
-    if ! "$top/tools/mkbootdisk.sh" "$a3000/kernel.img" "$hdf" >"$out/$name-disk.log" 2>&1; then
+    # loadbsd -v copies the console, the screen, to the serial port (D92).
+    if ! "$top/tools/mkbootdisk.sh" -l -v "$a3000/kernel.img" "$hdf" >"$out/$name-disk.log" 2>&1; then
         echo "FAIL $name: no boot disk, see $out/$name-disk.log" >&2
         return 1
     fi
     cp "$top/build/a3000/disk.img" "$out/$name-scsi.img"
     sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@SCSI@|$out/$name-scsi.img|" \
         -e "s|@PORT@|$port|" "$here/uae/a3000-boot.uae" >"$out/$name.uae"
+    # serial.py types at the screen's login through the GDB stub (@keys, D92).
+    printf 'debugging_features=gdbserver\ngdb_port=%s\n' $uae_port >>"$out/$name.uae"
     # WinUAE's RP5C01 reads the host's local time: make that UTC (D80).
     (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TZ=UTC \
         timeout -s INT -k 5 300 winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
     uae=$!
-    python3 "$here/uae/serial.py" $port "$serial" "$here/$name.cmds" 2>"$out/$name-driver.txt"
+    python3 "$here/uae/serial.py" $port "$serial" "$here/$name.cmds" $uae_port \
+        2>"$out/$name-driver.txt"
     driver=$?
     kill -INT $uae 2>/dev/null || true
     wait $uae 2>/dev/null || true

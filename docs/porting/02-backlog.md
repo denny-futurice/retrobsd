@@ -1048,8 +1048,11 @@ console, clock and probing are per-board.
         input; tests `itekbd`, `itekbdrep`, `uae-kbd`
   - [ ] Keyboard reset warning: hold KDAT low on the second 0x78 to sync
         the disks before the keyboard resets the machine (D89)
-  - [ ] Screen as the A3000 console: Configs, `ttys`, `/dev/ttye0`,
-        TERM, option `log`, `dmesg`, `boot-a3000` on the serial login (E8)
+  - [x] Screen as the A3000 console: Configs, `ttys`, `/dev/ttye0`,
+        TERM, option `log`, `dmesg`, `boot-a3000` on the serial login (E8).
+        Done (D92): `CONS_MAJOR=ITE_MAJOR`, `service log` from the start
+        of `main()`, the serial copy with loadbsd `-v`, `dmesg`,
+        `amigaterm-color`, the A3000 `ttys`, `@keys` in `boot-a3000`
   - [ ] Mode switch: `ITEIOCSMODE`/`ITEIOCGMODE`, winsize and SIGWINCH,
         `itemode` (E7)
   - [ ] Keymaps: `ITEIOCSKMAP`/`ITEIOCGKMAP`, `loadkmap`, the UK, DE, FR,
