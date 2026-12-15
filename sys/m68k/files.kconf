@@ -60,6 +60,9 @@ kernel/vm_swp.c                 standard
 m68k/clock_subr.c               standard
 m68k/cons.c                     standard
 m68k/cons/ite.c                 optional ite
+m68k/cons/planar.c              optional ite
+m68k/cons/fonts/font8x8.c       optional ite
+m68k/cons/fonts/spleen8x16.c    optional ite
 m68k/devsw.c                    standard
 m68k/disklabel.c                optional vd
 m68k/disklabel.c                optional sd
