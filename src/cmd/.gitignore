@@ -12,6 +12,7 @@ cp
 dd
 df
 diskspeed
+dmesg
 du
 echo
 ed

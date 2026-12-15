@@ -187,6 +187,13 @@ major 6
 minor 0
 
 #
+# The Amiga screen and keyboard (D92), the A3000 console.
+#
+cdev /dev/ttye0
+major 7
+minor 0
+
+#
 # Pseudo-terminals.
 #
 cdev /dev/ttyp0
@@ -278,6 +285,7 @@ file /bin/df
 mode 02755
 file /bin/diff
 file /bin/diskspeed
+file /bin/dmesg
 file /bin/du
 file /bin/echo
 file /bin/ed

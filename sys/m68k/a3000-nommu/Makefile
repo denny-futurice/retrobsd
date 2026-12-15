@@ -10,8 +10,9 @@ PARAM += -DSD_ENABLED
 PARAM += -DSD1_ENABLED
 PARAM += -DSDROOT_ENABLED
 PARAM += -DMD_ENABLED
+PARAM += -DLOG_ENABLED
 PARAM += -DCONS_MINOR=0
-PARAM += -DCONS_MAJOR=UART_MAJOR
+PARAM += -DCONS_MAJOR=ITE_MAJOR
 PARAM += -DMMU_NONE
 PARAM += -DITE_FONT=16
 PARAM += -DITE_DEPTH=4
@@ -75,17 +76,18 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	init_sysent.o kern_clock.o kern_descrip.o kern_exec.o \
 	kern_exit.o kern_fork.o kern_mman.o kern_proc.o kern_prot.o \
 	kern_prot2.o kern_resource.o kern_sig.o kern_sig2.o kern_subr.o \
-	kern_synch.o kern_sysctl.o kern_time.o subr_prf.o subr_rmap.o \
-	sys_generic.o sys_inode.o sys_pipe.o sys_process.o syscalls.o \
-	tty.o tty_subr.o tty_tty.o ufs_alloc.o ufs_bio.o ufs_bmap.o \
-	ufs_dsort.o ufs_fio.o ufs_inode.o ufs_mount.o ufs_namei.o \
-	ufs_subr.o ufs_syscalls.o ufs_syscalls2.o vfs_vnops.o vm_sched.o \
-	vm_swap.o vm_swp.o amiblit.o amifb.o amikbd.o chipmem.o \
-	clock_subr.o cons.o ite.o itekbd.o kmap_us.o planar.o font8x8.o \
-	spleen8x16.o devsw.o disklabel.o md.o machdep.o mem.o signal.o \
-	swap.o sysctl.o locore.o trap.o vm_nommu.o vterm_kern.o \
-	encoding.o keyboard.o parser.o pen.o state.o unicode.o vterm.o \
-	scsi_subr.o sd.o wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
+	kern_synch.o kern_sysctl.o kern_time.o subr_log.o subr_prf.o \
+	subr_rmap.o sys_generic.o sys_inode.o sys_pipe.o sys_process.o \
+	syscalls.o tty.o tty_subr.o tty_tty.o ufs_alloc.o ufs_bio.o \
+	ufs_bmap.o ufs_dsort.o ufs_fio.o ufs_inode.o ufs_mount.o \
+	ufs_namei.o ufs_subr.o ufs_syscalls.o ufs_syscalls2.o \
+	vfs_vnops.o vm_sched.o vm_swap.o vm_swp.o amiblit.o amifb.o \
+	amikbd.o chipmem.o clock_subr.o cons.o ite.o itekbd.o kmap_us.o \
+	planar.o font8x8.o spleen8x16.o devsw.o disklabel.o md.o \
+	machdep.o mem.o signal.o swap.o sysctl.o locore.o trap.o \
+	vm_nommu.o vterm_kern.o encoding.o keyboard.o parser.o pen.o \
+	state.o unicode.o vterm.o scsi_subr.o sd.o wd33c93.o board.o \
+	clock.o rtc.o ser.o ahsc.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -97,13 +99,13 @@ CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/kern_prot2.c $S/kernel/kern_resource.c \
 	$S/kernel/kern_sig.c $S/kernel/kern_sig2.c $S/kernel/kern_subr.c \
 	$S/kernel/kern_synch.c $S/kernel/kern_sysctl.c \
-	$S/kernel/kern_time.c $S/kernel/subr_prf.c $S/kernel/subr_rmap.c \
-	$S/kernel/sys_generic.c $S/kernel/sys_inode.c \
-	$S/kernel/sys_pipe.c $S/kernel/sys_process.c \
-	$S/kernel/syscalls.c $S/kernel/tty.c $S/kernel/tty_subr.c \
-	$S/kernel/tty_tty.c $S/kernel/ufs_alloc.c $S/kernel/ufs_bio.c \
-	$S/kernel/ufs_bmap.c $S/kernel/ufs_dsort.c $S/kernel/ufs_fio.c \
-	$S/kernel/ufs_inode.c $S/kernel/ufs_mount.c \
+	$S/kernel/kern_time.c $S/kernel/subr_log.c $S/kernel/subr_prf.c \
+	$S/kernel/subr_rmap.c $S/kernel/sys_generic.c \
+	$S/kernel/sys_inode.c $S/kernel/sys_pipe.c \
+	$S/kernel/sys_process.c $S/kernel/syscalls.c $S/kernel/tty.c \
+	$S/kernel/tty_subr.c $S/kernel/tty_tty.c $S/kernel/ufs_alloc.c \
+	$S/kernel/ufs_bio.c $S/kernel/ufs_bmap.c $S/kernel/ufs_dsort.c \
+	$S/kernel/ufs_fio.c $S/kernel/ufs_inode.c $S/kernel/ufs_mount.c \
 	$S/kernel/ufs_namei.c $S/kernel/ufs_subr.c \
 	$S/kernel/ufs_syscalls.c $S/kernel/ufs_syscalls2.c \
 	$S/kernel/vfs_vnops.c $S/kernel/vm_sched.c $S/kernel/vm_swap.c \
@@ -286,6 +288,9 @@ kern_sysctl.o: $S/kernel/kern_sysctl.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 kern_time.o: $S/kernel/kern_time.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+subr_log.o: $S/kernel/subr_log.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 subr_prf.o: $S/kernel/subr_prf.c ${SYSTEM_DEP}

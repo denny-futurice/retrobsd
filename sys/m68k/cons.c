@@ -12,11 +12,14 @@
 #include <sys/ioctl.h>
 #include <sys/tty.h>
 #include <sys/systm.h>
+#include <machine/board.h>
 #ifdef ITE_ENABLED
 #   include <machine/cons/ite.h>
 #endif
 
 struct tty cnttys [1];
+
+int cons_uartcopy;
 
 int cnopen(dev_t cn, int flag, int mode)
 {
@@ -77,6 +80,10 @@ void cnputc(char c)
 #if defined(ITE_ENABLED) && CONS_MAJOR != ITE_MAJOR
     /* The screen shows the console output too (E2). */
     iteputc(makedev(ITE_MAJOR, 0), c);
+#endif
+#if CONS_MAJOR != UART_MAJOR
+    if (cons_uartcopy && cdevsw[UART_MAJOR].r_write)
+        cdevsw[UART_MAJOR].r_write(makedev(UART_MAJOR, 0), c);
 #endif
     if(c=='\n')
         cnputc('\r');

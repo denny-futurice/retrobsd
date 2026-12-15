@@ -1,0 +1,8 @@
+#
+# name	getty                           type	status		comments
+#
+# The console is the screen and keyboard (D92).
+console	"/libexec/getty std.default"	amigaterm-color	on secure
+
+# The serial port, 9600 baud.  Turn it off to use the port for SLIP.
+tty0	"/libexec/getty std.9600"	xterm	on secure

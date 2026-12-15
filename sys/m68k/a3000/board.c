@@ -35,13 +35,18 @@ int itecninit(const struct itedisplay *disp, int mode);
 /*
  * The registers loadbsd started the kernel with, saved by startup.S:
  * d0-d7 then a0-a7.  d0 is the size of the fast RAM segment, a0 its
- * start, d1 the size of the chip RAM, d4 the E clock frequency (D75;
- * NetBSD amiga/amiga/locore.s).
+ * start, d1 the size of the chip RAM, d4 the E clock frequency, d7
+ * loadbsd's flags (D75; NetBSD amiga/amiga/locore.s and
+ * amiga/stand/loadbsd/startit.s).
  */
 extern u_int bootregs[16];
 #define BOOT_FASTSIZE   0
 #define BOOT_CHIPSIZE   1
 #define BOOT_ECLOCK     4
+#define BOOT_HOWTO      7
+
+/* loadbsd -v, NetBSD's AB_VERBOSE (sys/reboot.h): messages on serial too. */
+#define BOOT_VERBOSE    0x20000
 
 /* An A3000 has 1 or 2 MB of chip RAM, an ECS Agnus reaches 2 MB. */
 #define CHIPMEM_MIN     0x40000
@@ -102,10 +107,17 @@ board_startup()
 
     /*
      * Early setup for console devices.  The screen shows the console
-     * output even while the serial port is the console (D88).
+     * output even while the serial port is the console (D88); while the
+     * screen is the console, loadbsd -v copies it to the serial port
+     * (D92).
      */
 #if defined(SER_ENABLED) && CONS_MAJOR == UART_MAJOR
     serinit();
+#elif defined(SER_ENABLED)
+    if (bootregs[BOOT_HOWTO] & BOOT_VERBOSE) {
+        serinit();
+        cons_uartcopy = 1;
+    }
 #endif
 #if defined(ITE_ENABLED) && defined(AMIFB_ENABLED)
     itecninit(&amifb_display, amifb_mode(ITE_LACE, ITE_DEPTH));

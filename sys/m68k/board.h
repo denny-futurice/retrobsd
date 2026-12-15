@@ -33,4 +33,10 @@ void board_intr(struct trapframe *tf, int level);
 void board_halt(void) __attribute__((noreturn));
 void board_reset(void) __attribute__((noreturn));
 
+/*
+ * Set by the board to copy the console output to serial unit 0 too, when
+ * the console is another device (D92).  The board initialises the port.
+ */
+extern int cons_uartcopy;
+
 #endif /* _MACHINE_BOARD_H_ */

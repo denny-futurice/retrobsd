@@ -315,8 +315,8 @@ again:      infront = MSG_BSIZE - mp->msg_bufx;
 }
 
 /*
- * Initialize the log driver.  Called from the system startup code (machdep2.c).
- * All buffers are the same (MSG_BSIZE) size.
+ * Initialize the log driver.  Called first in main(), so that the buffer
+ * holds every kernel message.  All buffers are the same (MSG_BSIZE) size.
  */
 int
 loginit()
@@ -328,4 +328,12 @@ loginit()
         mp->msg_bufx = mp->msg_bufr = 0;
     }
     return(0);
+}
+
+/*
+ * The kconfig service hook (service log); loginit() has already run.
+ */
+void
+logattach()
+{
 }

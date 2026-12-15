@@ -106,6 +106,9 @@ main()
     register struct fs *fs = NULL;
     int s __attribute__((unused));
 
+#ifdef LOG_ENABLED
+    loginit();          /* first, so that /dev/klog has every message */
+#endif
     startup();
     printf ("\n%s", version);
     kconfig();
@@ -134,9 +137,6 @@ main()
     /*
      * Initialize tables, protocols, and set up well-known inodes.
      */
-#ifdef LOG_ENABLED
-    loginit();
-#endif
     coutinit();
     cinit();
     pqinit();

@@ -12,6 +12,7 @@
 #       sd*     flash cards SecureDigital
 # Terminals:
 #       tty0    serial port (Goldfish TTY on virt, Paula on the Amiga)
+#       ttye0   Amiga screen and keyboard
 # Pseudo terminals:
 #       pty*    set of 16 master and slave pseudo terminals
 
@@ -28,7 +29,7 @@ std)
 	mknod null		c 1 2	; chmod 666 null
 	mknod zero		c 1 3	; chmod 444 zero
 	mknod tty		c 2 0	; chmod 666 tty
- 	mknod klog		c 3 0	; chmod 600 klog
+	mknod klog		c 5 0	; chmod 600 klog
 	;;
 
 fd)
@@ -37,16 +38,21 @@ fd)
 	rm -f stdin stdout stderr
 	mkdir fd
 	chmod 755 fd
-	mknod stdin c 4 0
-	mknod stdout c 4 1
-	mknod stderr c 4 2
+	mknod stdin c 3 0
+	mknod stdout c 3 1
+	mknod stderr c 3 2
 	eval `echo "" | awk '{ for (i = 0; i < 32; i++)
-			printf("mknod fd/%d c 4 %d; ",i,i); }'`
+			printf("mknod fd/%d c 3 %d; ",i,i); }'`
 	;;
 
 tty0)
 	rm -f tty0
 	mknod tty0		c 6 0	; chmod 666 tty0
+	;;
+
+ttye0)
+	rm -f ttye0
+	mknod ttye0		c 7 0	; chmod 666 ttye0
 	;;
 
 rd)

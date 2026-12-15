@@ -21,11 +21,12 @@ ldscript        "a3000/kernel.ld"           # Linker script
 config          unix    root on sd0a
                         swap on md0
 
-# Paula serial port, the console (9600 baud)
+# Paula serial port (9600 baud), for a login (D92); loadbsd -v copies
+# the console output to it
 device          ser0
 
-# The screen (D86, D88): hires in chip RAM, drawn by the blitter.  It
-# shows the console output; the console stays on the serial port.
+# The screen and keyboard, the console (D86, D88, D92): hires in chip
+# RAM, drawn by the blitter.
 device          amifb0
 device          ite0
 options         "ITE_LACE=1"                # 1: 640x512 (PAL), 0: 640x256
@@ -46,6 +47,9 @@ device          md0
 # until M12.
 options         "PMMU_68030"
 
+# Kernel message buffer, /dev/klog, read by dmesg (D92)
+service         log
+
 # Console options
-options         "CONS_MAJOR=UART_MAJOR"     # Paula serial
-options         "CONS_MINOR=0"              # /dev/tty0
+options         "CONS_MAJOR=ITE_MAJOR"      # the screen
+options         "CONS_MINOR=0"              # /dev/ttye0
