@@ -79,6 +79,9 @@
 #        sdbytes  sd.c: transfers of part of a sector, as swap does
 #        sderror  sd.c: REQUEST SENSE after CHECK CONDITION, retries of
 #                 recovered errors and unit attentions only
+#        itevterm ite.c over libvterm (D86) on a fake display: drawing,
+#                 scrolling, colours, DEC graphics, Latin-1 and C1 input,
+#                 replies as typed input, three screen sizes
 #        mdio     md.c: the memory disk spans the RAM above the user window,
 #                 copies any byte count both ways at once, and keeps its
 #                 bounds (D41)
@@ -215,7 +218,7 @@ expected() {
     hello) echo "hello m68030" ;;
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
-    bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio) echo "$1 ok" ;;
+    bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio|itevterm) echo "$1 ok" ;;
     ktrap) echo "panic: kernel trap" ;;
     uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
@@ -850,7 +853,7 @@ run_test() {
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
-    machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio"
+    machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio itevterm"
     traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
@@ -881,6 +884,9 @@ run_test() {
             cflags="$cflags -DSD_ENABLED -DSDROOT_ENABLED" ;;
         scsi*|sd*)
             cflags="$cflags -DSD_ENABLED" ;;
+        ite*)
+            cflags="$cflags -DITE_ENABLED -I$top/sys/m68k/vterm/shim -I$top/sys/m68k/vterm/include \
+                -Wno-maybe-uninitialized" ;;
         esac
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/machdep.c" -o "$out/machdep.o"
         build ${CROSS}gcc $cflags -c "$top/sys/m68k/virt/board.c" -o "$out/board.o"
@@ -907,11 +913,14 @@ run_test() {
     scsi*|sd*) extra="m68k/scsi/scsi_subr m68k/scsi/sd m68k/disklabel" ;;
     mdio) extra=m68k/md ;;
     clocksubr) extra=m68k/clock_subr ;;
+    ite*) extra="m68k/cons/ite m68k/vterm/vterm_kern m68k/vterm/src/vterm m68k/vterm/src/parser
+        m68k/vterm/src/state m68k/vterm/src/pen m68k/vterm/src/encoding
+        m68k/vterm/src/keyboard m68k/vterm/src/unicode" ;;
     *) extra= ;;
     esac
     for f in $extra; do
-        build ${CROSS}gcc $cflags -c "$top/sys/$f.c" -o "$out/${f##*/}.o"
-        objs="$objs $out/${f##*/}.o"
+        build ${CROSS}gcc $cflags -c "$top/sys/$f.c" -o "$out/$name-${f##*/}.o"
+        objs="$objs $out/$name-${f##*/}.o"
     done
     build ${CROSS}gcc $cflags -c "$here/$name.c" -o "$out/$name.o"
     build ${CROSS}gcc $cflags -c "$crt" -o "$out/$name-crt.o"
@@ -951,7 +960,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdroot sdrw sdbytes sderror mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm mdio elf2aout fsutil kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial boot-a3000}; do
     run_test "$t" || status=1

@@ -1023,10 +1023,11 @@ console, clock and probing are per-board.
         running it outside the kernel; the licence as a new source next
         to D52's. Done: state layer in the kernel, 25 KB, static arena
         (D86, E3)
-  - [ ] libvterm 0.3.3 vendored in `sys/m68k/vterm/` with its shims,
+  - [x] libvterm 0.3.3 vendored in `sys/m68k/vterm/` with its shims,
         `vsnprintf` and arena allocator; `ite.c` (tty on major 7, console
         hooks, callbacks, Latin-1/C1 conversion); test `vterm` against a
-        fake renderer (D86, E3)
+        fake renderer (D86, E3). Done: option `ite`, test `itevterm`;
+        libvterm uses about 1 KB of the 2 KB arena at 80x32 and 160x120
   - [ ] Fonts (Spleen 8x16, font8x8, DEC graphics, BDF to `itefont`
         script) and the CPU planar renderer `planar.c`; tests `font` and
         `planar` (E1, E4)
