@@ -338,13 +338,13 @@ emulator", as in 4.4BSD hp300 and NetBSD amiga).
 | Keyboard glue: modifiers, dead keys, repeat, keymaps | `sys/m68k/cons/itekbd.c`, `itekbd.h`, built-in US map `kmap_us.c` | `device ite` | shared |
 | Fonts 8x8 and 8x16 | `sys/m68k/cons/fonts/font8x8.c`, `spleen8x16.c`, each a `struct itefont` | `device ite`; `options "ITE_FONT8=..."`, `"ITE_FONT16=..."` name the structs (D87) | shared |
 | CPU planar renderer | `sys/m68k/cons/planar.c`, `planar.h`; renderer types in `itedisp.h` | `device ite` | shared |
-| Amiga display: chip RAM, copper, blitter | `sys/m68k/amiga/amifb.c`, `chipmem.c`, `custom.h` | `device amifb` | Amiga chips |
+| Amiga display: chip RAM, copper, blitter | `sys/m68k/amiga/amifb.c`, `amiblit.c` (the blits, D88), `chipmem.c`, `custom.h` | `device amifb` | Amiga chips |
 | Amiga keyboard: CIA-A serial port | `sys/m68k/amiga/amikbd.c` | `device amikbd` | Amiga chips |
 | Board glue: interrupts, early console | `sys/m68k/a3000/board.c` | | board |
 
-- The Amiga custom-chip and CIA definitions now in `a3000/a3000.h` that
-  `amifb` and `amikbd` need move to `sys/m68k/amiga/custom.h`, so that
-  the A1200 can use them too. `a3000.h` includes it.
+- The Amiga custom-chip and CIA definitions are in
+  `sys/m68k/amiga/custom.h`, so that the A1200 can use them too.
+  `a3000.h` includes it.
 - `sys/m68k/cons.c` (the `/dev/console` indirection) stays as it is. The
   new directory `sys/m68k/cons/` holds the screen console.
 
@@ -465,14 +465,17 @@ struct itedisplay {
   `DIWSTOP`, `DDFSTRT` and `DDFSTOP` and the modulos. The reference
   values are in NetBSD's `grfabs_cc.c` and the HRM.
 - **Copper:**
+  - The bitmap is a ring of interleaved planes, one text row taller
+    than the screen (D88).
   - Each field's copper list sets the bitplane pointers to the top line
     of the ring.
   - It waits for the line where the ring wraps, then sets the pointers to
     the start of the ring.
-  - Interlace has one list per field. The `VERTB` handler (level 3) loads
-    `COP1LC` with the list matching the field's LOF bit.
-  - A scroll is a rewrite of the pointer and wait words, plus one blit
-    to clear the new line.
+  - Interlace has one list per field; each list loads `COP1LC` with the
+    other's, and the `VERTB` handler (level 3) restarts the copper on the
+    list matching the field's LOF bit if they slipped.
+  - A scroll writes the second set of lists and switches `COP1LCL` to
+    it, plus one blit to clear the new row.
 - **Blitter:**
   - The glyph cache is one 1-bit plane in chip RAM, one word per glyph
     line with the glyph in the high byte.
@@ -481,19 +484,21 @@ struct itedisplay {
     DMA, and `BLTAFWM` 0xFF00 or 0x00FF. B is the glyph, shifted 8 for
     odd columns. C and D are the screen.
   - The minterm comes from the plane's fg and bg bits (R5).
-  - Rows and regions (`copyrows`, `eraserows`, `copycols`) are wider
-    blits.
+  - Rows (`copyrows`, `eraserows`) and `erasecols` are wider blits;
+    `copycols`, underline and bold below 4 planes go through `planar.c`
+    (D88).
   - The first version waits for each blit by polling `DMACONR` BBUSY,
     with no blitter interrupt. A flag held at `splhigh` claims the
     blitter, for the later M18 users.
   - Measuring a character drawn by the blitter against one drawn by the
-    CPU through `planar.c` is part of the task. The faster one draws
-    single characters.
+    CPU through `planar.c` is part of the task, by hand on a cycle-exact
+    WinUAE (D88). The faster one draws single characters.
 - **Cursor:** drawn with XOR through `planar.c`. A hardware sprite is a
   later option for the backend; it changes nothing above.
 - **Colours:** the 16 ANSI colours go into `COLOR00`-`COLOR15`. In the
   1-plane mode colour 0 is black and colour 1 is the foreground.
-- **Bell:** a short inversion of `COLOR00`, restored by `timeout`.
+- **Bell:** a short inversion of `COLOR00`, restored by `timeout`, once
+  the callouts exist.
 
 ### E6 Keyboard
 - **Key codes:** the shared key codes are the Amiga raw key codes,
@@ -582,7 +587,7 @@ struct itedisplay {
 | `font` | host | both fonts have a glyph for every code point the renderer maps |
 | `fontgen` | host | the committed font C files are what `bdf2font.awk` makes of the BDFs |
 | `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, dead keys, `VTermKey` sequences in normal and application mode, a map loaded through `ITEIOCSKMAP` |
-| `uae-blit` | WinUAE ROM | `amifb`'s blits (`putc` in each colour pair, `copyrows`, `erasecols`) in chip RAM, against `planar.c` drawing the same into fast RAM |
+| `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
 | `uae-kbd` | WinUAE ROM, if WinUAE can type headless | the CIA-A handshake; otherwise a manual check |
 | `boot-a3000` | WinUAE | boots with the screen as console, logs in on serial, `dmesg` shows the probe lines |
 

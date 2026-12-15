@@ -164,6 +164,11 @@
 #        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
 #        uae-fmterr   RTE of an unknown frame format: format error
 #        uae-serial   the harness alone: ROM start, serial result, ExitEmu
+#        uae-blit     the console's blitter primitives (amiblit.c) against
+#                     the CPU renderer planar.c: random character, row
+#                     copy and erase operations on two bitmaps must leave
+#                     them equal, at depths 1 and 4, both fonts,
+#                     interleaved and separate planes (D88)
 #        boot-a3000   "make a3000" (D78): the a3000-nommu kernel, on a
 #                     copy of the loadbsd template disk (tools/mkbootdisk.sh), boots from AmigaOS
 #                     through loadbsd under WinUAE to multi-user, with its
@@ -743,13 +748,22 @@ run_uae() {
     [ "$src" = buserr ] && cfg=a3000 rtarea=0xef0000
     ucflags="-DRTAREA=$rtarea"
     [ -n "$UAE_DEBUG" ] && ucflags="$ucflags -DUAE_DEBUG"
-    log=$out/$name-build.log buildfail=
+    # Kernel sources a test runs, from sys/m68k (uae-blit: D88).
+    ksrc=
+    [ "$src" = blit ] && ksrc="amiga/amiblit.c cons/planar.c cons/fonts/font8x8.c
+        cons/fonts/spleen8x16.c"
+    log=$out/$name-build.log buildfail= objs=
     rm -f "$log" "$out/$name.elf" "$out/$name.rom"
     for f in crt.S uae.c $src.c; do
         build ${CROSS}gcc $CFLAGS $ucflags -c "$here/uae/$f" -o "$out/$name-${f%.*}.o"
+        objs="$objs $out/$name-${f%.*}.o"
     done
-    [ -z "$buildfail" ] && build ${CROSS}ld -T "$here/uae/uae.ld" \
-        "$out/$name-crt.o" "$out/$name-uae.o" "$out/$name-$src.o" -o "$out/$name.elf"
+    for f in $ksrc; do
+        o=$out/$name-k-$(basename "${f%.*}").o
+        build ${CROSS}gcc $CFLAGS -c "$top/sys/m68k/$f" -o "$o"
+        objs="$objs $o"
+    done
+    [ -z "$buildfail" ] && build ${CROSS}ld -T "$here/uae/uae.ld" $objs -o "$out/$name.elf"
     [ -z "$buildfail" ] && build ${CROSS}objcopy -O binary --pad-to 0x1000000 \
         "$out/$name.elf" "$out/$name.rom"
     if [ -n "$buildfail" ]; then
@@ -963,7 +977,8 @@ run_test() {
     clocksubr) extra=m68k/clock_subr ;;
     ite*) extra="m68k/cons/ite m68k/vterm/vterm_kern m68k/vterm/src/vterm m68k/vterm/src/parser
         m68k/vterm/src/state m68k/vterm/src/pen m68k/vterm/src/encoding
-        m68k/vterm/src/keyboard m68k/vterm/src/unicode" ;;
+        m68k/vterm/src/keyboard m68k/vterm/src/unicode
+        m68k/cons/fonts/font8x8 m68k/cons/fonts/spleen8x16" ;;
     *) extra= ;;
     esac
     for f in $extra; do
@@ -1011,7 +1026,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial boot-a3000}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial uae-blit boot-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

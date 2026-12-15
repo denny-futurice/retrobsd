@@ -2428,3 +2428,79 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   Both fonts cost about 6 KB of kernel text, and `planar.c` about 2 KB.
   An unused font is still linked until a board drops its `files.kconf`
   line.
+
+## D88: Amiga display: blitter primitives, a ring bitmap scrolled by double-buffered copper lists
+- **Context:** M10 task 3 (E11) puts the D86 console on the A3000's
+  screen. E5 gives the outline: chip RAM from loadbsd's `d1`, copper
+  lists per field, blitter characters, a scroll by moving the bitplane
+  pointers. It leaves open how the blits are tested without a display,
+  how a scroll is switched without tearing, and how interlace keeps its
+  fields in step while the console holds the interrupts off (`spltty` is
+  `splhigh`).
+- **Decision:**
+  - **Split:** the blits are `sys/m68k/amiga/amiblit.c`. It describes the
+    bitmap as `planar.c` does (base, stride, plane step, bytes per line,
+    depth) and works in pixel lines, with no kernel headers. The WinUAE
+    test `uae-blit` links it with `planar.c` and the fonts. `amifb.c`
+    holds the modes, the copper, colours, the bell and the mapping of
+    text rows to lines. The custom-chip and CIA definitions are
+    `sys/m68k/amiga/custom.h`, included by `a3000.h`.
+  - **Blits** (HRM chapter 6): a character is one blit per plane, B the
+    glyph cache word (the glyph in the high byte, shifted 8 for odd
+    columns), A disabled with its masks 0xFF00 or 0x00FF selecting the
+    byte, C and D the screen. The minterm comes from the plane's fg and
+    bg bits: 0x0A, 0x3A, 0xCA, 0xFA. Line copies are A to D, descending
+    when they overlap downwards, and erases are D only. With interleaved
+    planes and a background of 0 or all ones, one blit covers all planes.
+    `erasecols` uses C and D with the first and last word masks. Blits
+    are split at 1024 lines. Each call waits for the blit before it
+    (`DMACONR` BBUSY, after one dummy read), not for its own.
+  - **Bitmap:** the planes are interleaved, one text row taller than the
+    screen (the spare row), in chip RAM sized for the largest mode
+    (640x512x4, plus the spare row at 16 lines: about 169 KB PAL). The glyph cache
+    (8 KB) and the copper lists (1 KB) come from the same top-down
+    allocator `chipmem`, over the chip RAM in `d1` (1 MB if the value is
+    not between 256 KB and 2 MB).
+  - **Scroll:** a full-screen scroll moves the ring's top row; only the
+    newly exposed rows are erased. A partial scroll region is drawn
+    with row copies. Rows are copied one at a time, as neighbouring
+    screen rows need not be neighbours in the ring.
+  - **Copper:** each list sets the display registers and the plane
+    pointers at the top row. If the ring ends inside the window, it
+    waits for that line (after a wait for line 255 when it is past 255)
+    and points the planes at the start of the ring. There are two sets
+    of lists: a scroll writes the set not shown, then rewrites the 16-bit
+    `COP1LCL` only (all lists share one 1 KB block, so `COP1LCH` never
+    changes). In interlace the long field shows the bitmap's even lines
+    and the short field starts one line down, as NetBSD's `grfabs_cc.c`
+    does; each list ends by loading `COP1LC` with the other field's
+    list, so the fields alternate even with the interrupts held off. The
+    `VERTB` interrupt (enabled only in interlace) restarts the copper on
+    the right list if the parity slipped.
+  - **CPU fallbacks:** the cursor (XOR), `copycols`, underline and bold
+    below 4 planes are drawn by `planar.c`, after waiting for the
+    blitter.
+  - **Early console:** `itecninit(display, mode)` in `ite.c` attaches the
+    display with the font chosen by `ITE_FONT`, from `board_startup`
+    after the serial port. While another device is the console,
+    `cnputc` also writes to the screen (unit 0 of `ite`), so the kernel
+    messages show there. The probe line `amifb0` reports the chip RAM.
+  - **Options:** `ITE_LACE` (1, 640x512), `ITE_DEPTH` (4) and `ITE_FONT`
+    (16), set in the A3000 Configs, and `AMIGA_NTSC`.
+  - **Bell:** `COLOR00` inverted for a tenth of a second, only once the
+    callouts exist (`callfree` set), as `timeout` cannot run before.
+  - **Measurement:** WinUAE is not cycle-exact in the test configurations,
+    so blitter against CPU per character is measured by hand on a
+    cycle-exact A3000 configuration and recorded here; until then the
+    blitter draws characters, as E5 assumed.
+- **Consequences:**
+  - Two scrolls within one frame can show a frame with one of them;
+    the screen catches up on the next frame.
+  - The display is checked by eye: `boot-a3000` shows the kernel
+    messages on the screen, which a screenshot through WinUAE's GDB
+    monitor (`monitor screenshot <file>`) confirmed, including the ring
+    wrapping mid-screen after 70 lines and the ANSI colours.
+  - The chip RAM is used uncached because the caches are off (D34). M11
+    must keep it cache-inhibited.
+  - NetBSD `amiga/dev/grfabs_cc.c` was a reference for the register
+    values and the interlace handling; no code is copied.
