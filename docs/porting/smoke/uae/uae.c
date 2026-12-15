@@ -45,6 +45,14 @@ static void serput(int c)
     CUSTOM(SERDAT) = 0x100 | (c & 0xff); /* 8 data bits and a stop bit */
 }
 
+/* Send s now, for tests that report as they go. */
+void serputs(const char *s)
+{
+    CUSTOM(SERPER) = SERPER_9600;
+    while (*s)
+        serput(*s++);
+}
+
 /*
  * Send result and a newline, and wait until the last bit is out and a few
  * scan lines more: WinUAE writes serial output to its file once per line

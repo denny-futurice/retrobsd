@@ -590,7 +590,7 @@ struct itedisplay {
 | `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, Meta, dead keys, `PASS8`, `VTermKey` sequences in normal and application mode, polled input (D89); later a map loaded through `ITEIOCSKMAP` |
 | `itekbdrep` | QEMU | key repeat: delay and rate, stop on release or another key, none before the tty is open (D89) |
 | `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
-| `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89) |
+| `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89); `UAE_KBD_MANUAL=1` opens WinUAE's window and shows each key typed there, until Esc (D91) |
 | `boot-a3000` | WinUAE | boots with the screen as console, logs in on serial, `dmesg` shows the probe lines |
 
 The copper display itself (modes, interlace, scroll) is checked by eye on

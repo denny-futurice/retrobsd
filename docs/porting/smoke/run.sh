@@ -177,7 +177,9 @@
 #                     interleaved and separate planes (D88)
 #        uae-kbd      the keyboard protocol (amikbd.c) on WinUAE's keyboard,
 #                     polled, keys typed through its GDB stub: decoding,
-#                     the handshake, Caps Lock; needs gdb-multiarch (D89)
+#                     the handshake, Caps Lock; needs gdb-multiarch (D89).
+#                     UAE_KBD_MANUAL=1 opens WinUAE's window instead and
+#                     shows each code typed there, until Esc
 #        boot-a3000   "make a3000" (D78): the a3000-nommu kernel, on a
 #                     copy of the loadbsd template disk (tools/mkbootdisk.sh), boots from AmigaOS
 #                     through loadbsd under WinUAE to multi-user, with its
@@ -753,13 +755,16 @@ run_uae() {
     name=$1 src=${1#uae-}
     command -v winuae >/dev/null || { echo "SKIP $name: winuae not found"; return 0; }
     # uae-kbd types through WinUAE's GDB stub (D89).
-    [ "$src" = kbd ] && [ -z "$UAE_DEBUG" ] && ! command -v gdb-multiarch >/dev/null &&
+    manual=
+    [ "$src" = kbd ] && [ -n "$UAE_KBD_MANUAL" ] && manual=1
+    [ "$src" = kbd ] && [ -z "$UAE_DEBUG$manual" ] && ! command -v gdb-multiarch >/dev/null &&
         { echo "SKIP $name: gdb-multiarch not found"; return 0; }
     cfg=a1200 rtarea=0xf00000
     # The A3000's SCSI DMA moves the UAE boot ROM (WinUAE check_boot_rom).
     [ "$src" = buserr ] && cfg=a3000 rtarea=0xef0000
     ucflags="-DRTAREA=$rtarea"
     [ -n "$UAE_DEBUG" ] && ucflags="$ucflags -DUAE_DEBUG"
+    [ -n "$manual" ] && ucflags="$ucflags -DKBD_MANUAL"
     # Kernel sources a test runs, from sys/m68k (uae-blit: D88, uae-kbd: D89).
     ksrc=
     [ "$src" = blit ] && ksrc="amiga/amiblit.c cons/planar.c cons/fonts/font8x8.c
@@ -797,7 +802,7 @@ run_uae() {
             "-ex 'set \$pc = go + 2'"
     fi
     keys=
-    if [ "$src" = kbd ] && [ -z "$UAE_DEBUG" ]; then
+    if [ "$src" = kbd ] && [ -z "$UAE_DEBUG$manual" ]; then
         printf 'debugging_features=gdbserver\ngdb_port=%s\n' $uae_port >>"$out/$name.uae"
         # Steps "frames kind port code value" in hex; kind 0 is the
         # keyboard, value 1 down and 0 up; Caps Lock too sends both,
@@ -805,6 +810,17 @@ run_uae() {
         # only while GDB stays connected: GDB continues until WinUAE ends.
         keys="32 0 0 20 1;5 0 0 20 0;5 0 0 60 1;5 0 0 35 1;5 0 0 35 0;5 0 0 60 0"
         keys="$keys;5 0 0 62 1;5 0 0 62 0;5 0 0 46 1;5 0 0 46 0"
+    fi
+    if [ -n "$manual" ]; then
+        # A window to type in; the codes show here as they come.
+        : >"$serial"
+        (cd "$out" && exec winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
+        uaepid=$!
+        tail -f "$serial" --pid=$uaepid
+        wait $uaepid
+        grep -q "uae-kbd manual done" "$serial" && { echo "DONE $name"; return 0; }
+        echo "FAIL $name: WinUAE ended before Esc, see $out/$name-uae.log" >&2
+        return 1
     fi
     (cd "$out" && exec env -u DISPLAY -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \

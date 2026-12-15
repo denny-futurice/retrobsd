@@ -7,6 +7,11 @@
  * WinUAE sends the next code only after the handshake, so more than one
  * code proves it; the codes come decoded (inverted, rotated) as the
  * events expected, the power-up stream and the rest not counted.
+ *
+ * Built with -DKBD_MANUAL (UAE_KBD_MANUAL=1 in run.sh) it is a manual
+ * check instead: each code typed in WinUAE's window is sent to the serial
+ * port as it comes (the byte, and the key and its direction), and the
+ * background colour changes with it; Esc ends it.
  */
 #include "uae.h"
 #include "../../../../sys/m68k/amiga/custom.h"
@@ -15,6 +20,7 @@
 #define ECLOCK  709379
 #define WAIT_MS 20000
 
+#ifndef KBD_MANUAL
 static const int want[] = {
     0x20, 0x20 | AMIKBD_UP,                         /* a */
     0x60, 0x35, 0x35 | AMIKBD_UP, 0x60 | AMIKBD_UP, /* Shift-b */
@@ -24,6 +30,7 @@ static const int want[] = {
 #define NWANT   (int)(sizeof want / sizeof want[0])
 
 static unsigned char raw[64];
+#endif
 
 /* CIA-B timer B, one-shot, as the kernel's udelay(). */
 void udelay(unsigned int usec)
@@ -39,6 +46,51 @@ void udelay(unsigned int usec)
         ;
 }
 
+#ifdef KBD_MANUAL
+#define KEY_ESC 0x45
+
+static char *puthex(char *p, unsigned v)
+{
+    *p++ = "0123456789abcdef"[v >> 4 & 15];
+    *p++ = "0123456789abcdef"[v & 15];
+    return p;
+}
+
+static char *putstr(char *p, const char *s)
+{
+    while (*s)
+        *p++ = *s++;
+    return p;
+}
+
+void start(void)
+{
+    char line[32], *p;
+    unsigned char c;
+    int e = AMIKBD_NONE;
+
+    CIA(CIAA_BASE, CIA_ICR) = CIA_ICR_ALL;
+    amikbd_init();
+    serputs("uae-kbd manual: type in the WinUAE window, Esc ends\r\n");
+    do {
+        if (!(CIA(CIAA_BASE, CIA_ICR) & CIA_ICR_SP))
+            continue;
+        c = amikbd_rx();
+        e = amikbd_event(c);
+        p = putstr(line, "code ");
+        p = puthex(p, c);
+        if (e >= 0) {
+            p = putstr(p, " key ");
+            p = puthex(p, e & ~AMIKBD_UP);
+            p = putstr(p, e & AMIKBD_UP ? " up" : " down");
+            CUSTOM(COLOR(0)) = e & AMIKBD_UP ? 0 : (e * 0x135) & 0xfff;
+        }
+        putstr(p, "\r\n")[0] = 0;
+        serputs(line);
+    } while (e != (KEY_ESC | AMIKBD_UP));
+    result = "uae-kbd manual done";
+}
+#else
 void start(void)
 {
     int nraw = 0, n = 0, ms, i, e;
@@ -71,3 +123,4 @@ void start(void)
     }
     result = "uae-kbd ok";
 }
+#endif

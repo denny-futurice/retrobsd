@@ -2583,3 +2583,19 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   draws characters (D88). This supersedes D88's measurement bullet.
 - **Consequences:** M10 task 3 no longer waits on it; the code keeps both
   paths (`amiblit.c` and `planar.c`), so the switch is a small change.
+
+## D91: A manual keyboard check in `uae-kbd`
+- **Context:** before the screen is a terminal (M10 task 5) the keyboard
+  cannot be tried by hand: the kernel decodes the keys but no tty is
+  open on the screen, and `uae-kbd` (D89) is headless and expects one
+  fixed sequence.
+- **Decision:** `UAE_KBD_MANUAL=1 sh docs/porting/smoke/run.sh uae-kbd`
+  builds the same ROM with `-DKBD_MANUAL` and runs WinUAE with its
+  window and no time limit. The test runs `amikbd`'s core, sends a
+  line for each code to the serial file (the byte, then the key number
+  and up or down), which `run.sh` follows with `tail -f`, and sets the
+  background colour on each press. Esc ends it through `ExitEmu`; the
+  harness prints `DONE uae-kbd`.
+- **Consequences:** it checks the raw codes only, not the keymap or
+  `itekbd`; those are tried by hand once the screen has a login
+  (task 5). `make check` never sets the variable, so it stays automatic.

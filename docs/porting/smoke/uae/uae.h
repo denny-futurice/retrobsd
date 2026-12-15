@@ -5,6 +5,7 @@ extern volatile unsigned short probe_frame[46];
 
 int probe(void (*fn)(void));
 void fail(const char *name, const char *what, unsigned long value);
+void serputs(const char *s);
 
 /* Fields of probe_frame, by byte offset as in the MC68030UM table 8-6. */
 #define FRAME_FORMAT() (probe_frame[3] >> 12)
