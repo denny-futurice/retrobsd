@@ -2350,3 +2350,52 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   two BSD disks the lower SCSI ID wins. The A3000 cannot boot without
   the disk unless built with `MD_ROOT`. The PMMU build `a3000-030` has
   the same root search; where it swaps is decided in M12.
+
+## D86: Screen console architecture: `ite` on libvterm, shared renderer, Amiga backends
+- **Context:** the M10 screen console requirements are agreed in
+  `06-graphics-console.md` (parts A-D): 640-wide PAL/NTSC modes with 1
+  or 4 bitplanes, libvterm in the kernel, blitter and copper rendering,
+  8x8 and 8x16 fonts, the screen always the console on Amiga boards,
+  loadable keymaps, and a later Atari TT030 port that must reuse the
+  shared layers.
+- **Decision:** the architecture is part E of `06-graphics-console.md`.
+  In short:
+  - **Driver:** `ite`, a tty on character major 7 (the free PIC32 USB
+    serial slot), `/dev/ttye0`; `CONS_MAJOR=ITE_MAJOR` on the A3000 once
+    it works; `cons.c` is unchanged.
+  - **Layers:**
+    - `sys/m68k/vterm/`: libvterm 0.3.3 (MIT), state layer only, vendored
+      unchanged, with kernel shims and a static arena allocator.
+    - `sys/m68k/cons/`: shared glue, keyboard handling, fonts and the CPU
+      planar renderer.
+    - `sys/m68k/amiga/`: `amifb`, `amikbd`, the chip RAM allocator, and
+      `custom.h` moved out of `a3000.h`.
+    - Renderer interface: a table of operations in character cells
+      (E4), with a scroll fast path and a hook for scrollback later.
+  - **Character set:** the rest of the system is 7-bit: the tty, `sh`,
+    `csh`, `ed` and `ctype`.
+    - libvterm still runs in UTF-8 mode, with the glue converting
+      Latin-1 and 8-bit C1. The console is then correct when `LITOUT` is
+      set, with no change to libvterm.
+    - Non-ASCII key characters go to the tty only when it has `PASS8`.
+      Otherwise they are dropped with a bell.
+    - Making the system 8-bit clean is not planned.
+  - **Fonts:** Spleen 8x16 (BSD 2-clause) and font8x8 (public domain),
+    plus our own DEC graphics glyphs. Each is generated from a BDF into a
+    `struct itefont` and chosen by a Config option, so either font can
+    be replaced without code changes.
+  - **Keymaps:** shared key codes are the Amiga raw codes. US is built
+    in; the other layouts are our own tables loaded with
+    `ITEIOCSKMAP`/`loadkmap`. NetBSD's 4-clause keymaps and fonts are not
+    copied.
+  - **Kernel messages over serial:** option `log` on the A3000 and a new
+    `dmesg` reading `/dev/klog` without blocking. `boot-a3000` logs in
+    on the serial getty.
+  - **Tests:** `vterm`, `planar`, `font`, `itekbd`, `uae-blit`, and
+    `uae-kbd` if WinUAE can type headless; the display is checked by
+    eye.
+- **Consequences:** about 25 KB of libvterm plus the glue and fonts (about 6
+  KB of glyphs) in the A3000 kernel. Latin-1 typing works only with
+  `stty pass8`. The Atari port adds `ttfb` and `ikbd` backends and
+  reuses everything else. The work is split into the seven tasks of E11
+  in the backlog.

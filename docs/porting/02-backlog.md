@@ -1004,7 +1004,7 @@ console, clock and probing are per-board.
 - [ ] Console on screen with keyboard input: a terminal on the board's
       display and keyboard, usable as the console and for logins. A large
       item, started by an architecture plan:
-  - [ ] Architecture plan, recorded as a decision: the split between a
+  - [x] Architecture plan, recorded as a decision: the split between a
         machine-independent terminal emulator (which terminal type,
         `termcap` entry, character set) and the board's frame buffer and
         keyboard drivers; the Amiga display (screen mode, bitplanes,
@@ -1012,16 +1012,36 @@ console, clock and probing are per-board.
         scrolled); the keyboard (CIA-A serial handshake, keymap and
         layouts, repeat); how this relates to the chipset interface
         analysis (M18, D56); and references (NetBSD `amiga/dev/ite*`,
-        `grf*`, `kbd.c`, 4.4BSD hp300 `ite`). Splits the rest into tasks
-  - [ ] As part of the plan, evaluate integrating libvterm
+        `grf*`, `kbd.c`, 4.4BSD hp300 `ite`). Splits the rest into tasks.
+        Done: D86, part E of `06-graphics-console.md`
+  - [x] As part of the plan, evaluate integrating libvterm
         (<https://git.launchpad.net/ubuntu/+source/libvterm>, an abstract
         VT220/xterm emulator in C, MIT licence) instead of writing our own
         terminal emulator: its fit in the kernel (code size, its heap
         allocations against a fixed kernel heap, C99 and freestanding
         build, the screen callbacks against a bitplane text renderer), or
         running it outside the kernel; the licence as a new source next
-        to D52's
-  - [ ] Tasks from the plan
+        to D52's. Done: state layer in the kernel, 25 KB, static arena
+        (D86, E3)
+  - [ ] libvterm 0.3.3 vendored in `sys/m68k/vterm/` with its shims,
+        `vsnprintf` and arena allocator; `ite.c` (tty on major 7, console
+        hooks, callbacks, Latin-1/C1 conversion); test `vterm` against a
+        fake renderer (D86, E3)
+  - [ ] Fonts (Spleen 8x16, font8x8, DEC graphics, BDF to `itefont`
+        script) and the CPU planar renderer `planar.c`; tests `font` and
+        `planar` (E1, E4)
+  - [ ] Amiga display: `chipmem`, `amifb` (copper modes PAL/NTSC and
+        interlace, ring scroll, blitter, colours, bell), `custom.h`;
+        early console through `itecninit`; test `uae-blit`; blitter
+        against CPU measured; checked by eye on WinUAE (E5)
+  - [ ] Amiga keyboard `amikbd` and `itekbd` with the US map (modifiers,
+        Caps Lock, dead keys, repeat, `PASS8` rule); test `itekbd` (E6)
+  - [ ] Screen as the A3000 console: Configs, `ttys`, `/dev/ttye0`,
+        TERM, option `log`, `dmesg`, `boot-a3000` on the serial login (E8)
+  - [ ] Mode switch: `ITEIOCSMODE`/`ITEIOCGMODE`, winsize and SIGWINCH,
+        `itemode` (E7)
+  - [ ] Keymaps: `ITEIOCSKMAP`/`ITEIOCGKMAP`, `loadkmap`, the UK, DE, FR,
+        SE/FI, DK, NO, IT, ES and CH layouts (E6)
 
 ## M11: Hardware validation
 - [ ] Fault validation (D25): on WinUAE's A3000 (and hardware where
