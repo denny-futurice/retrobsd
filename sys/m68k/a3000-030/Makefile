@@ -2,6 +2,9 @@ PARAM = -DA3000
 PARAM += -DM68030
 CPU = M68030
 PARAM += -DSER_ENABLED
+PARAM += -DAHSC_ENABLED
+PARAM += -DSD_ENABLED
+PARAM += -DSD1_ENABLED
 PARAM += -DMD_ENABLED
 PARAM += -DCONS_MINOR=0
 PARAM += -DCONS_MAJOR=UART_MAJOR
@@ -63,9 +66,9 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	tty.o tty_subr.o tty_tty.o ufs_alloc.o ufs_bio.o ufs_bmap.o \
 	ufs_dsort.o ufs_fio.o ufs_inode.o ufs_mount.o ufs_namei.o \
 	ufs_subr.o ufs_syscalls.o ufs_syscalls2.o vfs_vnops.o vm_sched.o \
-	vm_swp.o clock_subr.o cons.o devsw.o md.o machdep.o mem.o \
-	signal.o swap.o sysctl.o locore.o trap.o pmap.o board.o clock.o \
-	rtc.o ser.o 
+	vm_swp.o clock_subr.o cons.o devsw.o disklabel.o md.o machdep.o \
+	mem.o signal.o swap.o sysctl.o locore.o trap.o pmap.o \
+	scsi_subr.o sd.o wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -87,11 +90,13 @@ CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/ufs_namei.c $S/kernel/ufs_subr.c \
 	$S/kernel/ufs_syscalls.c $S/kernel/ufs_syscalls2.c \
 	$S/kernel/vfs_vnops.c $S/kernel/vm_sched.c $S/kernel/vm_swp.c \
-	$S/m68k/clock_subr.c $S/m68k/cons.c $S/m68k/devsw.c $S/m68k/md.c \
-	$S/m68k/machdep.c $S/m68k/mem.c $S/m68k/signal.c $S/m68k/swap.c \
-	$S/m68k/sysctl.c $S/m68k/trap.c $S/m68k/pmap.c \
-	$S/m68k/a3000/board.c $S/m68k/a3000/clock.c $S/m68k/a3000/rtc.c \
-	$S/m68k/a3000/ser.c swapunix.c 
+	$S/m68k/clock_subr.c $S/m68k/cons.c $S/m68k/devsw.c \
+	$S/m68k/disklabel.c $S/m68k/md.c $S/m68k/machdep.c $S/m68k/mem.c \
+	$S/m68k/signal.c $S/m68k/swap.c $S/m68k/sysctl.c $S/m68k/trap.c \
+	$S/m68k/pmap.c $S/m68k/scsi/scsi_subr.c $S/m68k/scsi/sd.c \
+	$S/m68k/scsi/wd33c93.c $S/m68k/a3000/board.c \
+	$S/m68k/a3000/clock.c $S/m68k/a3000/rtc.c $S/m68k/a3000/ser.c \
+	$S/m68k/a3000/ahsc.c swapunix.c 
 
 # load lines for config "xxx" will be emitted as:
 # xxx: ${SYSTEM_OBJ} swapxxx.o ${SYSTEM_DEP}
@@ -338,6 +343,9 @@ cons.o: $S/m68k/cons.c ${SYSTEM_DEP}
 devsw.o: $S/m68k/devsw.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
+disklabel.o: $S/m68k/disklabel.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
 md.o: $S/m68k/md.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
@@ -365,6 +373,15 @@ trap.o: $S/m68k/trap.c ${SYSTEM_DEP}
 pmap.o: $S/m68k/pmap.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
+scsi_subr.o: $S/m68k/scsi/scsi_subr.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+sd.o: $S/m68k/scsi/sd.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+wd33c93.o: $S/m68k/scsi/wd33c93.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
 board.o: $S/m68k/a3000/board.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
@@ -375,6 +392,9 @@ rtc.o: $S/m68k/a3000/rtc.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 ser.o: $S/m68k/a3000/ser.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+ahsc.o: $S/m68k/a3000/ahsc.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 

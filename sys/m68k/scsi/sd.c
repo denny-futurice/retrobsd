@@ -105,7 +105,8 @@ struct sdisk {
     int     errcnt;                     /* retries so far */
     struct scsi_sense sense;
     struct buf xbuf;                    /* what the hba moves */
-    u_char  tail[SECSIZE];              /* bounce for a partial last sector */
+    /* Bounce for a partial last sector, aligned for an hba's DMA. */
+    u_char  tail[SECSIZE] __attribute__ ((aligned (4)));
 };
 
 static struct sdisk sddrives[NSD];

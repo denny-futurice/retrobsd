@@ -38,7 +38,7 @@ struct  timezone tz = { 8*60, 1 };
 int     nproc = NPROC;
 
 struct  namecache namecache [NNAMECACHE];
-char    bufdata [NBUF * MAXBSIZE];
+char    bufdata [NBUF * MAXBSIZE] __attribute__ ((aligned (4)));  /* for DMA (D84) */
 struct  inode inode [NINODE];
 struct  callout callout [NCALL];
 struct  mount mount [NMOUNT];

@@ -3,7 +3,7 @@
  * dispatch through Paula, memory size, udelay(), halt and reset.
  *
  * The sources with a handler are the serial transmit and receive
- * interrupts and the clock (CIA-B timer A).  The memory size and the
+ * interrupts, the clock (CIA-B timer A) and the SCSI (PORTS).  The memory size and the
  * E clock come from loadbsd.
  */
 #include <sys/param.h>
@@ -15,6 +15,9 @@
 #ifdef SER_ENABLED
 #   include <sys/tty.h>
 #   include <machine/a3000/ser.h>
+#endif
+#ifdef AHSC_ENABLED
+#   include <machine/a3000/ahsc.h>
 #endif
 
 /*
@@ -126,6 +129,18 @@ board_intr(struct trapframe *tf, int level)
     if (pending & INT_TBE) {
         serxint(0);
         pending &= ~INT_TBE;
+    }
+#endif
+#ifdef AHSC_ENABLED
+    /*
+     * PORTS (level 2) is INT2: the SDMAC.  The request is cleared after
+     * the handler, once the SDMAC has let go of the line; it also stays
+     * set from the commands polled with the CPU at a higher level.
+     */
+    if (pending & INT_PORTS) {
+        ahscintr();
+        CUSTOM(INTREQ) = INT_PORTS;
+        pending &= ~INT_PORTS;
     }
 #endif
     if (pending) {

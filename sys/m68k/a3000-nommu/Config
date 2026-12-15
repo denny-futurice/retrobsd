@@ -16,13 +16,18 @@ cpu             "M68030"                    # Processor variant
 board           "A3000"                     # Board type, sources in ../a3000
 ldscript        "a3000/kernel.ld"           # Linker script
 
-# No disk driver yet (M10): the root is the image embedded in the kernel,
-# md1, and swap is the rest of the fast RAM above it, md0 (D41, D78).
+# The root is the image embedded in the kernel, md1, until the SCSI
+# partitions task (M10), and swap is the rest of the fast RAM above it, md0 (D41, D78).
 config          unix    root on md1
                         swap on md0
 
 # Paula serial port, the console (9600 baud)
 device          ser0
+
+# Built-in SCSI: the SDMAC and WD33C93 (D84), then its disks (D82)
+device          ahsc0
+device          sd0
+device          sd1
 
 # Memory disks: swap (D41) and the embedded root (D78)
 device          md0

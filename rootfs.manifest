@@ -34,6 +34,16 @@ dir /u
 #   0     10  vd1b  Partition 2
 #   0     11  vd1c  Partition 3
 #   0     12  vd1d  Partition 4
+#   2     0   sd0   First SCSI disk (D82)
+#   2     1   sd0a  Partition 1
+#   2     2   sd0b  Partition 2
+#   2     3   sd0c  Partition 3
+#   2     4   sd0d  Partition 4
+#   2     8   sd1   Second SCSI disk
+#   2     9   sd1a  Partition 1
+#   2     10  sd1b  Partition 2
+#   2     11  sd1c  Partition 3
+#   2     12  sd1d  Partition 4
 #   1     0   md0   Memory disk above the user window, for swap (D41)
 #   1     8   md1   Root image embedded in the kernel, MD_ROOT (D78)
 #   4     64  swap  Virtual swap device, mapped to real swap partition
@@ -70,6 +80,36 @@ major 0
 minor 11
 bdev /dev/vd1d
 major 0
+minor 12
+bdev /dev/sd0
+major 2             # First SCSI disk (D82)
+minor 0
+bdev /dev/sd0a
+major 2
+minor 1
+bdev /dev/sd0b
+major 2
+minor 2
+bdev /dev/sd0c
+major 2
+minor 3
+bdev /dev/sd0d
+major 2
+minor 4
+bdev /dev/sd1
+major 2             # Second SCSI disk
+minor 8
+bdev /dev/sd1a
+major 2
+minor 9
+bdev /dev/sd1b
+major 2
+minor 10
+bdev /dev/sd1c
+major 2
+minor 11
+bdev /dev/sd1d
+major 2
 minor 12
 bdev /dev/md0
 major 1             # Memory disk for swap (D41)

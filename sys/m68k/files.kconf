@@ -74,3 +74,4 @@ m68k/vm_nommu.c                 optional mmu_none
 m68k/pmap.c                     optional pmmu_68030
 m68k/scsi/scsi_subr.c           optional sd
 m68k/scsi/sd.c                  optional sd
+m68k/scsi/wd33c93.c             optional ahsc
