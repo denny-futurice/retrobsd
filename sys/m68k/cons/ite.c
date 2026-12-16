@@ -25,6 +25,9 @@
 #include <sys/conf.h>
 #include <sys/user.h>
 #include <sys/ioctl.h>
+#include <sys/iteioctl.h>
+#include <sys/proc.h>
+#include <sys/signal.h>
 #include <sys/tty.h>
 #include <sys/systm.h>
 #include <sys/kconfig.h>
@@ -636,12 +639,84 @@ iteselect(dev_t dev, int rw)
     return ttyselect(&itettys[minor(dev)], rw);
 }
 
+/* Mode m with font f, as ITEIOCGMODE and ITEIOCGMODES report it. */
+static void
+ite_modeinfo(int m, const struct itefont *f, struct itemodeinfo *mi)
+{
+    const struct itemode *im = &ite.disp->modes[m];
+    int i;
+
+    bzero(mi, sizeof(*mi));
+    mi->im_index = m;
+    mi->im_font = f->height;
+    for (i = 0; i < sizeof(mi->im_name) - 1 && im->name[i]; i++)
+        mi->im_name[i] = im->name[i];
+    mi->im_width = im->width;
+    mi->im_height = im->height;
+    mi->im_depth = im->depth;
+    mi->im_cols = im->width / f->width;
+    mi->im_rows = im->height / f->height;
+}
+
+/*
+ * The mode ioctls (D93).  A switch makes a new terminal in the new mode
+ * and clears the screen, all at spltty(), and a new size goes to the
+ * tty's process group as SIGWINCH.  The backend checks the mode before
+ * it changes the display, so a refused switch leaves it as it was.
+ */
+static int
+ite_modeioctl(struct tty *tp, u_int cmd, struct itemodeinfo *mi)
+{
+    const struct itefont *f;
+    int rows, cols, error, s;
+
+    if (! ite.disp)
+        return ENXIO;
+    switch (mi->im_font) {
+    case 0:  f = ite.font; break;
+    case 8:  f = &ITE_FONT8; break;
+    case 16: f = &ITE_FONT16; break;
+    default: return EINVAL;
+    }
+    switch (cmd) {
+    case ITEIOCGMODE:
+        ite_modeinfo(ite.mode, ite.font, mi);
+        return 0;
+    case ITEIOCGMODES:
+        if (mi->im_index < 0 || mi->im_index >= ite.disp->nmodes)
+            return EINVAL;
+        ite_modeinfo(mi->im_index, f, mi);
+        return 0;
+    }
+    if (mi->im_index < 0 || mi->im_index >= ite.disp->nmodes)
+        return EINVAL;
+    s = spltty();
+    rows = ite.rows;
+    cols = ite.cols;
+    error = ite_attach(ite.disp, mi->im_index, f);
+    splx(s);
+    if (error)
+        return error == EIO ? EINVAL : error;
+    if ((ite.rows != rows || ite.cols != cols) && tp->t_pgrp)
+        gsignal(tp->t_pgrp, SIGWINCH);
+    ite_modeinfo(ite.mode, ite.font, mi);
+    return 0;
+}
+
 /*ARGSUSED*/
 int
 iteioctl(dev_t dev, u_int cmd, caddr_t addr, int flag)
 {
     register int error;
 
+    switch (cmd) {
+    case ITEIOCGMODE:
+    case ITEIOCSMODE:
+    case ITEIOCGMODES:
+        if (cmd == ITEIOCGMODE)
+            ((struct itemodeinfo *) addr)->im_font = 0;
+        return ite_modeioctl(&itettys[minor(dev)], cmd, (struct itemodeinfo *) addr);
+    }
     error = ttioctl(&itettys[minor(dev)], cmd, addr, flag);
     if (error < 0)
         error = ENOTTY;

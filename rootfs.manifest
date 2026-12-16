@@ -313,6 +313,7 @@ file /bin/id
 file /bin/idletest
 file /bin/iostat
 mode 02755
+file /bin/itemode
 file /bin/join
 file /bin/kill
 file /bin/la
@@ -1013,6 +1014,7 @@ file /share/man/cat1/id.0
 file /share/man/cat1/indent.0
 file /share/man/cat1/intro.0
 file /share/man/cat1/iostat.0
+file /share/man/cat1/itemode.0
 file /share/man/cat1/join.0
 file /share/man/cat1/kill.0
 file /share/man/cat1/la.0

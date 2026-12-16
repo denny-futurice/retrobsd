@@ -1,0 +1,71 @@
+.TH ITEMODE 1 "December 16, 2026"
+.UC 7
+.SH NAME
+itemode \- show or set the screen console's display mode
+.SH SYNOPSIS
+.B itemode
+[
+.B \-l
+|
+.I mode
+[
+.B 8
+|
+.B 16
+] ]
+.SH DESCRIPTION
+.I Itemode
+works on the screen console,
+.IR /dev/ttye0 ,
+open as its standard input.
+Without arguments it prints the current mode:
+its name, its size in pixels and bitplanes, the font,
+and the text grid in columns and rows, for example
+.PP
+.nf
+	pal-lace-4   640x512x4 8x16 80x32
+.fi
+.PP
+With
+.B \-l
+it lists the modes the screen offers, with the grid each gives in the
+current font, and marks the current one with an asterisk.
+.PP
+With a
+.I mode
+name from that list it switches to it, with the 8x8 font if
+.B 8
+is given, the 8x16 font if
+.B 16
+is given, and the current font otherwise, and prints the new mode.
+The switch clears the screen and resets the terminal.
+If the number of rows or columns changes, the processes of the
+screen's process group get
+.BR SIGWINCH ,
+and
+.B TIOCGWINSZ
+returns the new size.
+.PP
+On the Amiga the modes are hires, 640 pixels wide:
+.BR pal\-1 ,
+.BR pal\-4 ,
+.B pal\-lace\-1
+and
+.B pal\-lace\-4
+(256 or 512 lines, 1 or 4 bitplanes), or the same with
+.B ntsc
+(200 or 400 lines) in a kernel built for NTSC.
+The 1-plane modes are black and white.
+.PP
+To change the screen from another terminal, redirect the standard input:
+.PP
+.nf
+	itemode pal\-4 8 </dev/ttye0
+.fi
+.SH FILES
+/dev/ttye0	the screen console
+.SH DIAGNOSTICS
+`standard input is not the screen' when the standard input is not
+the screen console.
+.SH SEE ALSO
+stty(1), tty(4)

@@ -21,6 +21,17 @@ struct tty cnttys [1];
 
 int cons_uartcopy;
 
+/*
+ * The character device that dev reaches: the console device for
+ * /dev/console, dev itself otherwise.
+ */
+dev_t cndev(dev_t dev)
+{
+    if (cdevsw[major(dev)].d_open == cnopen)
+        return makedev(CONS_MAJOR, CONS_MINOR);
+    return dev;
+}
+
 int cnopen(dev_t cn, int flag, int mode)
 {
     dev_t dev = makedev(CONS_MAJOR, CONS_MINOR);
