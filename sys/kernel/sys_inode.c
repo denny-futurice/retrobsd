@@ -419,13 +419,16 @@ closei (struct inode *ip, int flag)
     /*
      * Check that another inode for the same device isn't active.
      * This is because the same device can be referenced by two
-     * different inodes.
+     * different inodes.  /dev/console and the device behind it are the
+     * same device too.
      */
     for (fp = file; fp < file+NFILE; fp++) {
         if (fp->f_type != DTYPE_INODE)
             continue;
         if (fp->f_count && (ip = (struct inode *)fp->f_data) &&
-            ip->i_rdev == dev && (ip->i_mode&IFMT) == mode)
+            (ip->i_mode&IFMT) == mode &&
+            (ip->i_rdev == dev ||
+             (mode == IFCHR && cndev(ip->i_rdev) == cndev(dev))))
             return(0);
     }
     if (mode == IFBLK) {
