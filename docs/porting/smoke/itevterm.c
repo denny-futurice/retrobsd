@@ -4,20 +4,25 @@
  * the cursor, colours and attributes, erasing, scrolling (by copying and
  * by the backend's fast path), inserting characters, DEC graphics,
  * Latin-1 and 8-bit controls, replies to the tty in 7- and 8-bit form,
- * the bell, a 1-plane display, output while drawing, and a 160x120
- * terminal in libvterm's arena.
+ * the bell, a 1-plane display, output while drawing, a 160x120
+ * terminal in libvterm's arena, and the mode ioctls (D93): the list, a
+ * switch with its new size and SIGWINCH, and the requests refused.
  */
 #include <sys/param.h>
 #include <sys/conf.h>
 #include <sys/tty.h>
 #include <sys/systm.h>
 #include <sys/errno.h>
+#include <sys/iteioctl.h>
+#include <sys/signal.h>
 #include <machine/cons/ite.h>
 #include "ktest.h"
 
 static char tlog[1024];
 static int loglen;
 static int scroll_ok;
+static int init_fail;
+static int sigpgrp, signum;
 
 static void
 logc(int c)
@@ -69,6 +74,8 @@ static const struct itemode modes[] = {
 static int
 f_init(int mode, const struct itefont *font, int *cols, int *rows)
 {
+    if (init_fail)
+        return EINVAL;
     *cols = modes[mode].width / font->width;
     *rows = modes[mode].height / font->height;
     logop('I', 1, mode, 0, 0, 0, 0, 0);
@@ -281,6 +288,62 @@ main()
     check("big winsize", tp->t_winsize.ws_row == 120 && tp->t_winsize.ws_col == 160);
     step("big text", "\033[120;160Hz", "K0,0,0;P119,159,122,1,0,0;K1,119,159;Y;");
 
+    /* The mode ioctls. */
+    {
+        struct itemodeinfo mi;
+
+        bzero(&mi, sizeof(mi));
+        check("gmode", iteioctl(dev, ITEIOCGMODE, (caddr_t) &mi, 0) == 0);
+        check("gmode info", mi.im_index == 2 && streq(mi.im_name, "big-1") &&
+            mi.im_width == 1280 && mi.im_height == 960 && mi.im_depth == 1 &&
+            mi.im_font == 8 && mi.im_cols == 160 && mi.im_rows == 120);
+        bzero(&mi, sizeof(mi));
+        mi.im_index = 0;
+        mi.im_font = 16;
+        check("gmodes", iteioctl(dev, ITEIOCGMODES, (caddr_t) &mi, 0) == 0);
+        check("gmodes info", streq(mi.im_name, "test-4") && mi.im_depth == 4 &&
+            mi.im_font == 16 && mi.im_cols == 80 && mi.im_rows == 16);
+        mi.im_index = 3;
+        check("gmodes end", iteioctl(dev, ITEIOCGMODES, (caddr_t) &mi, 0) == EINVAL);
+
+        /* A switch: a new terminal, its size, SIGWINCH to the group. */
+        tp->t_pgrp = 42;
+        tclear();
+        bzero(&mi, sizeof(mi));
+        mi.im_index = 0;
+        mi.im_font = 16;
+        check("smode", iteioctl(dev, ITEIOCSMODE, (caddr_t) &mi, 0) == 0);
+        check("smode info", mi.im_index == 0 && mi.im_cols == 80 && mi.im_rows == 16);
+        check("smode drawn", tlog[0] == 'I' && tlog[1] == '0' && tlog[2] == ';');
+        check("smode winsize", tp->t_winsize.ws_row == 16 && tp->t_winsize.ws_col == 80 &&
+            tp->t_winsize.ws_ypixel == 256);
+        check("smode sigwinch", sigpgrp == 42 && signum == SIGWINCH);
+        step("smode text", "[16;80Hz", "K0,0,0;P15,79,122,7,0,0;K1,15,79;Y;");
+
+        /* The same size again: no signal; font 0 keeps the font. */
+        signum = 0;
+        mi.im_font = 0;
+        check("smode same", iteioctl(dev, ITEIOCSMODE, (caddr_t) &mi, 0) == 0 &&
+            mi.im_font == 16 && signum == 0);
+
+        /* Refused: nothing drawn, the mode as it was. */
+        tclear();
+        mi.im_index = 3;
+        check("smode bad mode", iteioctl(dev, ITEIOCSMODE, (caddr_t) &mi, 0) == EINVAL);
+        mi.im_index = 1;
+        mi.im_font = 12;
+        check("smode bad font", iteioctl(dev, ITEIOCSMODE, (caddr_t) &mi, 0) == EINVAL);
+        init_fail = 1;
+        mi.im_font = 8;
+        check("smode init fails", iteioctl(dev, ITEIOCSMODE, (caddr_t) &mi, 0) == EINVAL);
+        init_fail = 0;
+        checklog("refused log", "");
+        bzero(&mi, sizeof(mi));
+        check("refused mode", iteioctl(dev, ITEIOCGMODE, (caddr_t) &mi, 0) == 0 &&
+            mi.im_index == 0 && mi.im_font == 16 && tp->t_winsize.ws_row == 16);
+        check("other ioctl", iteioctl(dev, TIOCGETP, 0, 0) == ENOTTY);
+    }
+
     report("itevterm");
     return 0;
 }
@@ -294,6 +357,13 @@ ttyinput(int c, struct tty *tp)
     if (ninput < sizeof(input) - 1)
         input[ninput++] = c;
     input[ninput] = 0;
+}
+
+void
+gsignal(int pgrp, int sig)
+{
+    sigpgrp = pgrp;
+    signum = sig;
 }
 
 void ttychars(struct tty *tp) {}

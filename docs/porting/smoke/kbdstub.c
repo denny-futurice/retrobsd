@@ -125,6 +125,7 @@ ttyinput(int c, struct tty *tp)
     input[ninput] = 0;
 }
 
+void gsignal(int pgrp, int sig) {}
 void ttychars(struct tty *tp) {}
 int ttyopen(dev_t dev, struct tty *tp) { return 0; }
 void ttyclose(struct tty *tp) {}

@@ -4,6 +4,11 @@ banner 1
 kbd 1
 screen amigaterm-color
 termcap 2
+modes 4
+mode pal-lace-4 640x512x4 8x8 80x64
+now pal-lace-4 640x512x4 8x8 80x64
+screen alive
+serial itemode: standard input is not the screen
 root /dev/sd0a
 update 1
 fpu 5

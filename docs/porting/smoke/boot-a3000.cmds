@@ -17,6 +17,17 @@ sleep 3
 echo screen `cat /tmp/screen`
 # Its termcap entries are installed (from libtermlib's termcap.small).
 echo termcap `grep -c '^amigaterm' /etc/termcap`
+# The screen's modes (D93), switched from here: itemode works on its
+# standard input.  The list, the 8x8 font in the same mode, and the
+# screen's shell still there after the switch and its SIGWINCH.
+echo modes `itemode -l </dev/ttye0 | wc -l`
+echo mode `itemode pal-lace-4 8 </dev/ttye0`
+echo now `itemode </dev/ttye0`
+@keys echo alive >/tmp/alive
+sleep 3
+echo screen `cat /tmp/alive`
+echo serial `itemode 2>&1`
+itemode pal-lace-4 16 </dev/ttye0 >/dev/null
 # The CIA-B tick (D77) against host time: WinUAE runs in real time.
 sleep 5
 @elapsed 4.5 7

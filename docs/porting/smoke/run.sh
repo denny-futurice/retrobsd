@@ -81,7 +81,9 @@
 #                 recovered errors and unit attentions only
 #        itevterm ite.c over libvterm (D86) on a fake display: drawing,
 #                 scrolling, colours, DEC graphics, Latin-1 and C1 input,
-#                 replies as typed input, three screen sizes
+#                 replies as typed input, three screen sizes, and the
+#                 mode ioctls (D93): list, switch, winsize, SIGWINCH,
+#                 EINVAL without a change
 #        itekbd   itekbd.c and the US keymap through ite.c (D89): shift,
 #                 caps, ctrl, Alt Latin-1 only with PASS8, dead keys,
 #                 cursor keys in both modes, keypad, function keys, Meta
@@ -198,7 +200,10 @@
 #                     screen is the console; loadbsd -v copies it to
 #                     serial, the commands check dmesg, and @keys types a
 #                     root login on the screen through WinUAE's GDB stub,
-#                     whose TERM is read back over serial (D92).
+#                     whose TERM is read back over serial (D92).  itemode
+#                     lists and switches the screen mode through
+#                     /dev/ttye0, and the screen's shell survives that
+#                     close (D93).
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
 #

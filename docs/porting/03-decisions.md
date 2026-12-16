@@ -2650,3 +2650,42 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - Without `-v` nothing goes to the serial port until getty opens it.
   - The flag semantics come from NetBSD's loadbsd (reference only);
     nothing is copied.
+
+## D93: Backend-neutral screen mode ioctls and `itemode`
+- **Context:** M10 task 6 (06 E7) planned `ITEIOCSMODE`/`ITEIOCGMODE`
+  with `struct itemodereq { lace, depth, font }`. Those fields describe
+  Amiga modes only; the Atari's modes (06 part D) do not fit them.
+- **Decision:**
+  - Supersedes the `struct itemodereq` bullet of 06 E7. A mode is named
+    by its index in the backend's `itedisplay.modes` table.
+    `sys/include/iteioctl.h` (userland `<sys/iteioctl.h>`) defines
+    `struct itemodeinfo { im_index, im_font, im_name[16], im_width,
+    im_height, im_depth, im_cols, im_rows }` and, in ioctl group `'Z'`
+    (NetBSD's ite group, our own numbers), `ITEIOCGMODE` (0x60, the
+    current mode), `ITEIOCSMODE` (0x61, switch to `im_index` with font
+    `im_font` 8 or 16, 0 for the current one, then report the new mode)
+    and `ITEIOCGMODES` (0x62, entry `im_index`, `EINVAL` past the end).
+  - A switch runs `ite_attach` at `spltty`, which clears the screen, and
+    sets the tty's `t_winsize`; `SIGWINCH` goes to the tty's process
+    group only when the rows or columns changed. A bad mode or font, or a
+    backend `init` failure, gives `EINVAL` before the screen changes.
+  - No permission check beyond having `/dev/ttye0` open, as with `stty`.
+  - `itemode` (`src/cmd/itemode.c`, man page `itemode(1)`) works on its
+    standard input: no argument prints `name WxHxD 8xF CxR`, `-l` lists
+    the modes with `*` on the current one, `itemode name [8|16]`
+    switches.
+  - `closei()` treats `/dev/console` and the device behind it as one
+    device: a new `cndev()` in `sys/m68k/cons.c` maps a device whose
+    `d_open` is `cnopen` to `CONS_MAJOR`/`CONS_MINOR`. Before this,
+    `itemode </dev/ttye0` closing its descriptor was taken as the last
+    close of `ttye0`, although the screen's login shell had it open
+    through `/dev/console`; `iteclose` hung up the tty and the shell
+    exited.
+- **Consequences:**
+  - An Atari backend lists its own modes; `itemode` and the ioctls need
+    no change.
+  - The 2.11BSD tty already handles `TIOCGWINSZ`, so `stty size`,
+    curses, `vi` and `more` follow a switch.
+  - Testing: `itevterm` checks the ioctls against the fake display;
+    `boot-a3000` lists and switches modes on the screen, then types a
+    command on the screen to show its shell survived.

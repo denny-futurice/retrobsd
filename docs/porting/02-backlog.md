@@ -1053,8 +1053,10 @@ console, clock and probing are per-board.
         Done (D92): `CONS_MAJOR=ITE_MAJOR`, `service log` from the start
         of `main()`, the serial copy with loadbsd `-v`, `dmesg`,
         `amigaterm-color`, the A3000 `ttys`, `@keys` in `boot-a3000`
-  - [ ] Mode switch: `ITEIOCSMODE`/`ITEIOCGMODE`, winsize and SIGWINCH,
-        `itemode` (E7)
+  - [x] Mode switch: `ITEIOCSMODE`/`ITEIOCGMODE`, winsize and SIGWINCH,
+        `itemode` (E7). Done (D93): `sys/include/iteioctl.h` with
+        `ITEIOCGMODES`, `itemode` and `itemode(1)`, `closei()` treating
+        `/dev/console` as its device; tests `itevterm`, `boot-a3000`
   - [ ] Keymaps: `ITEIOCSKMAP`/`ITEIOCGKMAP`, `loadkmap`, the UK, DE, FR,
         SE/FI, DK, NO, IT, ES and CH layouts (E6)
 

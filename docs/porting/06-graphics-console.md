@@ -638,10 +638,23 @@ struct itedisplay {
   - `options "ITE_LACE=1"`, `"ITE_DEPTH=4"` and `"ITE_FONT=16"`, the
     default mode and font.
   - The A3000 uses `ITE_LACE=1 ITE_DEPTH=4 ITE_FONT=16` (R1).
-- `ITEIOCSMODE` and `ITEIOCGMODE` (`struct itemodereq { lace, depth,
-  font }`) switch the mode and clear the screen. The tty's `t_winsize`
-  is set to the new size, and `SIGWINCH` goes to its process group.
-- A small command `itemode` sets the mode from the shell.
+- ~~`ITEIOCSMODE` and `ITEIOCGMODE` (`struct itemodereq { lace, depth,
+  font }`)~~ (superseded by D93) The mode ioctls in
+  `sys/include/iteioctl.h` name a mode by its index in the backend's
+  `modes` table, so they fit any backend (D93):
+  - `struct itemodeinfo { im_index, im_font, im_name[16], im_width,
+    im_height, im_depth, im_cols, im_rows }`, group `'Z'`;
+  - `ITEIOCGMODE` reports the current mode and font, `ITEIOCGMODES`
+    reports entry `im_index` (`EINVAL` past the end), `ITEIOCSMODE`
+    switches to `im_index` with font `im_font` (8 or 16, 0 keeps the
+    current one) and reports the new mode;
+  - a switch clears the screen and sets the tty's `t_winsize`; if the
+    size changed, `SIGWINCH` goes to its process group. A bad mode or
+    font gives `EINVAL` and leaves the screen unchanged.
+  - Anyone with `/dev/ttye0` open may switch, as with `stty`.
+- `itemode` (with `itemode(1)`) works on its standard input: no
+  argument prints the current mode, `-l` lists the modes, `itemode name
+  [8|16]` switches.
 
 ### E8 Console on the screen and logins (D2, D92)
 - The A3000 Configs set `CONS_MAJOR` to `ITE_MAJOR`: the screen and
@@ -679,7 +692,7 @@ struct itedisplay {
 ### E10 Tests (D62, single-purpose)
 | Test | Where | Checks |
 |---|---|---|
-| `vterm` | QEMU | libvterm and `ite.c` against a fake renderer that records its calls: text, cursor moves, scroll regions, SGR colours, DEC graphics, Latin-1 and C1 conversion, DA/CPR replies in the input queue |
+| `vterm` | QEMU | libvterm and `ite.c` against a fake renderer that records its calls: text, cursor moves, scroll regions, SGR colours, DEC graphics, Latin-1 and C1 conversion, DA/CPR replies in the input queue; the mode ioctls: list, switch, winsize, `SIGWINCH` only on a size change, `EINVAL` without a change (D93) |
 | `planar` | host | `planar.c` with the Amiga and the Atari layouts, against a pixel model and fixed byte addresses |
 | `font` | host | both fonts have a glyph for every code point the renderer maps |
 | `fontgen` | host | the committed font C files are what `bdf2font.awk` makes of the BDFs |
@@ -687,7 +700,7 @@ struct itedisplay {
 | `itekbdrep` | QEMU | key repeat: delay and rate, stop on release or another key, none before the tty is open (D89) |
 | `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
 | `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89); `UAE_KBD_MANUAL=1` opens WinUAE's window and shows each key typed there, until Esc (D91) |
-| `boot-a3000` | WinUAE | boots with the screen as console and loadbsd `-v`, logs in on serial, `dmesg` shows the banner and `amikbd0`; types a root login on the screen through the GDB stub (`@keys`) and reads its TERM back over serial (D92) |
+| `boot-a3000` | WinUAE | boots with the screen as console and loadbsd `-v`, logs in on serial, `dmesg` shows the banner and `amikbd0`; types a root login on the screen through the GDB stub (`@keys`) and reads its TERM back over serial (D92); `itemode` lists and switches the mode through `/dev/ttye0`, and the screen's shell still runs afterwards (D93) |
 
 The copper display itself (modes, interlace, scroll) is checked by eye on
 WinUAE, and on the owner's hardware.
