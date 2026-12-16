@@ -3,19 +3,22 @@ config:
   layout: elk
   elk:
     mergeEdges: false
+    nodePlacementStrategy: NETWORK_SIMPLEX
 
 ---
 
 flowchart TD
-    subgraph User["User space"]
-	getty["getty / login / sh<br/>TERM=amigaterm-color"]
 
-    end
+subgraph User["User space"]
+	shell["/bin/sh"]
+	login["/bin/login"]
+	getty["getty TERM=amigaterm-color"]
 
-    subgraph Kernel
+	shell --> login --> getty
+end
 
+subgraph Kernel
     tty["TTY layer<br/>tty.c"]
-
 
     subgraph ITE["sys/m68k/cons: local console terminal"]
 	ite["ite.c<br/>/dev/ttye0<br/>vterm callbacks to display"]
@@ -23,45 +26,72 @@ flowchart TD
 	itedisp{{"
 	struct itedisplay<br/>init(), putc(), copyrows(), eraserows(), scroll(), sync() ..."}}
 	planar["planar.c<br/>HW Independent CPU bitplane rendering.<br>Fallbacks"]
-	vtermArena["Fixed area arena memory allocator"]
+	vtermArena[("Fixed area arena memory allocator")]
     end
 
     subgraph Amiga["sys/m68k/amiga: Amiga backend"]
 	amifb["amifb.c<br/>amifb_display, modes,<br/>ring buffer, amifb_vbl"]
 	amiblit["amiblit.c<br/>glyph blits, line copy/erase"]
-	chipmem["chipmem.c<br/>chip RAM allocator"]
+	chipmemAllocator[("chipmem.c<br/>chip RAM allocator")]
     end
+end
 
-    subgraph HW["Hardware (chip RAM and custom chips)"]
-	glyphs[("glyph cache")]
-	bitmap[("bitplanes<br/>640x512, 4 planes")]
-	copper["Copper<br>Updates lists to set viewport and colour map"]
-	blitter["Blitter"]
-	denise["Display"]
-    end
+subgraph HW["Amiga Hardware"]
+	    subgraph CustomChips["Custom chips"]
+	    copper["Copper<br>Updates lists to set viewport and colour map"]
+	    blitter["Blitter"]
+	    denise["Denise<br>Display scanout"]
+	end
 
+	subgraph Memory
+	    subgraph chipmem["ChipMem<br>Shared with chipset"]
+		glyphs[("glyph cache")]
+		bitmap[("bitplanes<br/>640x512, 4 planes")]
+	    end
+
+	    subgraph fastmem["FastMem<br>CPU Local"]
+		terminalState[(Terminal State)]
+	    end
+	end
+
+	bitmap --> denise
+	copper -- "bitplane pointers" --> denise
+end
+
+    %% Getty and terminal startup
     getty -- "write" --> tty
+    tty -. "read" .-> getty
     tty -- "itestart" --> ite
+
+    %% vterm loop
+
     ite -- "vterm_input_write" --> vterm
     vterm -- "state callbacks" --> ite
     vterm --> vtermArena
     ite --> itedisp
-
     itedisp -- "implemented by" --> amifb
+    vterm -. "output callback, ite_input" .-> tty
+    vtermArena --allocates-->terminalState
+
+    %% Amiga Framebuffer
+
     amifb -- "emits blit ops" --> amiblit
     amifb -- "column ops, cursor" --> planar
-    amifb --> chipmem
-    chipmem --> glyphs
-    chipmem --> bitmap
-    chipmem --> copper
-    amiblit --> blitter
-    blitter -- "glyph cache to screen" --> bitmap
-    glyphs --> blitter
-    planar --> bitmap
-    amifb -- "scroll: <br>X/Y pointers of viewport offsets in ringbuffer" --> copper
-    copper -- "bitplane pointers" --> denise
-    bitmap --> denise
+    amifb <--> chipmemAllocator
+    amifb --"Writes allocated ranges"--> bitmap
+    amiblit --Instructs--> blitter
 
-    vterm -. "output callback, ite_input" .-> tty
-    tty -. "read" .-> getty
-end
+    %% Chipmem access
+
+    chipmemAllocator <--allocation--> chipmem
+
+    %% Blitter glyph copy
+
+    blitter -- "Write glyph" --> bitmap
+    blitter -- "Read glyph" --> glyphs
+
+    %% Copper scrolling
+    amifb -- "scroll: <br>X/Y pointers of viewport offsets in ringbuffer" --> copper
+
+    %% Scanout
+    planar --CPU Renders--> bitmap
