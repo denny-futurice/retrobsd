@@ -263,6 +263,7 @@ file /bin/awk
 file /bin/basename
 file /bin/basic
 file /bin/bc
+file /bin/bsdfetch
 file /bin/cal
 file /bin/calendar
 file /bin/cat

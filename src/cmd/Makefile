@@ -17,7 +17,7 @@ SUBDIR		= awk basic calendar chflags \
                   re renice scm sed setty sh sl \
                   smux stty sysctl test uname xargs \
                   zmodem gtest msec cron compress date2 tip \
-                  talloc uucp viless virus yacc idletest
+                  talloc uucp viless virus yacc idletest bsdfetch
 
 # /sbin
 SUBDIR         += chown chroot disktool fsck getty init \
