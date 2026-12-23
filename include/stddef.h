@@ -2,11 +2,18 @@
 #define _STDDEF_H_
 
 typedef int ptrdiff_t;
+/* Placeholder wchar to support c89str dynamic strings */
+/* this is not a guarantee that >= 8bit chars work */
+
+typedef long wchar_t;
 
 #ifndef _SIZE_T
 #define _SIZE_T
 typedef unsigned size_t;
 #endif
+
+
+
 
 #ifndef NULL
 #define NULL    0
