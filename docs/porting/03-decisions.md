@@ -2314,6 +2314,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   by the emulator, hence the chip reset and the board clearing INTREQ;
   both are right on real hardware too. Real-hardware timing (the 5 s
   step limit, the 250 ms selection timeout) is untested until M11.
+- **Superseded in part by D97:** the real-hardware timing is checked in
+  M18, not M11.
 
 ## D85: A3000 root on a SCSI disk found at boot, swap on `md0`
 - **Context:** with the WD33C93 driver (D84) the A3000 can take its root
@@ -2575,6 +2577,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - WinUAE does not time the handshake: removing the delay still passes,
     while removing the pulse or the rotate fails. The pulse length is
     checked on hardware (M11).
+  - **Superseded in part by D97:** the pulse length is checked on
+    hardware in M18, not M11.
   - WinUAE's injected Caps Lock is a plain press and release
     (0x62, 0xE2), unlike the keyboard's toggle; the test presses it once.
   - KP Enter sends `\n` in numeric mode, as libvterm does.
@@ -2838,3 +2842,29 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     before. It is still to be tried on the owner's hardware.
   - NetBSD's `kbd.c` was a reference for where the hold goes; no code is
     copied.
+
+## D97: Physical hardware validation deferred to the top of M18
+- **Context:** the owner's hardware is not reachable for now. M11 is
+  validation on WinUAE's A3000 "and hardware where available", and
+  several decisions leave a check for real hardware: the SCSI timing
+  (D84, "until M11"), the keyboard handshake pulse (D89, "M11"), the
+  reset warning on the A3000 keyboard (D96), the Finnish map on a
+  Finnish keyboard (D95), the copper display by eye (D88), Paula's baud
+  rates, which WinUAE's TCP port ignores (D79), and the cache behaviour
+  with SCSI DMA (D34).
+- **Decision:**
+  - Every check that needs physical hardware moves to a new first
+    section of M18, "Physical hardware validation", taken first when the
+    hardware is back: the A3000 set-up and a boot to multi-user, faults,
+    caches, SCSI, Paula serial, keyboard and screen, one task each.
+  - M11 stays, on WinUAE only: fault validation, cache management and
+    the interrupt priority levels. Its tasks point to M18 for the
+    hardware part.
+  - M15's set-up task builds on M18's hardware set-up; its
+    measurements, including the worst masked interrupt time from M11's
+    priority task, stay in M15.
+- **Consequences:**
+  - M11 and M12 can be closed on WinUAE alone; a fault, cache or SCSI
+    problem found later on hardware reopens the matching code, not M11.
+  - Nothing in `make check` changes: the tests were never meant to run
+    on hardware (D71).

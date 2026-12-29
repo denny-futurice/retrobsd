@@ -717,7 +717,7 @@ struct itedisplay {
 | `boot-a3000` | WinUAE | boots with the screen as console and loadbsd `-v`, logs in on serial, `dmesg` shows the banner and `amikbd0`; types a root login on the screen through the GDB stub (`@keys`) and reads its TERM back over serial (D92); `itemode` lists and switches the mode through `/dev/ttye0`, and the screen's shell still runs afterwards (D93); `loadkmap -s` gives `us.kmap`, and with `fi` loaded keys typed by US position give the Finnish characters (D95) |
 
 The copper display itself (modes, interlace, scroll) is checked by eye on
-WinUAE, and on the owner's hardware.
+WinUAE, and on the owner's hardware in M18 (D97).
 
 ### E11 Tasks, in order
 1. libvterm vendored, its shims, `vsnprintf`; `ite.c` with the fake

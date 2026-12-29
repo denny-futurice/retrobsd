@@ -1066,8 +1066,9 @@ console, clock and probing are per-board.
         `itekbdmap`, `boot-a3000`. The other seven layouts were dropped
 
 ## M11: Hardware validation
-- [ ] Fault validation (D25): on WinUAE's A3000 (and hardware where
-      available), recheck the code written against the manuals: bus and
+- [ ] Fault validation (D25): on WinUAE's A3000, recheck the code
+      written against the manuals (the hardware recheck is in M18,
+      D97): bus and
       address error entry and frame trimming (format A/B), FPU exception
       entry, and `fsave`/`frestore` in the context switch and signal
       frame. QEMU's 68030 model emulates none of these. There is no PMMU
@@ -1082,7 +1083,7 @@ console, clock and probing are per-board.
       for chip RAM and all I/O ranges (`CIIN`), so only SCSI DMA into
       fast RAM needs clears; an accelerator board may not do this. Keep
       the cache-inhibit set-up per-board, since other boards need it in
-      the MMU tables instead
+      the MMU tables instead. The check on hardware is in M18 (D97)
 - [ ] Interrupt priority levels (D94): `spltty`, `splbio` and `splclock`
       are all IPL 7 (`machparam.h`), inherited from PIC32, so console
       drawing, SCSI completion and the clock mask one another. Give
@@ -1227,7 +1228,8 @@ WinUAE nor Hatari beyond the 68020), so performance is measured on real
 hardware.
 
 - [ ] Set up performance testing on real hardware, with the owner's help
-      (it needs a human at the machine): pick the machine and its
+      (it needs a human at the machine), on top of M18's hardware
+      set-up (D97): pick the machine and its
       configuration (CPU and FPU clock, memory, disk), how a kernel and
       root image get onto it and boot, how a benchmark is run and its
       results come back (serial console capture), and a fixed set of
@@ -1305,6 +1307,37 @@ is SLIP over the M10 serial ports and one Ethernet board per platform.
 
 Hardware beyond the first board (D63, D64). The M9-M11 tasks keep board
 code per-board, so these add a board rather than change the kernel.
+
+### Physical hardware validation (top priority, D97)
+
+The owner's hardware is not reachable for now, so everything that needs
+it waits here; this section comes first when it is. Each check runs
+after the matching WinUAE work, and what WinUAE cannot show is named.
+
+- [ ] Set-up on the owner's A3000: CPU, FPU, memory and SCSI drives
+      recorded; `kernel.img` through loadbsd from AmigaOS (D75); the
+      root disk behind the AmigaOS drive, found as `sd1` (D85); the
+      console captured over Paula serial with loadbsd `-v` (D92). Boot
+      to multi-user and run the `boot-a3000` commands by hand, the clock
+      lines included (D77, D80). M15's set-up builds on this one
+- [ ] Faults (D25): bus errors from Fat Gary's timeout and address
+      errors with their format A/B frames, FPU exceptions on the real
+      68881/68882, and `fsave`/`frestore` in the context switch and
+      signal frames, after M11 has checked them on WinUAE
+- [ ] Caches (D34): once M11 turns them on, SCSI DMA into fast RAM with
+      the data cache, Fat Gary's `CIIN` for chip RAM and I/O, and an
+      accelerator board if one is at hand (it may not inhibit caching)
+- [ ] SCSI (D84): the WD33C93 and SDMAC on real drives, the 250 ms
+      selection timeout and the 5 s step limit, ABORT and the SDMAC
+      interrupt clearing (WinUAE emulates neither)
+- [ ] Paula serial (D79): real baud rates from `SERPER` at 38400 and
+      below (WinUAE's TCP port ignores the speed) and receive overruns
+- [ ] Keyboard: the 200 us handshake pulse (WinUAE does not time it,
+      D89); the reset warning on the A3000 keyboard, which the HRM says
+      not every keyboard sends (D96); the Finnish map on a Finnish
+      keyboard, keys 0x00 and 0x0d first (D95)
+- [ ] Screen: the copper modes, PAL and NTSC, interlace and the ring
+      scroll on a monitor (D88, 06 E10)
 
 ### Memory map
 
