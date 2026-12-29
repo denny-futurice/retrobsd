@@ -181,15 +181,16 @@ void
 vdstrategy(struct buf *bp)
 {
     struct vdisk *du = &vddrives[vdunit(bp->b_dev)];
-    struct diskpart *p = &du->part[vdpart(bp->b_dev)];
-    long part_size = p->dp_nsectors >> 1;
-    long nblk = btod(bp->b_bcount);
+    struct diskpart *p;
+    long part_size, nblk = btod(bp->b_bcount);
     int s;
 
     if (du->base == 0 || vdpart(bp->b_dev) > NPARTITIONS) {
         bp->b_error = ENXIO;
         goto bad;
     }
+    p = &du->part[vdpart(bp->b_dev)];
+    part_size = p->dp_nsectors >> 1;
     if (bp->b_bcount == 0) {
         bp->b_resid = 0;
         biodone(bp);
