@@ -1,0 +1,71 @@
+.TH LOADKMAP 1 "December 29, 2026"
+.UC 7
+.SH NAME
+loadkmap \- load the screen console's keymap
+.SH SYNOPSIS
+.B loadkmap
+.I map
+.br
+.B loadkmap
+.B \-s
+.I file
+.SH DESCRIPTION
+.I Loadkmap
+works on the screen console,
+.IR /dev/ttye0 ,
+open as its standard input.
+It loads the keymap
+.IR /share/keymaps/map .kmap,
+or the file
+.I map
+if the name has a `/' in it.
+The map stays in use until the next
+.I loadkmap
+or a reboot; the kernel starts with the US map.
+.PP
+With
+.B \-s
+it saves the keymap in use to
+.IR file .
+.PP
+The maps are:
+.TP 6
+.B us
+the US layout, as compiled into the kernel
+.TP
+.B fi
+the Finnish and Swedish layout, with the international key beside
+Return as
+.B "' *"
+and the one beside left Shift as
+.BR "< >" .
+Alt is AltGr: it gives
+.BR @ ,
+the pound sign,
+.B $ { [ ] } \e
+on 2 to 0 and +, and
+.B |
+on <.
+The keys beside + and beside A-ring are dead keys: acute and grave,
+diaeresis and circumflex, and with Alt tilde.
+.PP
+Accented letters and the other Latin-1 characters reach a program only
+if the terminal passes 8 bits
+.RB ( "stty pass8" ).
+.PP
+To change the keymap from another terminal, redirect the standard input:
+.PP
+.nf
+	loadkmap fi </dev/ttye0
+.fi
+.SH FILES
+.ta \w'/share/keymaps/*.kmap\ \ 'u
+/dev/ttye0	the screen console
+.br
+/share/keymaps/*.kmap	the keymaps
+.SH DIAGNOSTICS
+`standard input is not the screen' when the standard input is not
+the screen console; `not a valid keymap' when the kernel refuses
+the map.
+.SH SEE ALSO
+itemode(1), stty(1)

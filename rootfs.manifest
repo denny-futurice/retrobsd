@@ -320,6 +320,7 @@ file /bin/kill
 file /bin/la
 file /bin/last
 file /bin/ln
+file /bin/loadkmap
 file /bin/login
 mode 04755
 file /bin/ls
@@ -740,6 +741,7 @@ filemode 0444
 dir /share
 dir /share/calendar
 dir /share/dict
+dir /share/keymaps
 dir /share/misc
 dir /share/zoneinfo
 dir /share/zoneinfo/Australia
@@ -757,6 +759,8 @@ file /share/calendar/calendar.usholiday
 file /share/emg.keys
 file /share/re.help
 file /share/dict/words
+file /share/keymaps/fi.kmap
+file /share/keymaps/us.kmap
 file /share/misc/more.help
 file /share/zoneinfo/Australia/North
 file /share/zoneinfo/Australia/NSW
@@ -1027,6 +1031,7 @@ file /share/man/cat1/lex.0
 file /share/man/cat1/lint.0
 file /share/man/cat1/lisp.0
 file /share/man/cat1/ln.0
+file /share/man/cat1/loadkmap.0
 file /share/man/cat1/logger.0
 file /share/man/cat1/login.0
 file /share/man/cat1/look.0

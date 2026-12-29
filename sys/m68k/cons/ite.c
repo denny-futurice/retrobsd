@@ -32,6 +32,7 @@
 #include <sys/systm.h>
 #include <sys/kconfig.h>
 #include <machine/cons/ite.h>
+#include <machine/cons/itekbd.h>
 #include "vterm.h"
 
 #ifndef ITE_ARENA_SIZE
@@ -716,6 +717,10 @@ iteioctl(dev_t dev, u_int cmd, caddr_t addr, int flag)
         if (cmd == ITEIOCGMODE)
             ((struct itemodeinfo *) addr)->im_font = 0;
         return ite_modeioctl(&itettys[minor(dev)], cmd, (struct itemodeinfo *) addr);
+    case ITEIOCSKMAP:
+        return itekbd_setmap(*(caddr_t *) addr);
+    case ITEIOCGKMAP:
+        return itekbd_getmap(*(caddr_t *) addr);
     }
     error = ttioctl(&itettys[minor(dev)], cmd, addr, flag);
     if (error < 0)

@@ -10,6 +10,9 @@
  * A dead key keeps its accent for the next key: a letter it composes
  * with becomes the accented letter, space the accent alone, anything
  * else comes after the accent.
+ *
+ * The US map is compiled in; ITEIOCSKMAP loads another, which stays
+ * until the next load (D95).
  */
 #include <sys/param.h>
 #include <sys/user.h>
@@ -17,11 +20,13 @@
 #include <sys/systm.h>
 #include <sys/kernel.h>
 #include <sys/tty.h>
+#include <sys/errno.h>
 #include <machine/cons/ite.h>
 #include <machine/cons/itekbd.h>
 #include "vterm_keycodes.h"
 
 const struct kmap *itekbd_map = &kmap_us;
+static struct kmap loaded;                  /* the map ITEIOCSKMAP loads */
 
 static int shift, caps, ctrl, alt, meta;    /* shift, alt, meta: L and R */
 static int accent;                          /* the dead key's, or 0 */
@@ -182,4 +187,71 @@ itekbd_key(int code, int up)
         repkey = code;
         timeout(repeat, 0, ITEKBD_DELAY);
     }
+}
+
+/* Whether each key of "m" is one press() can handle. */
+static int
+validmap(const struct kmap *m)
+{
+    const struct kmapent *e;
+    int i;
+
+    for (i = 0; i < KM_LAYERS * KM_NKEYS; i++) {
+        e = &m->key[i / KM_NKEYS][i % KM_NKEYS];
+        switch (e->mode) {
+        case KM_NONE:
+        case KM_CHAR:
+        case KM_LETTER:
+        case KM_FN:
+            break;
+        case KM_DEAD:
+            if (e->code == 0)
+                return 0;
+            break;
+        case KM_KEY:
+            if (e->code == VTERM_KEY_NONE || e->code > VTERM_KEY_PAGEDOWN)
+                return 0;
+            break;
+        case KM_KP:
+            if (e->code > VTERM_KEY_KP_EQUAL - VTERM_KEY_KP_0)
+                return 0;
+            break;
+        default:
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/*
+ * ITEIOCSKMAP: the map at user address "uaddr".  The keys use the US
+ * map while it is copied in; a map that fails the check leaves them
+ * there.
+ */
+int
+itekbd_setmap(caddr_t uaddr)
+{
+    int error, s;
+
+    s = spltty();
+    stoprepeat();
+    accent = 0;
+    itekbd_map = &kmap_us;
+    splx(s);
+    error = copyin(uaddr, (caddr_t) &loaded, sizeof(loaded));
+    if (error)
+        return error;
+    if (! validmap(&loaded))
+        return EINVAL;
+    s = spltty();
+    itekbd_map = &loaded;
+    splx(s);
+    return 0;
+}
+
+/* ITEIOCGKMAP: the current map, to user address "uaddr". */
+int
+itekbd_getmap(caddr_t uaddr)
+{
+    return copyout((caddr_t) itekbd_map, uaddr, sizeof(struct kmap));
 }
