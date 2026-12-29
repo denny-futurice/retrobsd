@@ -89,6 +89,10 @@
 #                 cursor keys in both modes, keypad, function keys, Meta
 #                 as ESC, cngetc() input kept from the tty, through a
 #                 ring that wraps (D94)
+#        itekbdmap keymaps through iteioctl() (D95): the Finnish map
+#                 loaded from the user region, its letters, ISO keys,
+#                 AltGr symbols and dead keys, ITEIOCGKMAP, a bad map
+#                 refused (the US map stays), EFAULT outside the user region
 #        itekbdrep itekbd.c's key repeat, timeout() stubbed: delay, rate,
 #                 stopped by release or another key, not by modifiers
 #        mdio     md.c: the memory disk spans the RAM above the user window,
@@ -204,7 +208,9 @@
 #                     whose TERM is read back over serial (D92).  itemode
 #                     lists and switches the screen mode through
 #                     /dev/ttye0, and the screen's shell survives that
-#                     close (D93).
+#                     close (D93).  loadkmap saves the kernel's map as
+#                     us.kmap and loads fi, under which keys typed by US
+#                     position give the Finnish characters (D95).
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
 #
@@ -253,7 +259,7 @@ expected() {
     hello) echo "hello m68030" ;;
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
-    bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio|itevterm|itekbd|itekbdrep) echo "$1 ok" ;;
+    bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
     ktrap) echo "panic: kernel trap" ;;
     uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
@@ -980,7 +986,7 @@ run_test() {
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
-    machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio itevterm itekbd itekbdrep"
+    machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio itevterm itekbd itekbdmap itekbdrep"
     traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
@@ -1048,6 +1054,7 @@ run_test() {
     esac
     case $name in itekbd*)
         extra="$extra m68k/cons/itekbd m68k/cons/kmap_us"
+        if [ $name = itekbdmap ]; then extra="$extra m68k/cons/kmap_fi"; fi
         build ${CROSS}gcc $cflags -c "$here/kbdstub.c" -o "$out/$name-kbdstub.o"
         objs="$objs $out/$name-kbdstub.o" ;;
     esac
@@ -1093,7 +1100,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdrep mdio elf2aout fsutil \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial uae-blit uae-kbd boot-a3000}; do

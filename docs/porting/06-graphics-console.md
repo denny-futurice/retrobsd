@@ -157,9 +157,10 @@ list and is recorded as a decision (D86 onwards).
     - The other layouts are keymap files loaded from userland through an
       ioctl (a `loadkeys`-style command, as with NetBSD's `kbd`), so
       they cost no kernel space.
-    - Layouts to provide: UK, German, French, Swedish/Finnish, Danish,
+    - ~~Layouts to provide: UK, German, French, Swedish/Finnish, Danish,
       Norwegian, Italian, Spanish and Swiss, with the dead keys they
-      need for accents.
+      need for accents.~~ (superseded by D95) Layouts: US and
+      Finnish/Swedish, with the dead keys they need for accents.
     - The keymap format belongs to the shared glue (C2), so that the
       Atari keyboard uses it too.
   - Key repeat in software.
@@ -335,7 +336,7 @@ emulator", as in 4.4BSD hp300 and NetBSD amiga).
 |---|---|---|---|
 | libvterm 0.3.3, state layer only | `sys/m68k/vterm/` (vendored, unchanged) plus `vterm_shim.h`, `vterm_kern.c` | `device ite` | shared |
 | Console glue: tty, console, libvterm callbacks, colours, cursor, mode ioctl | `sys/m68k/cons/ite.c`, `sys/include/iteioctl.h` | `device ite` | shared |
-| Keyboard glue: modifiers, dead keys, repeat, keymaps | `sys/m68k/cons/itekbd.c`, `itekbd.h`, built-in US map `kmap_us.c` | `device ite` | shared |
+| Keyboard glue: modifiers, dead keys, repeat, keymaps | `sys/m68k/cons/itekbd.c`, `itekbd.h`, built-in US map `kmap_us.c`, map format `sys/include/kmap.h` (D95) | `device ite` | shared |
 | Fonts 8x8 and 8x16 | `sys/m68k/cons/fonts/font8x8.c`, `spleen8x16.c`, each a `struct itefont` | `device ite`; `options "ITE_FONT8=..."`, `"ITE_FONT16=..."` name the structs (D87) | shared |
 | CPU planar renderer | `sys/m68k/cons/planar.c`, `planar.h`; renderer types in `itedisp.h` | `device ite` | shared |
 | Amiga display: chip RAM, copper, blitter | `sys/m68k/amiga/amifb.c`, `amiblit.c` (the blits, D88), `chipmem.c`, `custom.h` | `device amifb` | Amiga chips |
@@ -390,7 +391,7 @@ flowchart TD
         ite["ite.c<br/>/dev/ttye0, itestart, iteputc<br/>vterm callbacks to display ops"]
         vterm["libvterm<br/>sys/m68k/vterm<br/>parser, state, keyboard"]
         itekbd["itekbd.c<br/>modifiers, dead keys, repeat"]
-        kmap["kmap_us.c<br/>struct kmap"]
+        kmap["kmap_us.c or loaded map<br/>struct kmap"]
         fonts["fonts<br/>font8x8 / spleen8x16"]
         itedisp{{"struct itedisplay<br/>init, putc, copyrows, eraserows,<br/>copycols, erasecols, scroll,<br/>cursor, setcolor, bell, sync"}}
         planar["planar.c<br/>CPU bitplane rendering"]
@@ -623,13 +624,18 @@ struct itedisplay {
   - `mode` says whether `code` is a Latin-1 character, a dead key, a
     `VTermKey`, or a key with Caps Lock.
   - The format is bytes only, so there is no byte-order issue.
-- **Loading keymaps:**
+- **Loading keymaps (D95):**
   - US is compiled into the kernel.
-  - `ITEIOCSKMAP` and `ITEIOCGKMAP` load and read a map.
+  - `ITEIOCSKMAP` and `ITEIOCGKMAP` load and read a map; their argument
+    is the map's address, since the map is larger than an ioctl's
+    argument. The format is `<sys/kmap.h>`. A map with an invalid key
+    is refused and leaves US.
   - A new command `loadkmap` loads a binary file from
-    `/usr/share/keymaps/<name>.kmap`.
-  - The maps are written as C tables and turned into those files by a
-    host program during the build.
+    `/share/keymaps/<name>.kmap`; `loadkmap -s file` saves the map in
+    use.
+  - The maps are written as C tables (`sys/m68k/cons/kmap_xx.c`) and
+    turned into those files by a host program, `src/share/keymaps`,
+    during the build. There are two: `us` and `fi` (Finnish/Swedish).
   - They are written for this tree from the HRM's raw key code table and
     the published layouts, not copied from NetBSD's 4-clause keymaps
     (see E9).
@@ -698,11 +704,12 @@ struct itedisplay {
 | `planar` | host | `planar.c` with the Amiga and the Atari layouts, against a pixel model and fixed byte addresses |
 | `font` | host | both fonts have a glyph for every code point the renderer maps |
 | `fontgen` | host | the committed font C files are what `bdf2font.awk` makes of the BDFs |
-| `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, Meta, dead keys, `PASS8`, `VTermKey` sequences in normal and application mode, polled input (D89) through a ring that wraps (D94); later a map loaded through `ITEIOCSKMAP` |
+| `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, Meta, dead keys, `PASS8`, `VTermKey` sequences in normal and application mode, polled input (D89) through a ring that wraps (D94) |
+| `itekbdmap` | QEMU | the Finnish map loaded through `ITEIOCSKMAP`: letters, Caps Lock, ISO keys, AltGr symbols, dead keys; `ITEIOCGKMAP`; a bad map refused, leaving US; `EFAULT` (D95) |
 | `itekbdrep` | QEMU | key repeat: delay and rate, stop on release or another key, none before the tty is open (D89) |
 | `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
 | `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89); `UAE_KBD_MANUAL=1` opens WinUAE's window and shows each key typed there, until Esc (D91) |
-| `boot-a3000` | WinUAE | boots with the screen as console and loadbsd `-v`, logs in on serial, `dmesg` shows the banner and `amikbd0`; types a root login on the screen through the GDB stub (`@keys`) and reads its TERM back over serial (D92); `itemode` lists and switches the mode through `/dev/ttye0`, and the screen's shell still runs afterwards (D93) |
+| `boot-a3000` | WinUAE | boots with the screen as console and loadbsd `-v`, logs in on serial, `dmesg` shows the banner and `amikbd0`; types a root login on the screen through the GDB stub (`@keys`) and reads its TERM back over serial (D92); `itemode` lists and switches the mode through `/dev/ttye0`, and the screen's shell still runs afterwards (D93); `loadkmap -s` gives `us.kmap`, and with `fi` loaded keys typed by US position give the Finnish characters (D95) |
 
 The copper display itself (modes, interlace, scroll) is checked by eye on
 WinUAE, and on the owner's hardware.
@@ -720,5 +727,5 @@ WinUAE, and on the owner's hardware.
    (MAKEDEV, manifest), TERM, `log`, `dmesg`, and `boot-a3000` on the
    serial login.
 6. The mode ioctl and `itemode`.
-7. Keymaps: the ioctls, `loadkmap`, and the nine layouts; extending
-   `itekbd`.
+7. Keymaps: the ioctls, `loadkmap`, and the US and Finnish/Swedish
+   layouts (D95); test `itekbdmap`.

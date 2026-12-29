@@ -9,6 +9,8 @@ mode pal-lace-4 640x512x4 8x8 80x64
 now pal-lace-4 640x512x4 8x8 80x64
 screen alive
 serial itemode: standard input is not the screen
+kmap us
+kmap fi
 root /dev/sd0a
 update 1
 fpu 5

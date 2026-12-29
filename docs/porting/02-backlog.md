@@ -1058,8 +1058,10 @@ console, clock and probing are per-board.
         `itemode` (E7). Done (D93): `sys/include/iteioctl.h` with
         `ITEIOCGMODES`, `itemode` and `itemode(1)`, `closei()` treating
         `/dev/console` as its device; tests `itevterm`, `boot-a3000`
-  - [ ] Keymaps: `ITEIOCSKMAP`/`ITEIOCGKMAP`, `loadkmap`, the UK, DE, FR,
-        SE/FI, DK, NO, IT, ES and CH layouts (E6)
+  - [x] Keymaps: `ITEIOCSKMAP`/`ITEIOCGKMAP`, `loadkmap`, the US and
+        Finnish/Swedish layouts (E6). Done (D95): `<sys/kmap.h>`,
+        `kmap_fi.c`, `src/share/keymaps`, `loadkmap(1)`; tests
+        `itekbdmap`, `boot-a3000`. The other seven layouts were dropped
 
 ## M11: Hardware validation
 - [ ] Fault validation (D25): on WinUAE's A3000 (and hardware where

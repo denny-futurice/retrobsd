@@ -2740,3 +2740,55 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     `docs/porting/` as a temporary file until its tasks are placed.
   - Its blog fact check (section 7) is outside the tree and not acted
     on here.
+
+## D95: Loadable keymaps, US and Finnish/Swedish only
+- **Context:** M10 task 7 (06 E6, E11). 06 planned nine layouts besides
+  US (UK, DE, FR, SE/FI, DK, NO, IT, ES, CH) and a binary map loaded
+  through `ITEIOCSKMAP` from `/usr/share/keymaps`. The owner asked for
+  US and the Finnish/Swedish layout only. A `struct kmap` is 1024 bytes,
+  but an ioctl's argument is at most 255 (`IOCPARM_MASK`).
+- **Decision:**
+  - **Layouts:** US, compiled into the kernel (`kmap_us.c`, D89), and
+    Finnish/Swedish (`sys/m68k/cons/kmap_fi.c`), from the SFS 5966 /
+    SS 66 22 41 layout on the Amiga key positions of the HRM. The Amiga's
+    international keys are the ISO keys: 0x2b beside Return is `' *`,
+    0x30 beside left Shift `< >`; 0x0d beside Backspace is `\ |`. Alt is
+    AltGr (`@ £ $ { [ ] } \` on 2-0 and +, `|` on <), with the US map's
+    other Alt symbols; dead keys acute/grave beside +, and
+    diaeresis/circumflex/(Alt) tilde beside Å. The other layouts are
+    dropped; another one is a new `kmap_xx.c` and an entry in
+    `src/share/keymaps/Makefile`. Danish and Norwegian differ from it
+    (Æ/Ø), so `fi` does not serve them.
+  - **Format:** `struct kmap` moves from `itekbd.h` to
+    `sys/include/kmap.h` (`<sys/kmap.h>`), unchanged, with
+    `KM_NKEYS` (`ITEKBD_NKEYS` stays as its alias). The maps' macros
+    and the Latin-1 dead-key table are in `sys/m68k/cons/kmapdef.h`.
+    `KM_KEY` and `KM_KP` codes are libvterm `VTermKey` values, so the
+    files follow the vendored libvterm.
+  - **ioctls** (`<sys/iteioctl.h>`, group `'Z'`): the argument is the
+    map's address, `ITEIOCSKMAP` (0x63) loads it, `ITEIOCGKMAP` (0x64)
+    copies the map in use out. The kernel keeps one loaded map (1 KB of
+    bss); while it is copied in, keys use the US map, and a map with a
+    mode past `KM_FN`, a zero dead key, or a `KM_KEY`/`KM_KP` code past
+    libvterm's keys is refused with `EINVAL`, leaving US. A load drops
+    a pending dead key and stops repeat. Anyone with `/dev/ttye0` open
+    may load, as with `itemode`.
+  - **Files:** `src/share/keymaps` compiles each `kmap_xx.c` on the host
+    with `mkkmap.c` and writes its bytes as `xx.kmap`, installed in
+    `/share/keymaps` (the image has no `/usr/share`). The format is
+    bytes only, so the files do not depend on the host.
+  - **`loadkmap`** (with `loadkmap(1)`), on its standard input like
+    `itemode`: `loadkmap name` loads `/share/keymaps/name.kmap` (or a
+    path with `/`), `loadkmap -s file` saves the map in use.
+- **Consequences:**
+  - The map is not kept across a reboot; a line
+    `loadkmap fi </dev/ttye0` in `/etc/rc` loads it at boot (`etc/rc`
+    does not run `/etc/rc.local`).
+  - Tests: `itekbdmap` loads `kmap_fi` through `iteioctl` and checks
+    its keys, `ITEIOCGKMAP`, a refused map and `EFAULT`; `boot-a3000`
+    compares the kernel's map with `us.kmap`, loads `fi` and types by
+    US key position, so Shift-2, Shift-7 and Shift-\ must come out as
+    `"`, `/` and `|`.
+  - The `fi` map is checked against the published layout, not yet
+    against a Finnish Amiga keyboard; key 0x00 (`§ ½`) and 0x0d are the
+    ones most likely to differ.

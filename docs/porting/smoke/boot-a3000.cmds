@@ -28,6 +28,16 @@ sleep 3
 echo screen `cat /tmp/alive`
 echo serial `itemode 2>&1`
 itemode pal-lace-4 16 </dev/ttye0 >/dev/null
+# Keymaps (D95): the kernel's US map is the one in us.kmap.  With the
+# Finnish map, @keys (US key positions) types Shift-2 as ", Shift-7 as /
+# and Shift-\ as |: echo "kmap fi"|tee /tmp/fi.
+loadkmap -s /tmp/us.kmap </dev/ttye0
+echo kmap `cmp /tmp/us.kmap /share/keymaps/us.kmap && echo us`
+loadkmap fi </dev/ttye0
+@keys echo @kmap fi@|tee &tmp&fi
+sleep 3
+cat /tmp/fi
+loadkmap us </dev/ttye0
 # The CIA-B tick (D77) against host time: WinUAE runs in real time.
 sleep 5
 @elapsed 4.5 7

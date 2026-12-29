@@ -375,6 +375,9 @@ int ttread(struct tty *tp, struct uio *uio, int flag) { return 0; }
 int ttwrite(struct tty *tp, struct uio *uio, int flag) { return 0; }
 int ttyselect(struct tty *tp, int rw) { return 0; }
 int ttioctl(struct tty *tp, u_int com, caddr_t data, int flag) { return -1; }
+/* The keymap ioctls' itekbd.c, tested by itekbdmap. */
+int itekbd_setmap(caddr_t uaddr) { return ENODEV; }
+int itekbd_getmap(caddr_t uaddr) { return ENODEV; }
 
 /* A clist as a plain buffer. */
 static char qbuf[256];
