@@ -35,7 +35,7 @@ also need a host `gcc` for the tools, and `fsutil`, `font` and `planar` a host C
 decision D10. Run `make check` to validate the setup.
 
 The `uae-*` tests also need WinUAE 6.1.1 or later (the `docs/winuae` submodule pins the
-version used); without `winuae` they are skipped (D62), and `uae-kbd` also without `gdb-multiarch` (D89). `UAE_KBD_MANUAL=1 sh docs/porting/smoke/run.sh
+version used); without `winuae` they are skipped (D62), and `uae-kbd` and `uae-kbdreset` also without `gdb-multiarch` (D89, D96). `UAE_KBD_MANUAL=1 sh docs/porting/smoke/run.sh
 uae-kbd` is a manual keyboard check: WinUAE opens its window, each key typed there is shown
 on the terminal as its code, key number and up or down, and Esc ends it (D91). Each test is built as the Kickstart ROM,
 so no Kickstart file is needed: it writes its result to the serial port, which WinUAE writes to a

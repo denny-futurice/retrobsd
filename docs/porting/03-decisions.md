@@ -2533,6 +2533,9 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     and prints a warning; the keyboard resets the machine about 10 s
     later. Holding KDAT low on the second 0x78 to sync before the reset
     is a backlog item.
+  - **Superseded in part by D96:** the reset warning holds KDAT low and
+    syncs the disks; with the 200 us handshake the keyboard reset the
+    machine at once, not after 10 s.
   - **`itekbd`** (`sys/m68k/cons/itekbd.c`, shared, with `device ite`):
     Shift, Alt, Ctrl and Caps Lock select and alter the map entry. Ctrl
     turns `@`..`~` and space into control codes. The Amiga keys are
@@ -2792,3 +2795,46 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - The `fi` map is checked against the published layout, not yet
     against a Finnish Amiga keyboard; key 0x00 (`§ ½`) and 0x0d are the
     ones most likely to differ.
+
+## D96: Keyboard reset warning: hold KDAT, process 0 syncs, then release
+- **Context:** M10's last task. Ctrl-Amiga-Amiga makes the keyboard send
+  the reset warning, code 0x78, twice (HRM appendix G, node0178): the
+  first is acknowledged as any code, on the second the computer must
+  hold KDAT low within 250 ms; the keyboard resets the machine when KDAT
+  is let go, or after 10 seconds. D89 acknowledged the second code like
+  any other, and its release ended the warning: WinUAE (`cia.cpp`
+  `resetwarning_check`) resets at once. `sync()` can sleep, the keyboard
+  shares the PORTS level with the SCSI controller, and all spl levels are
+  IPL 7 (D94), so the disks cannot be synced in the interrupt. NetBSD's
+  `KBDRESET` option (`amiga/dev/kbd.c`, off by default) calls
+  `bootsync()` in the interrupt and then spins 30 s.
+- **Decision:**
+  - **`amikbd`:** `amikbd_rx` counts 0x78 codes in a row; on the second
+    it leaves `CRA` SPMODE set (KDAT low) and sets `amikbd_held`.
+    `amikbd_event` returns `AMIKBD_RESETWARN` for that one only, nothing
+    for the first. `amikbd_release()` clears SPMODE. Always on, no
+    option. This is the protocol core, shared with the WinUAE tests.
+  - **Sync in process 0:** the interrupt prints `amikbd0: reset warning`
+    and calls `schedsync(done)` (`vm_sched.c`), which wakes `sched()`.
+    At the top of its loop, at spl0, `sched()` runs `bootsync()` and
+    then `done`, here the release. `bootsync()` is the "syncing disks"
+    part of `boot()` (`sync()`, then at most about 8 s for busy buffers),
+    moved out of it in `machdep.c`.
+  - **Only a sync:** processes get no signal and nothing is unmounted;
+    KDAT is let go as soon as the sync is done, so the machine resets at
+    once. A warning before process 0 runs, early in boot, is held until
+    it does, or until the keyboard's 10 s.
+- **Consequences:**
+  - Test `uae-kbdreset` (WinUAE ROM, `resetwarning=true`): Ctrl-Amiga-Amiga
+    through the GDB stub; the first 0x78 is a plain code, the second gives
+    the event with SPMODE set; WinUAE must not reset in 2 s of holding,
+    and must reset after `amikbd_release()` (a mark in chip RAM survives
+    the reset). The kernel path was checked by hand once on `boot-a3000`'s
+    setup with `resetwarning=true`: a file written without `sync` was on
+    `sd0a` after the reset, which came about 0.5 s after the keys, and
+    the file system checked clean. That check is not in `make check`.
+  - The HRM says only some A1000 and A2000 keyboards do the reset
+    warning; on a keyboard without it Ctrl-Amiga-Amiga resets at once, as
+    before. It is still to be tried on the owner's hardware.
+  - NetBSD's `kbd.c` was a reference for where the hold goes; no code is
+    copied.

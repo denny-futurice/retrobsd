@@ -165,7 +165,8 @@ list and is recorded as a decision (D86 onwards).
       Atari keyboard uses it too.
   - Key repeat in software.
   - The Caps Lock LED.
-  - The Ctrl-Amiga-Amiga reset warning.
+  - The Ctrl-Amiga-Amiga reset warning: KDAT held while process 0
+    syncs the disks (D96).
 - **D2 Console choice (agreed 2026-12-15):**
   - On the Amiga boards, the screen is always the console: kernel
     messages, `panic` and single-user mode.
@@ -610,6 +611,9 @@ struct itedisplay {
     85 us, using `udelay`.
   - 0x78 is the reset warning, 0xF9-0xFE are protocol codes, and Caps
     Lock arrives as one press/release toggle.
+  - On the second 0x78 in a row KDAT stays low; the interrupt has
+    process 0 sync the disks (`schedsync`), then lets go and the
+    keyboard resets the machine (D96).
 - **`itekbd`:** for each key event it applies the modifiers and Caps Lock
   and looks up the keymap:
   - characters and dead keys go to the tty as Latin-1 bytes;
@@ -709,6 +713,7 @@ struct itedisplay {
 | `itekbdrep` | QEMU | key repeat: delay and rate, stop on release or another key, none before the tty is open (D89) |
 | `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
 | `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89); `UAE_KBD_MANUAL=1` opens WinUAE's window and shows each key typed there, until Esc (D91) |
+| `uae-kbdreset` | WinUAE ROM | Ctrl-Amiga-Amiga through the GDB stub with `resetwarning=true`: the first 0x78 acknowledged, KDAT held on the second, no reset while held, a reset on `amikbd_release()` (D96) |
 | `boot-a3000` | WinUAE | boots with the screen as console and loadbsd `-v`, logs in on serial, `dmesg` shows the banner and `amikbd0`; types a root login on the screen through the GDB stub (`@keys`) and reads its TERM back over serial (D92); `itemode` lists and switches the mode through `/dev/ttye0`, and the screen's shell still runs afterwards (D93); `loadkmap -s` gives `us.kmap`, and with `fi` loaded keys typed by US position give the Finnish characters (D95) |
 
 The copper display itself (modes, interlace, scroll) is checked by eye on
@@ -729,3 +734,5 @@ WinUAE, and on the owner's hardware.
 6. The mode ioctl and `itemode`.
 7. Keymaps: the ioctls, `loadkmap`, and the US and Finnish/Swedish
    layouts (D95); test `itekbdmap`.
+8. The reset warning: KDAT held while process 0 syncs (D96); test
+   `uae-kbdreset`.

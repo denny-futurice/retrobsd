@@ -1002,7 +1002,7 @@ console, clock and probing are per-board.
       kernel no longer carries `md1` (`make a3000-mdroot` still makes an
       image for option `MD_ROOT`). `boot-a3000` boots with root on `sd0a`,
       `sdroot` tests the search on the fake adapter
-- [ ] Console on screen with keyboard input: a terminal on the board's
+- [x] Console on screen with keyboard input: a terminal on the board's
       display and keyboard, usable as the console and for logins. A large
       item, started by an architecture plan:
   - [x] Architecture plan, recorded as a decision: the split between a
@@ -1047,8 +1047,10 @@ console, clock and probing are per-board.
         Caps Lock, dead keys, repeat, `PASS8` rule); test `itekbd` (E6).
         Done (D89): `amikbd.c`, `itekbd.c`, `kmap_us.c`, polled console
         input; tests `itekbd`, `itekbdrep`, `uae-kbd`
-  - [ ] Keyboard reset warning: hold KDAT low on the second 0x78 to sync
-        the disks before the keyboard resets the machine (D89)
+  - [x] Keyboard reset warning: hold KDAT low on the second 0x78 to sync
+        the disks before the keyboard resets the machine (D89). Done
+        (D96): `amikbd_release`, `schedsync`/`bootsync` in process 0;
+        test `uae-kbdreset`
   - [x] Screen as the A3000 console: Configs, `ttys`, `/dev/ttye0`,
         TERM, option `log`, `dmesg`, `boot-a3000` on the serial login (E8).
         Done (D92): `CONS_MAJOR=ITE_MAJOR`, `service log` from the start

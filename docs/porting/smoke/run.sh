@@ -187,6 +187,11 @@
 #                     the handshake, Caps Lock; needs gdb-multiarch (D89).
 #                     UAE_KBD_MANUAL=1 opens WinUAE's window instead and
 #                     shows each code typed there, until Esc
+#        uae-kbdreset the keyboard's reset warning (amikbd.c) on WinUAE with
+#                     resetwarning on, Ctrl-Amiga-Amiga typed through its
+#                     GDB stub: the second 0x78 holds KDAT low, WinUAE
+#                     waits while it is held and resets on its release;
+#                     needs gdb-multiarch (D96)
 #        boot-a3000   "make a3000" (D78): the a3000-nommu kernel, on a
 #                     copy of the loadbsd template disk (tools/mkbootdisk.sh), boots from AmigaOS
 #                     through loadbsd under WinUAE to multi-user, with its
@@ -770,10 +775,11 @@ uae_port=${UAE_GDB_PORT:-23456}
 run_uae() {
     name=$1 src=${1#uae-}
     command -v winuae >/dev/null || { echo "SKIP $name: winuae not found"; return 0; }
-    # uae-kbd types through WinUAE's GDB stub (D89).
-    manual=
+    # uae-kbd and uae-kbdreset type through WinUAE's GDB stub (D89, D96).
+    manual= typed=
+    case $src in kbd|kbdreset) typed=1 ;; esac
     [ "$src" = kbd ] && [ -n "$UAE_KBD_MANUAL" ] && manual=1
-    [ "$src" = kbd ] && [ -z "$UAE_DEBUG$manual" ] && ! command -v gdb-multiarch >/dev/null &&
+    [ -n "$typed" ] && [ -z "$UAE_DEBUG$manual" ] && ! command -v gdb-multiarch >/dev/null &&
         { echo "SKIP $name: gdb-multiarch not found"; return 0; }
     cfg=a1200 rtarea=0xf00000
     # The A3000's SCSI DMA moves the UAE boot ROM (WinUAE check_boot_rom).
@@ -781,11 +787,12 @@ run_uae() {
     ucflags="-DRTAREA=$rtarea"
     [ -n "$UAE_DEBUG" ] && ucflags="$ucflags -DUAE_DEBUG"
     [ -n "$manual" ] && ucflags="$ucflags -DKBD_MANUAL"
-    # Kernel sources a test runs, from sys/m68k (uae-blit: D88, uae-kbd: D89).
+    # Kernel sources a test runs, from sys/m68k (uae-blit: D88, uae-kbd: D89,
+    # uae-kbdreset: D96).
     ksrc=
     [ "$src" = blit ] && ksrc="amiga/amiblit.c cons/planar.c cons/fonts/font8x8.c
         cons/fonts/spleen8x16.c"
-    [ "$src" = kbd ] && ksrc=amiga/amikbd.c
+    [ -n "$typed" ] && ksrc=amiga/amikbd.c
     log=$out/$name-build.log buildfail= objs=
     rm -f "$log" "$out/$name.elf" "$out/$name.rom"
     for f in crt.S uae.c $src.c; do
@@ -809,6 +816,7 @@ run_uae() {
     rm -f "$serial"
     sed -e "s|@ROM@|$out/$name.rom|" -e "s|@SERIAL@|$serial|" \
         "$here/uae/$cfg.uae" >"$out/$name.uae"
+    [ "$src" = kbdreset ] && echo resetwarning=true >>"$out/$name.uae"
     limit="timeout -s INT -k 5 30"
     if [ -n "$UAE_DEBUG" ]; then
         printf 'debugging_features=gdbserver\ngdb_port=%s\n' $uae_port >>"$out/$name.uae"
@@ -826,6 +834,12 @@ run_uae() {
         # only while GDB stays connected: GDB continues until WinUAE ends.
         keys="32 0 0 20 1;5 0 0 20 0;5 0 0 60 1;5 0 0 35 1;5 0 0 35 0;5 0 0 60 0"
         keys="$keys;5 0 0 62 1;5 0 0 62 0;5 0 0 46 1;5 0 0 46 0"
+    fi
+    if [ "$src" = kbdreset ] && [ -z "$UAE_DEBUG" ]; then
+        printf 'debugging_features=gdbserver\ngdb_port=%s\n' $uae_port >>"$out/$name.uae"
+        # Ctrl, Left Amiga, Right Amiga held for 40 frames: the reset
+        # warning starts with the third, and ends while the test holds KDAT.
+        keys="32 0 0 63 1;5 0 0 66 1;5 0 0 67 1;28 0 0 67 0;1 0 0 66 0;1 0 0 63 0"
     fi
     if [ -n "$manual" ]; then
         # A window to type in; the codes show here as they come.
@@ -1103,7 +1117,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial uae-blit uae-kbd boot-a3000}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000}; do
     run_test "$t" || status=1
 done
 exit $status
