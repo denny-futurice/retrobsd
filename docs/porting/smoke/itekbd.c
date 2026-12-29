@@ -4,7 +4,7 @@
  * the Alt layer's Latin-1 refused without PASS8 (the bell) and passed
  * with it, dead keys, cursor keys in normal and application mode, the
  * keypad, function keys, Meta as ESC, and console input for cngetc()
- * that the tty does not get.
+ * that the tty does not get, through a ring that wraps.
  */
 #include <sys/param.h>
 #include <sys/conf.h>
@@ -21,6 +21,13 @@ poll()
 {
     if (++polls == 3)
         tap(0x35);
+}
+
+/* A poll routine that queues three keys, a b c, each time. */
+static void
+poll3()
+{
+    tap(0x20); tap(0x35); tap(0x33);
 }
 
 /* Press "code" with modifier "mod" held. */
@@ -129,6 +136,19 @@ main()
     checkin("cngetc tty", "");
     tap(0x20);
     checkin("tty again", "a");
+
+    /* The polled queue is a ring: 24 keys take its head past the end. */
+    {
+        char got[25];
+        int i;
+
+        ite_attach_kbd(poll3);
+        for (i = 0; i < 24; i++)
+            got[i] = itegetc(dev);
+        got[24] = 0;
+        check("cngetc ring",
+            bcmp(got, "abcabcabcabcabcabcabcabc", 25) == 0);
+    }
 
     report("itekbd");
     return 0;

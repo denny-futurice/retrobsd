@@ -61,6 +61,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Status:** Proposed; to be confirmed during the M4 endianness audit.
 - **Decision:** Retain the existing block and inode structures, with host tools
   (`fsutil`, `elf2aout`) made endian-correct.
+- **Accepted through D37:** the M4 endianness audit kept the format and
+  made the host tools write it big-endian.
 
 ## D10: Verified toolchain baseline (M0)
 - **Versions:** `m68k-linux-gnu-gcc` 16.2.0 (Debian 16.2.0-3), GNU ld/binutils
@@ -196,6 +198,9 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     where `double` was 32 bits.
 - **Consequences:** the 256 KiB user region and 2 MiB `SWAP_MBYTES` hold few
   swapped processes; swap size is revisited with the user region.
+- **Accepted, revised by D46 and D73:** the per-process limit became the
+  user window (D46), and the memory map moved per board into
+  `machparam.h` (D73).
 
 ## D17: Keep GCC's default m68k data alignment
 - **Decision:** use GCC's default m68k ABI, which aligns `int`, `long`,
@@ -2689,3 +2694,49 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - Testing: `itevterm` checks the ioctls against the fake display;
     `boot-a3000` lists and switches modes on the screen, then types a
     command on the screen to show its shell survived.
+
+## D94: Follow-ups from the adversarial review of the port
+- **Context:** an outside review of the tree at `d61ba3c`
+  (`docs/porting/tmp-adversarial-assessment.md`) checked the backlog,
+  the decisions and the code. Its claims were rechecked against the tree;
+  the ones below hold.
+- **Decision:**
+  - **Every implementation commit builds on its own** (CLAUDE.md,
+    Commits). `f990d0a` calls `cndev()` in `sys_inode.c`, but `cndev()`
+    is declared and defined only in the next commit, `482facc`, so
+    `f990d0a` does not build. Both are pushed and stay as they are; a
+    bisect that lands on `f990d0a` should skip it.
+  - `itestart` returns to its caller's priority between 64-byte chunks,
+    and stops when the tty is stopped between them. Every `spl` is
+    IPL 7 (inherited from PIC32), so this helps only callers below
+    `spltty`, which is the usual `ttwrite` path; separate interrupt
+    levels are a backlog task in M11.
+  - The polled keyboard queue is a ring, not shifted with an
+    overlapping `bcopy`, whose overlap behaviour is undefined.
+  - `sdstrategy` and `vdstrategy` check the partition number before
+    taking its table entry; before, minors 5-7 read past the table
+    before the check rejected them.
+  - `.dockerignore` keeps `docs/` out of the build context except
+    `docs/porting`, and `build/` and Amiga ROM and disk images
+    (`*.rom`, `*.hdf`, `*.adf`) anywhere: before, a tree set up for the
+    A3000 copied the Kickstart, the AmigaOS template, a boot disk made
+    from it, the manuals and the reference trees into an image layer.
+  - Stale statements were corrected: the porting index, `sys/m68k/README`,
+    `sys/m68k/a3000/README` (root on `sd0a`, D85), the `a3000-030` Config
+    header, the WinUAE memory option in `machparam.h`, `@SCSI@` in the
+    porting README, the M9 WinUAE task, the test name `itevterm` in 06,
+    and status notes on D9 and D16. The BSD2.11 submodule URL is HTTPS,
+    as the others are, so a fresh clone needs no SSH key.
+  - The project's licence statement is left for the owner to decide,
+    and is a release task, as are the notices, the GPL programs on the
+    image and a check of the images already published.
+  - New backlog tasks: interrupt priority levels (M11), the scheduler's
+    residency policy and `swap()`'s count (M12), separate limits for
+    program size and process count, and no panic when swap is full
+    (M13), a PL500 parity table defining "full 2.11BSD" and raw disk
+    devices with a correct residual (M14), and the release requirements.
+- **Consequences:**
+  - The review is an input, not a decision record; it stays in
+    `docs/porting/` as a temporary file until its tasks are placed.
+  - Its blog fact check (section 7) is outside the tree and not acted
+    on here.

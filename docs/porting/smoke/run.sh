@@ -87,7 +87,8 @@
 #        itekbd   itekbd.c and the US keymap through ite.c (D89): shift,
 #                 caps, ctrl, Alt Latin-1 only with PASS8, dead keys,
 #                 cursor keys in both modes, keypad, function keys, Meta
-#                 as ESC, cngetc() input kept from the tty
+#                 as ESC, cngetc() input kept from the tty, through a
+#                 ring that wraps (D94)
 #        itekbdrep itekbd.c's key repeat, timeout() stubbed: delay, rate,
 #                 stopped by release or another key, not by modifiers
 #        mdio     md.c: the memory disk spans the RAM above the user window,

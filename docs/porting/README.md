@@ -15,7 +15,7 @@ and tools (until the M17 native compiler tasks, D55).
 |----------------------------------------|-------------------------------------------|
 | [01-assessment.md](01-assessment.md)   | Feasibility assessment and risks          |
 | [02-backlog.md](02-backlog.md)         | Milestone task backlog (M0-M18)           |
-| [03-decisions.md](03-decisions.md)     | Decision record (D1-D69)                  |
+| [03-decisions.md](03-decisions.md)     | Decision record (D1-D94)                  |
 | [04-emulators.md](04-emulators.md)     | M7 emulator evaluation (D61, D63)         |
 | [05-memory-model.md](05-memory-model.md) | M8 memory model inventory and study       |
 | [06-graphics-console.md](06-graphics-console.md) | M10 screen console requirements |
@@ -285,7 +285,9 @@ serial port (D92).
 `mkbootdisk.sh` needs `xdftool` (amitools) and copies `docs/disks/loadbsd_template.hdf`; the
 template itself is never changed. Boot the copy as an A3000 with the A3000 Kickstart 3.1 and 16
 MB of motherboard fast RAM: `docs/porting/smoke/uae/a3000-boot.uae` is such a configuration,
-with `@ROM@`, `@HDF@` and `@PORT@` to fill in. The fast RAM must be `a3000mem_size=16`, at
+with `@ROM@` (the Kickstart), `@HDF@` (the boot disk), `@SCSI@` (the root disk, a copy of
+`build/a3000/disk.img`) and `@PORT@` (a TCP port for the serial line) to fill in; the top-level README's Amiga 3000
+section has the whole recipe. The fast RAM must be `a3000mem_size=16`, at
 `0x07000000` where the kernel is linked; `mbresmem_size` puts it at `0x08000000`, and the kernel
 then stops at its first instruction. The console is the screen and keyboard (D92), with
 TERM `amigaterm-color`; Paula serial, at 9600 baud, has a second getty (`dmesg` there prints the

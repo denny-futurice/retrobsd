@@ -859,14 +859,14 @@ come later (the A1200 and the Atari TT030, M18), so board code stays in
 makes no A3000 assumptions: the loader, memory map, interrupt dispatch,
 console, clock and probing are per-board.
 
-- [ ] Add WinUAE to the kernel development flow: install or build steps
-      in `docs/porting/README.md` (WinUAE is already in `make check`
-      for CPU tests, D62), and a scripted headless boot of the kernel in
-      `make check` (console capture, exit on halt), starting with a
-      single-purpose smoke test as in M0. Console capture and exit are
-      done (`uae-serial`, D71); the boot itself is a ROM stub that copies
-      the kernel to RAM, with the kernel's halt calling `ExitEmu` in test
-      builds, and needs the A3000 board below
+- [ ] Add WinUAE to the kernel development flow:
+  - [ ] Install or build steps for WinUAE in `docs/porting/README.md`
+        (WinUAE is already in `make check` for CPU tests, D62)
+  - [x] A scripted headless boot of the kernel in `make check`. Done:
+        console capture and exit in `uae-serial` (D71); `boot-a3000`
+        boots through AmigaOS and loadbsd instead of the planned ROM
+        stub, and the host stops WinUAE once the commands have run
+        (D75, D78)
 - [x] Evaluate a test ROM workflow for short pieces of code: build a
       custom boot ROM (replacing Kickstart, as AROS does) that contains
       only one test, boot it in WinUAE and read the result from the
@@ -969,7 +969,8 @@ console, clock and probing are per-board.
       RAM disk (`MD_ROOT` stays an option, D78; root on the disk with
       the Partitions task, D85):
   - [x] Put `sdcard.img` into a UAE hardfile: a copy is SCSI ID 1 in
-        `boot-a3000` as a raw hardfile, without a virtual RDB (D81)
+        `boot-a3000` as a raw hardfile, without a virtual RDB (D81).
+        Since D85 the copy is of the A3000's own `build/a3000/disk.img`
   - [x] Check whether 2.11BSD upstream (the M8 reference submodule) has
         SCSI support that RetroBSD removed and should be reintroduced,
         against a SCSI layer from 4.4BSD or NetBSD (D52): it has none;
@@ -1078,6 +1079,15 @@ console, clock and probing are per-board.
       fast RAM needs clears; an accelerator board may not do this. Keep
       the cache-inhibit set-up per-board, since other boards need it in
       the MMU tables instead
+- [ ] Interrupt priority levels (D94): `spltty`, `splbio` and `splclock`
+      are all IPL 7 (`machparam.h`), inherited from PIC32, so console
+      drawing, SCSI completion and the clock mask one another. Give
+      them separate levels to suit the Amiga's interrupt levels (and a
+      board's own map), with the screen console's drawing below the
+      clock and serial input. `itestart` drops to its caller's priority
+      between 64-byte chunks (D94), which helps only callers below
+      `spltty`; echo from the receive interrupt still draws at IPL 7.
+      Check the worst masked time on WinUAE and on hardware (M15)
 
 ## M12: Virtual memory
 
@@ -1138,13 +1148,46 @@ where possible. The no-MMU build keeps passing `make check`.
       which forks every command
 - [ ] Optional, decided by M15 measurements: demand paging and page
       swapping, swap blocks kept in the free bits of invalid descriptors
+- [ ] The scheduler's residency policy (D94): `vm_sched.c` assumes one
+      resident user image, so two CPU-bound processes take turns on a
+      scale of seconds (the ages counted by `schedcpu`) and each turn
+      copies both images and both u areas through `md0`. With several
+      images in memory, change the policy rather than only the swap
+      calls, and measure the switch cost in M15
+- [ ] `vm_swp.c:swap()` submits the whole count and then does
+      `count -= count` (inherited); make it count the bytes actually
+      moved before any change that splits a transfer, keeping D40's rule
+      against switching while the u area is in flight
 
 ## M13: Memory size and tuning
 - [ ] Size the kernel to the board's memory instead of PIC32's 128 KB:
       the kernel tables (processes, buffers, inodes, open files, clists)
       and the user window, under each memory model (M8, M12)
+- [ ] State the limits separately (D94): the largest program (the user
+      window, which more RAM does not enlarge in the no-MMU build) and
+      the number of processes (swap space and `NPROC`). `vm_swap.c`
+      panics when it cannot allocate swap for a process; fail the fork
+      or exec instead
 
 ## M14: Userland completeness
+- [ ] Define what "full 2.11BSD" means (D94): a parity table against
+      the PL500 sources in `docs/BSD2.11` that marks each user-visible
+      facility working, reduced, disabled, missing or excluded, with its
+      upstream path and the target program that uses it, recorded as a
+      decision. Known gaps to place in it: `getlogin`/`setlogin`
+      (syscalls 39 and 43 are `nosys`, and libc's `setlogin` reports
+      success), process accounting (`acct`, `accton`, `sa`, `lastcomm`),
+      PTYs (`tty_pty.c` builds but no Config enables it; `script`,
+      `window`), quotas (148 and 149 are `nosys`), `dump`/`restor`,
+      `newfs` and `savecore`, `syslogd` and Unix-domain sockets, the real
+      `vfork` (libc maps it to `fork`, D42), `csh`, `ex`/`vi`, `roff` and
+      its macros, `at`, `lpr`, Berkeley `Mail`, and the games beyond
+      the four below
+- [ ] Raw (character) disk devices, before `dump` or `fsck` on a raw
+      device need them (D94): `sd` and `vd` shorten `b_bcount` at the end
+      of a partition and report no residual, so `physio` would count
+      the whole request; report the residual against the original
+      count, and do not zero-pad a partial sector write outside swap
 - [ ] Data files in target format (D37), then put `adventure`, `fortune`,
       `monop` and `retroforth` back in the build and `rootfs.manifest`:
       `adventure.dat` (`adventure glorkz`), `fortunes.dat` (`strfile`) and
@@ -1420,3 +1463,24 @@ code per-board, so these add a board rather than change the kernel.
       caching for I/O (NetBSD marks it uncached in its MMU tables
       instead), and clear the caches after SCSI DMA (TT030 Developer's
       Notes)
+
+## Release requirements
+
+Before any kernel, disk image or container is published again (D94).
+
+- [ ] Decide the project's licence statement: `LICENSE` still has the
+      `{organization}` placeholder and three clauses, `README.md` says
+      BSD 2-clause and `docker/Dockerfile.runtime` labels the image
+      `BSD-3-Clause`
+- [ ] Notices with every published artifact (kernel, disk image,
+      container): libvterm (MIT), Spleen (BSD 2-clause), the NetBSD and
+      4.4BSD-Lite2 files (D52, D82) and the compiler-rt helpers (D43), on
+      the disk image and next to the downloads
+- [ ] The GPL programs on the image, `viless` (installed as `/bin/vi`),
+      `pdc` and `virus`: keep them with their licence text and the
+      matching source for each release, or leave them out
+- [ ] A release record: each artifact's digest, its commit, the
+      third-party code it contains and where the matching source is
+- [ ] Check the images already on Docker Hub for material that
+      `.dockerignore` did not keep out before D94 (Kickstart ROMs,
+      AmigaOS disks, manuals)

@@ -109,6 +109,9 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   - code removals (PIC32 code, dead features) in their own commit, never mixed with new code;
   - stub removals go in the same commit as the implementation that replaces them, so that
     every commit links.
+  - every implementation commit builds and passes `make check` on its own (D94): a helper,
+    its declaration and its first caller go in the same commit, and a split that would
+    strand one of them is not made. The code/docs split comes second to this.
 - `target.mk` and the kernel template `sys/m68k/Makefile.kconf` are
   converted to m68k GCC (D14). `tools/kconfig` accepts
   `architecture "m68k"` and reads `sys/m68k/{files,devices,Makefile}.kconf`, then the board's

@@ -461,7 +461,9 @@ flowchart TD
   with `CONS_MAJOR=ITE_MAJOR`.
 - Output from the tty, or from `cnputc`, goes into libvterm, whose
   callbacks call the renderer. The console path renders synchronously,
-  with interrupts at `spltty`. `panic` ends with `sync()`.
+  with interrupts at `spltty`. `itestart` draws its queue 64 bytes at a
+  time and returns to the caller's priority between chunks (D94).
+  `panic` ends with `sync()`.
 - Early console: `board_startup()` calls `itecninit()`. It picks the
   board's display and keyboard backends, sets up the default mode, and
   from then on `printf` draws on the screen.
@@ -692,11 +694,11 @@ struct itedisplay {
 ### E10 Tests (D62, single-purpose)
 | Test | Where | Checks |
 |---|---|---|
-| `vterm` | QEMU | libvterm and `ite.c` against a fake renderer that records its calls: text, cursor moves, scroll regions, SGR colours, DEC graphics, Latin-1 and C1 conversion, DA/CPR replies in the input queue; the mode ioctls: list, switch, winsize, `SIGWINCH` only on a size change, `EINVAL` without a change (D93) |
+| `itevterm` | QEMU | libvterm and `ite.c` against a fake renderer that records its calls: text, cursor moves, scroll regions, SGR colours, DEC graphics, Latin-1 and C1 conversion, DA/CPR replies in the input queue; the mode ioctls: list, switch, winsize, `SIGWINCH` only on a size change, `EINVAL` without a change (D93) |
 | `planar` | host | `planar.c` with the Amiga and the Atari layouts, against a pixel model and fixed byte addresses |
 | `font` | host | both fonts have a glyph for every code point the renderer maps |
 | `fontgen` | host | the committed font C files are what `bdf2font.awk` makes of the BDFs |
-| `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, Meta, dead keys, `PASS8`, `VTermKey` sequences in normal and application mode, polled input (D89); later a map loaded through `ITEIOCSKMAP` |
+| `itekbd` | QEMU | fake raw key codes: US map, modifiers, Caps Lock, Meta, dead keys, `PASS8`, `VTermKey` sequences in normal and application mode, polled input (D89) through a ring that wraps (D94); later a map loaded through `ITEIOCSKMAP` |
 | `itekbdrep` | QEMU | key repeat: delay and rate, stop on release or another key, none before the tty is open (D89) |
 | `uae-blit` | WinUAE ROM | `amiblit.c`'s blits (`putc` in each colour pair, overlapping row copies both ways, `eraserows`, `erasecols`) against `planar.c` on a second bitmap with the same random contents, at depths 1 and 4, both fonts, interleaved and separate planes (D88) |
 | `uae-kbd` | WinUAE ROM | `amikbd`'s CIA-A receive and handshake decode keys typed through WinUAE's GDB stub (D89); `UAE_KBD_MANUAL=1` opens WinUAE's window and shows each key typed there, until Esc (D91) |
