@@ -79,7 +79,8 @@
  *      + 0x000c0000            USER_DATA_END: top of the user stack
  *
  * QEMU virt has RAM from 0.  The A3000's motherboard fast RAM fills down
- * from 0x07FFFFFF (Ramsey); 0x07000000 is 16 MB, WinUAE's mbresmem_size=16.
+ * from 0x07FFFFFF (Ramsey); 0x07000000 is 16 MB, WinUAE's a3000mem_size=16
+ * (mbresmem_size puts it at 0x08000000).
  * A Config may set it with options "KERNEL_DATA_START=...".  Userland is
  * built per board too (D78): src/elf32-m68k.ld includes this file, and
  * the A3000 userland is built with -DA3000 in a board tree (make a3000).

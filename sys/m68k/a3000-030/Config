@@ -1,8 +1,8 @@
 #
 # Amiga 3000, Motorola 68030, PMMU memory model
 # =============================================
-# WinUAE, A3000 configuration (see docs/porting/).  Build only until the
-# loader, the clock and a root filesystem exist (M9).
+# WinUAE, A3000 configuration (see docs/porting/).  Build only: the PMMU
+# memory model is a stub until M12.
 #
 # To build the kernel, use:
 #   cd sys/m68k/a3000-030

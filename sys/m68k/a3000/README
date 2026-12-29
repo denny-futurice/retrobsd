@@ -24,8 +24,14 @@ docs/porting/README.md for WinUAE).
 
 Userland is built for the A3000's user window in a board tree (D78):
 "make a3000" at the top runs tools/boardtree.sh into build/a3000, builds
-the userland and an 8 MB root image there, and the a3000-nommu kernel with
-the image in it (option MD_ROOT, root on md1, swap on md0 after it).  The
+the userland there, its SCSI disk image build/a3000/disk.img (partitioned
+as sdcard.img, the whole tree on partition 1) and the a3000-nommu kernel.
+The sdroot service makes partition 1 of the first SCSI disk with a 2.11BSD
+partition the root, sd0a; swap is on the memory disk md0 (D85).  The
 board tree takes root/ (etc/fstab, and etc/ttys with gettys on the
-screen console and the serial port, D92) over the sources and leaves out the
-paths in rootfs.exclude.  The kernel boots to multi-user.
+screen console and the serial port, D92) over the sources.  The kernel
+boots to multi-user.
+
+"make a3000-mdroot" builds instead a smaller 8 MB root image without the
+paths in rootfs.exclude, for a kernel with option MD_ROOT that carries it
+as md1 (D78).

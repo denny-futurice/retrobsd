@@ -1,13 +1,33 @@
-Motorola 68030 machine-dependent kernel code (see docs/porting/, decision D13).
+Motorola 68030 machine-dependent kernel code (see docs/porting/, decisions
+D13, D64, D69 and D72).
 
 Layout:
 
     files.kconf, devices.kconf, Makefile.kconf
-                    - read by kconfig from "../" relative to a board directory
-                      (added in M1; Config.generic is planned, see D13)
+                    - read by kconfig, then the board's own files.kconf
+    board.h         - the interface the common code calls on the board
     newvers.sh      - writes vers.c with the version banner at link time
-    *.c, *.h, *.S   - machine-dependent kernel code, flat; board-specific
-                      drivers use a prefix (gf_*.c Goldfish, virtio_*.c)
-    virt/           - QEMU "virt" board: Config, generated Makefile, kernel.ld
+    *.c, *.h, *.S   - machine-dependent code shared by every board: startup,
+                      traps, signals, context switch, the console switch
+                      cons.c, the memory disk md.c, disklabel.c, the
+                      no-MMU model vm_nommu.c and the PMMU stub pmap.c
+    cons/           - the screen console shared by every board: ite.c over
+                      libvterm, the keyboard layer itekbd.c, keymaps,
+                      fonts and the CPU bitplane renderer planar.c (D86)
+    vterm/          - libvterm, vendored unchanged, with its kernel shims
+    scsi/           - the SCSI layer from 4.4BSD-Lite2, the disk driver sd.c
+                      and the WD33C93 driver, for any board (D82-D84)
+    amiga/          - Amiga chipset drivers any Amiga board uses: chip RAM,
+                      the display amifb.c, the blitter, the keyboard
+    virt/           - the QEMU "virt" board: board.c, clock, Goldfish tty,
+                      virtio disk vd.c, kernel.ld
+    a3000/          - the Amiga 3000 board: board.c, CIA clock, Paula
+                      serial, RTC, SDMAC glue ahsc.c, kernel.ld, and the
+                      board tree's root/ overrides
+    <board>-<variant>/
+                    - one build of a board (D69): its Config, and the
+                      generated Makefile, ioconf.c and swapunix.c
+                      (virt-nommu, virt-pmmu, a3000-nommu, a3000-030)
 
-Files are added as the backlog milestones reach them.
+After editing a Config or a files.kconf, regenerate the build's Makefile
+with "make -C sys/m68k/<board>-<variant> reconfig".
