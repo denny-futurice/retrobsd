@@ -57,8 +57,8 @@ static struct ite {
     int busy, npend;
     unsigned char pend[128];
     /* Input while cngetc() waits: for it, not for the tty. */
-    int polling, nkbq;
-    unsigned char kbq[16];
+    int polling, kbqhead, nkbq;
+    unsigned char kbq[16];          /* ring: nkbq keys from kbqhead */
 } ite;
 
 /*
@@ -544,7 +544,7 @@ ite_input(int c)
 
     if (ite.polling) {
         if (ite.nkbq < sizeof(ite.kbq))
-            ite.kbq[ite.nkbq++] = c;
+            ite.kbq[(ite.kbqhead + ite.nkbq++) % sizeof(ite.kbq)] = c;
     } else if (tp->t_state & TS_ISOPEN)
         ttyinput(c, tp);
 }
@@ -724,8 +724,10 @@ iteioctl(dev_t dev, u_int cmd, caddr_t addr, int flag)
 }
 
 /*
- * Start output: draw the whole output queue at once; the tty is never
- * left busy.
+ * Start output: draw the whole output queue, the tty is never left
+ * busy.  Each chunk is taken and drawn at spltty, and the caller's
+ * priority is restored between chunks, so a long queue does not keep
+ * interrupts masked throughout when the caller ran below spltty.
  */
 void
 itestart(register struct tty *tp)
@@ -738,9 +740,12 @@ itestart(register struct tty *tp)
         splx(s);
         return;
     }
-    while (tp->t_outq.c_cc > 0) {
+    while (tp->t_outq.c_cc > 0 &&
+        ! (tp->t_state & (TS_TIMEOUT | TS_BUSY | TS_TTSTOP))) {
         n = q_to_b(&tp->t_outq, (char *) buf, sizeof(buf));
         ite_output(buf, n);
+        splx(s);
+        s = spltty();
     }
     ttyowake(tp);
     splx(s);
@@ -767,9 +772,9 @@ itegetc(dev_t dev)
     ite.polling++;
     while (ite.nkbq == 0)
         ite.kbdpoll();
-    c = ite.kbq[0];
+    c = ite.kbq[ite.kbqhead];
+    ite.kbqhead = (ite.kbqhead + 1) % sizeof(ite.kbq);
     ite.nkbq--;
-    bcopy(ite.kbq + 1, ite.kbq, ite.nkbq);
     ite.polling--;
     splx(s);
     return c;
