@@ -16,6 +16,20 @@
 int     maxslp = MAXSLP;
 char    runin;                  /* scheduling flag */
 char    runout;                 /* scheduling flag */
+
+static void (*syncdone)(void);  /* a sync asked for by schedsync() */
+
+/*
+ * Have process 0 sync the disks, then call done: for an interrupt
+ * handler, which cannot sleep (D96: the Amiga keyboard's reset warning).
+ */
+void
+schedsync(void (*done)(void))
+{
+    syncdone = done;
+    wakeup((caddr_t) &runin);
+    wakeup((caddr_t) &runout);
+}
 size_t  freemem;                /* remaining clicks of free memory */
 short avenrun[3];
 struct vmtotal total;
@@ -45,8 +59,16 @@ sched()
     register int out_time, rptime;
 
     for (;;) {
-        /* Perform swap-out/swap-in action. */
         spl0();
+        if (syncdone) {
+            void (*done)(void) = syncdone;
+
+            syncdone = 0;
+            bootsync();
+            (*done)();
+        }
+
+        /* Perform swap-out/swap-in action. */
         if (in_core)
             swapout (in_core, X_FREECORE, X_OLDSIZE, X_OLDSIZE);
         if (swapped_out)

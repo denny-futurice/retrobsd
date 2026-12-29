@@ -9,7 +9,7 @@
 /* amikbd_event(): a key, code 0x00-0x67 with AMIKBD_UP, or one of these. */
 #define AMIKBD_UP           0x80
 #define AMIKBD_NONE         (-1)    /* nothing for the terminal */
-#define AMIKBD_RESETWARN    (-2)    /* Ctrl-Amiga-Amiga */
+#define AMIKBD_RESETWARN    (-2)    /* Ctrl-Amiga-Amiga: KDAT held (D96) */
 #define AMIKBD_SELFTEST     (-3)    /* the keyboard failed its self-test */
 
 /* The keyboard's codes, as received. */
@@ -27,6 +27,9 @@
 void amikbd_init(void);
 int amikbd_rx(void);
 int amikbd_event(int c);
+void amikbd_release(void);
+
+extern int amikbd_held;
 
 #ifdef KERNEL
 void amikbd_cninit(void);

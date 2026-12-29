@@ -131,6 +131,8 @@ int chrtoblk (dev_t dev);           /* convert from character to block device nu
 int isdisk (dev_t dev, int type);   /* determine if a device is a disk */
 int iskmemdev (dev_t dev);          /* identify /dev/mem and /dev/kmem */
 void boot (dev_t dev, int howto);
+void bootsync (void);
+void schedsync (void (*done)(void));
 
 /*
  * Copy data from kernel space fromaddr to user space address toaddr.

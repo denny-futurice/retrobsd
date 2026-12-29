@@ -11,8 +11,14 @@
  * the up flag; Caps Lock sends only when pressed, its up flag set when
  * the LED goes off.  Codes 0x78 and 0xf9-0xfe are not keys.
  *
- * The protocol part, up to amikbd_event(), needs only custom.h and
- * udelay(), so that the WinUAE test uae-kbd runs it as it is.
+ * Ctrl-Amiga-Amiga sends the reset warning, code 0x78 twice (node0178):
+ * the first is acknowledged as any code; on the second the computer
+ * holds KDAT low, for at most 10 seconds, and the keyboard resets the
+ * machine when it lets go.  The kernel syncs the disks in between (D96).
+ *
+ * The protocol part, up to amikbd_release(), needs only custom.h and
+ * udelay(), so that the WinUAE tests uae-kbd and uae-kbdreset run it as
+ * it is.
  */
 #include "custom.h"
 #include "amikbd.h"
@@ -23,6 +29,8 @@ extern void udelay(unsigned int usec);
 #define HANDSHAKE_US    200
 
 static int instream;            /* within the power-up key stream */
+static int nreset;              /* reset warning codes in a row */
+int amikbd_held;                /* KDAT held low: the reset warning */
 int amikbd_lostsync, amikbd_overflow;
 
 /* The serial port as input: KDAT free for the keyboard. */
@@ -32,16 +40,34 @@ amikbd_init()
     CIA(CIAA_BASE, CIA_CRA) &= ~CIA_CRA_SPMODE;
 }
 
-/* Take the code in the serial port and acknowledge it; the raw code. */
+/*
+ * Take the code in the serial port and acknowledge it; the raw code.
+ * The second reset warning code in a row keeps KDAT low, until
+ * amikbd_release().
+ */
 int
 amikbd_rx()
 {
     unsigned char c = ~CIA(CIAA_BASE, CIA_SDR);
 
+    c = c >> 1 | c << 7;
     CIA(CIAA_BASE, CIA_CRA) |= CIA_CRA_SPMODE;
     udelay(HANDSHAKE_US);
+    nreset = c == AMIKBD_RESET ? nreset + 1 : 0;
+    if (nreset >= 2)
+        amikbd_held = 1;
+    else
+        CIA(CIAA_BASE, CIA_CRA) &= ~CIA_CRA_SPMODE;
+    return c;
+}
+
+/* After the reset warning: let go of KDAT, and the keyboard resets. */
+void
+amikbd_release()
+{
+    nreset = 0;
+    amikbd_held = 0;
     CIA(CIAA_BASE, CIA_CRA) &= ~CIA_CRA_SPMODE;
-    return (unsigned char) (c >> 1 | c << 7);
 }
 
 /*
@@ -54,7 +80,7 @@ amikbd_event(int c)
 {
     switch (c) {
     case AMIKBD_RESET:
-        return AMIKBD_RESETWARN;
+        return amikbd_held ? AMIKBD_RESETWARN : AMIKBD_NONE;
     case AMIKBD_LOSTSYNC:
         amikbd_lostsync++;
         return AMIKBD_NONE;
@@ -85,6 +111,16 @@ amikbd_event(int c)
 #include <machine/cons/itekbd.h>
 #include <machine/cons/ite.h>
 
+/* Process 0 has synced the disks: the keyboard may reset. */
+static void
+amikbd_synced()
+{
+    int s = spltty();
+
+    amikbd_release();
+    splx(s);
+}
+
 /* Give one code to the terminal. */
 static void
 amikbd_code(int c)
@@ -97,6 +133,7 @@ amikbd_code(int c)
         return;
     case AMIKBD_RESETWARN:
         printf("amikbd0: reset warning\n");
+        schedsync(amikbd_synced);
         return;
     case AMIKBD_SELFTEST:
         if (! failed)

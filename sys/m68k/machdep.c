@@ -162,37 +162,48 @@ idle()
     splx(x);
 }
 
+/*
+ * Write out the delayed writes and wait, at most about 8 seconds, for the
+ * disks to finish: for boot(), and the Amiga keyboard's reset warning,
+ * which gives 10 seconds (D96).
+ */
+void
+bootsync()
+{
+    register struct fs *fp;
+    register struct buf *bp;
+    int iter, nbusy;
+
+    /*
+     * Force the root filesystem's superblock to be updated,
+     * so the date will be as current as possible after
+     * rebooting.
+     */
+    fp = getfs(rootdev);
+    if (fp)
+        fp->fs_fmod = 1;
+    printf("syncing disks... ");
+    (void) splnet();
+    sync();
+    for (iter = 0; iter < 20; iter++) {
+        nbusy = 0;
+        for (bp = &buf[NBUF]; --bp >= buf; )
+            if (bp->b_flags & B_BUSY)
+                nbusy++;
+        if (nbusy == 0)
+            break;
+        printf("%d ", nbusy);
+        udelay(40000L * iter);
+    }
+    printf("done\n");
+}
+
 void
 boot(dev_t dev, int howto)
 {
     if ((howto & RB_NOSYNC) == 0 && waittime < 0 && bfreelist[0].b_forw) {
-        register struct fs *fp;
-        register struct buf *bp;
-        int iter, nbusy;
-
-        /*
-         * Force the root filesystem's superblock to be updated,
-         * so the date will be as current as possible after
-         * rebooting.
-         */
-        fp = getfs(rootdev);
-        if (fp)
-            fp->fs_fmod = 1;
         waittime = 0;
-        printf("syncing disks... ");
-        (void) splnet();
-        sync();
-        for (iter = 0; iter < 20; iter++) {
-            nbusy = 0;
-            for (bp = &buf[NBUF]; --bp >= buf; )
-                if (bp->b_flags & B_BUSY)
-                    nbusy++;
-            if (nbusy == 0)
-                break;
-            printf("%d ", nbusy);
-            udelay(40000L * iter);
-        }
-        printf("done\n");
+        bootsync();
     }
     (void) splhigh();
     if (! (howto & RB_HALT)) {
