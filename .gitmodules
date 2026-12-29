@@ -4,7 +4,7 @@
 	shallow = true
 [submodule "docs/BSD2.11"]
 	path = docs/BSD2.11
-	url = git@github.com:denny-futurice/BSD2.11.git
+	url = https://github.com/denny-futurice/BSD2.11.git
 [submodule "docs/NetBSD"]
 	path = docs/NetBSD
 	url = https://github.com/NetBSD/src.git

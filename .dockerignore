@@ -1,5 +1,16 @@
+# Only the build inputs go into the build context.  docs/ is local
+# material that must not be copied into an image layer: the Kickstart ROMs
+# and AmigaOS disks (docs/roms, docs/disks), the manuals
+# (docs/hardware/pdf) and the reference and emulator trees.  docs/porting
+# is kept for "make check".
 .git/modules
-docs/qemu
-docs/BSD2.11
+docs/*
+!docs/porting
+build
 sdcard.img
 Makefile.user
+# Amiga ROMs and disk images anywhere, e.g. a boot disk made from the
+# AmigaOS template by tools/mkbootdisk.sh.
+**/*.rom
+**/*.hdf
+**/*.adf
