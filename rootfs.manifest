@@ -331,6 +331,7 @@ file /bin/man
 file /bin/md5
 file /bin/med
 file /bin/mesg
+file /bin/mg
 file /bin/mkdir
 file /bin/more
 file /bin/msec
