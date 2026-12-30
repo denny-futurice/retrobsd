@@ -5,6 +5,7 @@
  *
  *  @(#)resource.h  1.3 (2.11BSD GTE) 1997/2/14
  */
+#include "time.h"
 
 #ifndef _SYS_RESOURCE_H_
 #define _SYS_RESOURCE_H_
@@ -12,6 +13,8 @@
 /*
  * Process priority specifications to get/setpriority.
  */
+
+
 #define PRIO_MIN        -20
 #define PRIO_MAX        20
 
