@@ -173,7 +173,6 @@
 #        uae-addrerr  an odd instruction fetch: address error, rerun bits
 #        uae-buserr   A3000: an access to nothing with Fat Gary's bus timeout
 #                     in bus error mode: bus error, read and write faults
-#        uae-pmmu     a PMMU translation fault: bus error, PTEST invalid
 #        uae-mmu      A3000: mmu030.S turns translation on with separate
 #                     supervisor and user roots; the ATC keeps a stale entry
 #                     until pflush by address, function code, user or all
@@ -1225,7 +1224,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise h
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
+        uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

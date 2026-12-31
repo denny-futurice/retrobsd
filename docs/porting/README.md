@@ -42,7 +42,7 @@ on the terminal as its code, key number and up or down, and Esc ends it (D91). E
 so no Kickstart file is needed: it writes its result to the serial port, which WinUAE writes to a
 file (`unix.serial_port=<file>`; plain `serial_port` is not accepted on Linux), and ends WinUAE
 through uaelib `ExitEmu` (D71). To debug one, run `UAE_DEBUG=1 sh docs/porting/smoke/run.sh
-uae-pmmu`: the test waits at its first instruction and the harness prints the `gdb-multiarch`
+uae-mmu`: the test waits at its first instruction and the harness prints the `gdb-multiarch`
 command that attaches to WinUAE's GDB stub (`UAE_GDB_PORT`, default 23456) and starts it.
 
 
