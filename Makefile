@@ -71,18 +71,20 @@ sdcard.img:	$(FSUTIL) rootfs.manifest userfs.manifest
 # partitioned as sdcard.img with the whole tree on its root (D85), for a
 # SCSI disk.  The image is extended to its last partition: fsutil writes
 # only up to the root's end, and the PMMU kernel swaps on partition 2
-# (D103).  The boot images are sys/m68k/a3000-nommu/kernel.img and, with
+# (D103), A3000_SWAP_MBYTES: room for a few full-size PMMU processes,
+# whose window is 8 MB (D107).  The boot images are sys/m68k/a3000-nommu/kernel.img and, with
 # the 68030 PMMU, sys/m68k/a3000-030/kernel.img (D102).
 A3000_TREE      = build/a3000
 A3000_FS_KBYTES = 8192
+A3000_SWAP_MBYTES = 32
 
 .PHONY: a3000 a3000-userland a3000-mdroot
 a3000: a3000-userland
 		rm -f $(A3000_TREE)/disk.img
-		$(FSUTIL) --repartition=fs=$(FS_MBYTES)M:swap=$(SWAP_MBYTES)M:fs=$(U_MBYTES)M $(A3000_TREE)/disk.img
+		$(FSUTIL) --repartition=fs=$(FS_MBYTES)M:swap=$(A3000_SWAP_MBYTES)M:fs=$(U_MBYTES)M $(A3000_TREE)/disk.img
 		$(FSUTIL) --new --partition=1 --manifest=rootfs.manifest $(A3000_TREE)/disk.img $(A3000_TREE)
 		dd if=/dev/zero of=$(A3000_TREE)/disk.img bs=512 count=0 \
-		    seek=$$((2 + ($(FS_MBYTES) + $(SWAP_MBYTES) + $(U_MBYTES)) * 2048)) 2>/dev/null
+		    seek=$$((2 + ($(FS_MBYTES) + $(A3000_SWAP_MBYTES) + $(U_MBYTES)) * 2048)) 2>/dev/null
 		$(MAKE) -C sys/m68k/a3000-nommu
 		$(MAKE) -C sys/m68k/a3000-030
 

@@ -70,13 +70,18 @@
 #define btod(x)         (((x) + DEV_BSIZE-1) >> DEV_BSHIFT)
 
 /*
- * Memory map (D16, D73).  There is no MMU, so every process runs in the
- * same fixed user region and is swapped whole.  The board places the
- * map with KERNEL_DATA_START, in the RAM the kernel runs from:
+ * Memory map (D16, D73).  Without an MMU every process runs in the same
+ * fixed user region and is swapped whole.  The board places the map with
+ * KERNEL_DATA_START, in the RAM the kernel runs from:
  *
  *      KERNEL_DATA_START       vector table, kernel text, data, bss and stack
  *      + 0x00080000            USER_DATA_START: user text, data, bss, heap
  *      + 0x000c0000            USER_DATA_END: top of the user stack
+ *
+ * The PMMU kernel maps each process's pages into the same addresses, with
+ * USER_DATA_END at + 0x00880000: an 8 MB window (D101, D107).  Userland
+ * is built without a model and links to the 256 KB window, so the same
+ * binaries run under both kernels; only heap and stack grow beyond it.
  *
  * QEMU virt has RAM from 0.  The A3000's motherboard fast RAM fills down
  * from 0x07FFFFFF (Ramsey); 0x07000000 is 16 MB, WinUAE's a3000mem_size=16
@@ -100,7 +105,11 @@
 #define KERNEL_DATA_SIZE        (512*1024)
 #define KERNEL_DATA_END         (KERNEL_DATA_START + KERNEL_DATA_SIZE)
 
+#if defined(PMMU_68030)
+#define USER_DATA_SIZE          (8*1024*1024)
+#else
 #define USER_DATA_SIZE          (256*1024)
+#endif
 #define USER_DATA_START         KERNEL_DATA_END
 #define USER_DATA_END           (USER_DATA_START + USER_DATA_SIZE)
 
