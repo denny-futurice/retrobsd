@@ -37,7 +37,7 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   tests are in `make check` (D62); do not integrate other emulators.
 - **Test:** `make check` (runs `sh docs/porting/smoke/run.sh`) runs the single-purpose smoke tests
   (toolchain/boot, FPU, the kernel `startup.S`, `machdep.c`, trap handling, the clock, system calls and
-  a whole-kernel build and boot, builds of the PMMU configuration `virt-pmmu` and the A3000 configurations `a3000-nommu` and `a3000-030`, the SCSI layer and disk driver on a fake adapter, the screen console's terminal layer `ite` over libvterm on a fake display and its keyboard layer `itekbd` with loadable keymaps, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus host tests of `tools/fsutil`'s big-endian output, the console fonts (`fontgen`, `font`) and the CPU bitplane renderer `planar`
+  a whole-kernel build and boot, builds of the PMMU configuration `virt-pmmu` and the A3000 configurations `a3000-nommu` and `a3000-030`, the SCSI layer and disk driver on a fake adapter, the PMMU model's page pool and tables, the screen console's terminal layer `ite` over libvterm on a fake display and its keyboard layer `itekbd` with loadable keymaps, a boot from an `fsutil` root image, the libc machine layer, the full userland and root image build, an end-to-end userland test at a root shell, and BASIC `INP`/`OUT` through `/dev/mem`) on QEMU, plus host tests of `tools/fsutil`'s big-endian output, the console fonts (`fontgen`, `font`) and the CPU bitplane renderer `planar`
   (`qemu-system-m68k -M virt -cpu m68030`; the package is `qemu-system-misc`). The `uae-*` tests
   check the 68030 behaviour QEMU lacks, the console's blitter code (`uae-blit`) and the Amiga keyboard driver with keys typed through the GDB stub (`uae-kbd`, and its reset warning `uae-kbdreset`, both needing `gdb-multiarch`) and the caches with WinUAE's data cache emulation (`uae-cache`; `uae-ttci` shows WinUAE ignoring TT CI as SKIP, `docs/porting/winuae-ttci-bug.md`, D99), on a headless WinUAE, each test built as the Kickstart ROM,
   reporting on the serial port and quitting through uaelib `ExitEmu` (the cache tests are stopped
@@ -225,7 +225,9 @@ disassembly), `unix.nm` (sorted symbols).
   `sys/m68k/scsi/`), built in `a3000-nommu/` and `a3000-030/` (D74). Its
   userland is a second build in the board tree `build/a3000` (`make a3000`,
   `tools/boardtree.sh`, D78), and its disk image `build/a3000/disk.img` is a SCSI disk whose
-  partition 1 the `sdroot` service makes the root (D85); swap stays on `md0`. Option `MD_ROOT`
+  partition 1 the `sdroot` service makes the root (D85); swap is on `md0` in `a3000-nommu` and on
+  the disk's partition 2, `sd0b`, in `a3000-030`, whose fast RAM above the window is the page pool
+  (`vm_page.c`, tables in `pte030.c`, D103). Option `MD_ROOT`
   (`make a3000-mdroot`) can still embed an 8 MB root image as `md1`.
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
   `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.

@@ -107,7 +107,7 @@ the port will use.
 The tests from `startup` on link with the kernel's `sys/m68k/startup.S`, `sys/m68k/locore.S`
 and `sys/m68k/virt/kernel.ld` (through cpp to `kernel.lds`, D73) instead of `crt.S` and `l.ld`; `run.sh` pre-fills a test's
 `smoke_bss` array through QEMU's loader device so a missing BSS clear is caught.
-The machdep tests (`bootinfo` to `mdio`) also link the kernel's `sys/m68k/machdep.c` and the
+The machdep tests (`bootinfo` to `ptebuild`) also link the kernel's `sys/m68k/machdep.c` and the
 virt board's `sys/m68k/virt/board.c` (D72), with `ktest.c` standing in for the rest of the kernel, and are built with the `virt` board's
 `FPU_NO_FSAVE` (D28); they stop QEMU through `boot(RB_HALT)`, and
 `run.sh` checks that `halt` makes QEMU exit by itself with status 0.
@@ -155,6 +155,8 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `swtch`    | `setjmp`/`longjmp` switch to the process in `u0` and back: `u`/`u0` and `p_addr` exchanged | `swtch ok` |
 | `fpswtch`  | FPU registers and FPCR follow each process across the switch; `savefpu()` (D28) | `fpswtch ok` |
 | `mdio`    | the memory disk (`md.c`, D41) covers the RAM from `USER_DATA_END` to the bootinfo memory size, copies any byte count both ways at the right place and at once, and gives EOF, truncation and `EINVAL` at its end | `mdio ok` |
+| `pagepool` | the PMMU model's page pool (`vm_page.c`, D103): whole pages only, lowest first in the order added, freed pages first, 0 when empty | `pagepool ok` |
+| `ptebuild` | `pte030.c` builds level B and C tables matching hand-computed descriptors, tables come cleared 16 to a pool page, and `ENOMEM` maps nothing; built for the PMMU model, run without it | `ptebuild ok` |
 | `ktrap`    | kernel-mode exception dumps registers, panics  | `panic: kernel trap` |
 | `uill`     | user illegal instruction: `SIGILL`, trap frame | `uill ok`       |
 | `upriv`    | user privileged instruction: `SIGILL`          | `upriv ok`      |
@@ -269,7 +271,8 @@ userland there with `-DA3000`, makes a disk image `build/a3000/disk.img` partiti
 `a3000-nommu` kernel. Attach `disk.img` as a SCSI disk (it is not an Amiga drive: AmigaOS keeps
 its own boot disk); at boot the `sdroot` service takes the root from partition 1 of the first
 SCSI disk whose MBR gives it as a 2.11BSD file system (D85), and swap is the fast RAM above the
-user window (`md0`). `/etc/fstab` names `/dev/sd0a`: behind an AmigaOS drive on a lower SCSI ID
+user window (`md0`) with `a3000-nommu`, the disk's partition 2 (`sd0b`) with `a3000-030`, whose
+fast RAM above the window is the page pool (D103); the image is extended to its last partition. `/etc/fstab` names `/dev/sd0a`: behind an AmigaOS drive on a lower SCSI ID
 the disk is `sd1`, so make it `/dev/sd1a` there. A kernel can still carry its root instead
 (option `MD_ROOT` and device `md1`, D78): `make a3000-mdroot` makes the 8 MB image
 `build/a3000/root.img` for it (without `/share/man`, `/games`, `/include` and
@@ -328,7 +331,8 @@ and TT1 limited to the supervisor function codes let user accesses through to th
 (D101); `uae-mmufault` decodes invalid, write-protected and bus error faults from data accesses,
 `moves`, `tas` and instruction fetches with `busfault()` (`frame.h`) and `mmu_faultkind()`.
 `boot-a3000-pmmu` runs `boot-a3000` on the `a3000-030` kernel, which turns translation on at
-start-up (D102), and checks the TC and TT values it prints.
+start-up (D102), and checks the TC and TT values it prints, the page pool size and swap on
+`sd0b` (D103).
 
 ## Debugging the kernel with GDB
 

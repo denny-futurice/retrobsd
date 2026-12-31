@@ -279,13 +279,13 @@ The owner's answers (2026-12-31), recorded in D101:
 | Model choice and operations | `sys/include/vmmodel.h` (grows: switch, swap, `vm_exit`, fault, residency, u access) | | shared |
 | No-MMU model | `sys/m68k/vm_nommu.h`, `vm_nommu.c` (today's code, moved) | `MMU_NONE` | shared |
 | MMU primitives: `TC`, `CRP`, `SRP`, `TT0`/`TT1`, `pflush` (all, FC, address), `ptestr`, `pmove` wrappers | `sys/m68k/mmu030.S`, `mmu030.h` | `PMMU_68030` | 68030 |
-| Descriptors, tables, table allocator | `sys/m68k/pte030.h`, `pmap.c` | `PMMU_68030` | 68030 |
-| Page pool | `sys/m68k/vm_page.c`, `vm_page.h` | `PMMU_68030` | shared m68k |
+| Descriptors, tables, table allocator | `sys/m68k/pte030.h`, `pte030.c` (D103) | `PMMU_68030` | 68030 |
+| Page pool | `sys/m68k/vm_page.c`, `vm_page.h` (D103) | `PMMU_68030` | shared m68k |
 | Address spaces: create, destroy, map, unmap, protect, switch, fork copy, swap list | `sys/m68k/pmap.h`, `pmap.c` | `PMMU_68030` | 68030 |
 | User access with `moves` and fault recovery | `sys/m68k/copy030.S` | `PMMU_68030` | 68030 |
 | Fault decoding (formats A and B, SSW, `ptestr`) and stack growth | `sys/m68k/trap.c`, `pmap.c` (`pmap_fault`) | | shared; model part in `pmap.c` |
 | Start-up with translation on | `sys/m68k/startup.S`, `pmap.c` (`vm_bootstrap`: TT0, TT1, SRP tables with the u page and further RAM blocks, TC; D102) | | shared; TT values from the board |
-| Board memory map: the list of RAM blocks, chip RAM, TT values | `sys/m68k/machparam.h` (the board's part), `a3000/board.c` | | board |
+| Board memory map: the list of RAM blocks (`board_ramblocks`, D103), chip RAM, TT values | `sys/m68k/machparam.h` (the board's part), `a3000/board.c` | | board |
 | Kernel layout: `u` outside TT0, no `u0` | `sys/m68k/a3000/kernel.ld` (from the model header) | | board |
 | Scheduler, swap | `sys/kernel/vm_sched.c`, `vm_swap.c`, `vm_swp.c` | | shared |
 | Raw I/O, bounce buffers | `sys/kernel/vm_swp.c` (`physio`), `sys/m68k/pmap.c` (`vslock`) | | shared |
@@ -300,7 +300,7 @@ The owner's answers (2026-12-31), recorded in D101:
 | `uae-mmutt` | WinUAE ROM | TT0 and TT1 limited to supervisor FCs: user accesses miss them (E2) |
 | `uae-mmufault` | WinUAE ROM | Invalid and write-protected pages give format A/B frames; `ptestr` tells them apart; data and instruction faults |
 | `uae-moves` | WinUAE ROM | `copyin`/`copyout` through `moves` and the `EFAULT` recovery |
-| `pagepool` | QEMU, no MMU needed | The page pool: allocation order, free, exhaustion |
-| `ptebuild` | QEMU, no MMU needed | Tables built for a given layout match hand-computed descriptors |
+| `pagepool` | QEMU, no MMU needed | The page pool: allocation order, free, exhaustion (exists) |
+| `ptebuild` | QEMU, no MMU needed | Tables built for a given layout match hand-computed descriptors (exists) |
 | `kernel-a3000-pmmu` | build | `a3000-030` builds (exists) |
 | `boot-a3000-pmmu` | WinUAE | The PMMU kernel boots to multi-user and runs `boot-a3000.cmds` (exists, D102), plus several processes in core, fork, a stack fault, and `SIGSEGV` |

@@ -3186,3 +3186,34 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   kernel or the custom chips. `virt-pmmu` stays a build check until its
   removal task. D101's "no `u0`" applies once the address spaces task
   maps each process's u page.
+
+## D103: Page pool, table allocator and swap on disk under the PMMU
+- **Context:** M12's page allocator task (D101) needs the fast RAM above
+  the window, which `md0` takes as swap, and tables from outside the
+  kernel region.
+- **Decision:**
+  - **Page pool:** `sys/m68k/vm_page.c` keeps the free pages of fast RAM
+    in one list threaded through each page's first word. Ranges are
+    added in ascending order, whole pages only, never page 0; frees go to
+    the head. Only process context uses it.
+  - **Tables:** `sys/m68k/pte030.c` gives cleared 256-byte level B and C
+    tables (and the 128-entry roots), 16 to a pool page, and
+    `pte_enter`/`pte_find` over the D101 layout. The boot tables are
+    seeded from `.bss` by `vm_bootstrap()`. Table pages never return to
+    the pool.
+  - **RAM blocks:** boards list their RAM through `board_ramblocks()`
+    (`board.h`); `vm_startup()` adds each block, clipped to the TT0
+    16 MB block, less the kernel region and the user window. On the
+    A3000 that is 15616 KB.
+  - **Swap on disk now:** D101's end state "swap on `sd0b`, no `md0`" is
+    brought forward, since `md0` would take the pool's RAM. `a3000-030`
+    swaps on `sd0b`, `virt-pmmu` on `vd0b`; `pmap.c` refuses to build
+    with `md0`. The A3000 `disk.img` is extended (sparse) to its last
+    partition, so WinUAE sees all three (206849 KB).
+  - u areas still live in the kernel region; they come from the pool
+    with the address space task.
+- **Consequences:** while one process stays in core, every switch in the
+  PMMU kernel swaps through SCSI; `boot-a3000-pmmu` still passes (about
+  75 s). The 2 MB swap partition is enlarged with the window task. Tests
+  `pagepool` and `ptebuild` run the pool and the tables on QEMU without
+  the PMMU.

@@ -100,6 +100,11 @@
 #        mdio     md.c: the memory disk spans the RAM above the user window,
 #                 copies any byte count both ways at once, and keeps its
 #                 bounds (D41)
+#        pagepool vm_page.c, the PMMU model's page pool (D103): whole pages
+#                 only, lowest first in the order added, freed pages first
+#        ptebuild pte030.c: the tables pte_enter() builds match descriptors
+#                 computed by hand; the table allocator and its ENOMEM
+#                 (built for the PMMU model, run without the PMMU)
 #        elf2aout host test, no QEMU: tools/elf2aout turns an m68k ELF
 #                 (aoutprog.S) into an a.out with a big-endian header and
 #                 the image objcopy gives; other ELF files are refused
@@ -295,7 +300,7 @@ expected() {
     hello) echo "hello m68030" ;;
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
-    bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
+    bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|pagepool|ptebuild|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
     ktrap) echo "panic: kernel trap" ;;
     uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|calloutipl|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
@@ -1015,10 +1020,15 @@ run_boot_a3000() {
     [ -n "$skipped" ] && return 0
     a3000_run || return 1
     result=$(tr '\n' ' ' <"$out/$name-console.txt")
-    if [ -n "$kconf" ] && ! grep -qFx "pmmu: TC 82c08660, TT0 07008143, TT1 00008543, 4096-byte pages, u at fefff000" \
-            "$out/$name-console.txt"; then
-        echo "FAIL $name: no pmmu line with translation on (TC, TT0, TT1, u)" >&2
-        return 1
+    # The PMMU kernel: translation on (D102), the fast RAM above the user
+    # window in the page pool and swap on sd0b (D103).
+    if [ -n "$kconf" ]; then
+        for want in "pmmu: TC 82c08660, TT0 07008143, TT1 00008543, 4096-byte pages, u at fefff000" \
+                "pmmu: page pool 15616 kbytes" "swap dev  = (2,2)"; do
+            grep -qFx "$want" "$out/$name-console.txt" && continue
+            echo "FAIL $name: no line '$want'" >&2
+            return 1
+        done
     fi
     case "$result" in
     *"Amiga 3000, 16384 kbytes of RAM at 07000000"*) ;;
@@ -1047,8 +1057,8 @@ run_boot_a3000() {
     # SCSI (D84): sd0 was probed through the WD33C93 and is the root (D85),
     # and the file written on it by boot-a3000.cmds is on the image, intact,
     # in a clean file system after the halt.
-    grep -q '^sd0 at ahsc0 target 1 unit 0: .* 102401 kbytes$' "$out/$name-console.txt" || {
-        echo "FAIL $name: no sd0 on ahsc0 target 1 with the 100 MB disk.img" >&2
+    grep -q '^sd0 at ahsc0 target 1 unit 0: .* 206849 kbytes$' "$out/$name-console.txt" || {
+        echo "FAIL $name: no sd0 on ahsc0 target 1 with the 202 MB disk.img" >&2
         return 1
     }
     grep -q '^root dev  = (2,1)$' "$out/$name-console.txt" || {
@@ -1120,7 +1130,7 @@ run_test() {
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
-    machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio itevterm itekbd itekbdmap itekbdrep"
+    machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio pagepool ptebuild itevterm itekbd itekbdmap itekbdrep"
     traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
@@ -1179,6 +1189,8 @@ run_test() {
     vd*) extra="m68k/virt/vd m68k/disklabel" ;;
     scsi*|sd*) extra="m68k/scsi/scsi_subr m68k/scsi/sd m68k/disklabel" ;;
     mdio) extra=m68k/md ;;
+    pagepool) extra=m68k/vm_page ;;
+    ptebuild) extra="m68k/vm_page m68k/pte030" ;;
     clocksubr) extra=m68k/clock_subr ;;
     ite*) extra="m68k/cons/ite m68k/vterm/vterm_kern m68k/vterm/src/vterm m68k/vterm/src/parser
         m68k/vterm/src/state m68k/vterm/src/pen m68k/vterm/src/encoding
@@ -1192,11 +1204,14 @@ run_test() {
         build ${CROSS}gcc $cflags -c "$here/kbdstub.c" -o "$out/$name-kbdstub.o"
         objs="$objs $out/$name-kbdstub.o" ;;
     esac
+    # The PMMU model's files and their tests are built for that model.
+    xflags=$cflags
+    case $name in pagepool|ptebuild) xflags="$(echo "$cflags" | sed 's/-DMMU_NONE/-DPMMU_68030/')" ;; esac
     for f in $extra; do
-        build ${CROSS}gcc $cflags -c "$top/sys/$f.c" -o "$out/$name-${f##*/}.o"
+        build ${CROSS}gcc $xflags -c "$top/sys/$f.c" -o "$out/$name-${f##*/}.o"
         objs="$objs $out/$name-${f##*/}.o"
     done
-    build ${CROSS}gcc $cflags -c "$here/$name.c" -o "$out/$name.o"
+    build ${CROSS}gcc $xflags -c "$here/$name.c" -o "$out/$name.o"
     crtflags=$cflags
     [ $class = plain ] || crtflags=$KCFLAGS
     build ${CROSS}gcc $crtflags -c "$crt" -o "$out/$name-crt.o"
@@ -1236,7 +1251,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise h
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio pagepool ptebuild elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000}; do

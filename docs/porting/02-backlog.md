@@ -1157,11 +1157,16 @@ where possible. The no-MMU build keeps passing `make check`.
       window model's operations, `UADDR` from the model header,
       `IO_BLOCK_START`; test `boot-a3000-pmmu` boots `a3000-030` to
       multi-user on WinUAE and runs `boot-a3000.cmds`
-- [ ] Physical page allocator over the board's list of RAM blocks: free
+- [x] Physical page allocator over the board's list of RAM blocks: free
       lists threaded through the free pages, fast RAM only (chip RAM
       joins in M13, D101); page tables and u areas come from it, not from
       the kernel region, through a small table allocator. Tests
       `pagepool`, `ptebuild`
+      Done (D103): `vm_page.c`, the tables and their allocator in
+      `pte030.c` (boot tables seeded from `.bss`), `board_ramblocks()`;
+      `a3000-030` swaps on `sd0b` and its 15616 KB above the window are
+      the pool (`boot-a3000-pmmu`). u areas come from the pool with the
+      address space task
 - [ ] Per-process address space: a handle in `proc` replacing the
       `p_addr`/`p_daddr`/`p_saddr` double meaning; create, destroy,
       map and unmap pages with protection; the switch loads `CRP`,
