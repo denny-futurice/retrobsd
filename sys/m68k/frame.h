@@ -90,4 +90,44 @@ struct trapframe {
 #define SSW_SIZE        0x0030          /* data cycle size */
 #define SSW_FCMASK      0x0007          /* data cycle function code */
 
+/*
+ * A bus error decoded from its format A or B frame (MC68030UM 8.2 and
+ * 8.2.1): the address that faulted, its function code, and whether it
+ * was a write (or a read-modify-write) or an instruction fetch.  A data
+ * fault gives the data cycle fault address.  An instruction fault is
+ * reported for the pipe stage the processor needed, C before B: stage B
+ * is at the stage B address in a format B frame and at pc + 4 in a
+ * format A frame, stage C two bytes below it.
+ */
+struct busfault {
+    u_int   bf_addr;
+    u_short bf_fc;
+    u_short bf_flags;
+};
+#define BF_WRITE        0x1
+#define BF_INSN         0x2
+
+static inline int
+busfault(const struct trapframe *tf, struct busfault *bf)
+{
+    const struct fmtA *f = &tf->F_u.F_fmtA;
+    u_int stageb;
+
+    if (tf->tf_format != 0xA && tf->tf_format != 0xB)
+        return 0;
+    if (f->f_ssw & SSW_DF) {
+        bf->bf_addr = f->f_dcfa;
+        bf->bf_fc = f->f_ssw & SSW_FCMASK;
+        bf->bf_flags = (f->f_ssw & SSW_RW) && !(f->f_ssw & SSW_RM) ? 0 : BF_WRITE;
+        return 1;
+    }
+    if (!(f->f_ssw & (SSW_FC | SSW_FB)))
+        return 0;
+    stageb = tf->tf_format == 0xB ? tf->F_u.F_fmtB.f_sba : tf->tf_pc + 4;
+    bf->bf_addr = f->f_ssw & SSW_FC ? stageb - 2 : stageb;
+    bf->bf_fc = tf->tf_sr & 0x2000 ? 6 : 2;     /* program space, by SR's S */
+    bf->bf_flags = BF_INSN;
+    return 1;
+}
+
 #endif /* _MACHINE_FRAME_H_ */

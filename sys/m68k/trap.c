@@ -112,10 +112,18 @@ trapname(int vec)
     return "unknown";
 }
 
-/* Fault address of a bus or address error, from a format A or B frame. */
+/*
+ * Fault address of a bus or address error, from a format A or B frame:
+ * the decoded address of a bus error, the data cycle fault address of an
+ * address error (the 68030 reports no stage for those, uae-addrerr).
+ */
 static u_int
 faultaddr(struct trapframe *tf)
 {
+    struct busfault bf;
+
+    if ((tf->tf_vector >> 2) == T_BUSERR && busfault(tf, &bf))
+        return bf.bf_addr;
     if (tf->tf_format == 0xA || tf->tf_format == 0xB)
         return tf->F_u.F_fmtA.f_dcfa;
     return 0;
@@ -136,7 +144,7 @@ dumpregs(struct trapframe *tf)
     case 0xA:
     case 0xB:
         printf("*** fault address 0x%08x, ssw %04x\n",
-            tf->F_u.F_fmtA.f_dcfa, tf->F_u.F_fmtA.f_ssw);
+            faultaddr(tf), tf->F_u.F_fmtA.f_ssw);
         break;
     }
     printf("*** registers:\n");
