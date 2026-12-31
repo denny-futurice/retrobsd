@@ -281,7 +281,7 @@ The owner's answers (2026-12-31), recorded in D101:
 | MMU primitives: `TC`, `CRP`, `SRP`, `TT0`/`TT1`, `pflush` (all, FC, address), `ptestr`, `pmove` wrappers | `sys/m68k/mmu030.S`, `mmu030.h` | `PMMU_68030` | 68030 |
 | Descriptors, tables, table allocator | `sys/m68k/pte030.h`, `pte030.c` (D103) | `PMMU_68030` | 68030 |
 | Page pool | `sys/m68k/vm_page.c`, `vm_page.h` (D103) | `PMMU_68030` | shared m68k |
-| Address spaces: create, destroy, map, unmap, protect, switch, fork copy, swap list | `sys/m68k/pmap.h`, `pmap.c` | `PMMU_68030` | 68030 |
+| Address spaces: create, destroy, map, unmap, protect, switch, fork copy, swap list | `sys/m68k/pmap.h`, `pmap.c`; the switch in `locore.S` `longjmp` (D104) | `PMMU_68030` | 68030 |
 | User access with `moves` and fault recovery | `sys/m68k/copy030.S` | `PMMU_68030` | 68030 |
 | Fault decoding (formats A and B, SSW, `ptestr`) and stack growth | `sys/m68k/trap.c`, `pmap.c` (`pmap_fault`) | | shared; model part in `pmap.c` |
 | Start-up with translation on | `sys/m68k/startup.S`, `pmap.c` (`vm_bootstrap`: TT0, TT1, SRP tables with the u page and further RAM blocks, TC; D102) | | shared; TT values from the board |
@@ -302,5 +302,6 @@ The owner's answers (2026-12-31), recorded in D101:
 | `uae-moves` | WinUAE ROM | `copyin`/`copyout` through `moves` and the `EFAULT` recovery |
 | `pagepool` | QEMU, no MMU needed | The page pool: allocation order, free, exhaustion (exists) |
 | `ptebuild` | QEMU, no MMU needed | Tables built for a given layout match hand-computed descriptors (exists) |
+| `ptefree` | QEMU, no MMU needed | Unmapping a page and freeing a root's tables (exists, D104) |
 | `kernel-a3000-pmmu` | build | `a3000-030` builds (exists) |
 | `boot-a3000-pmmu` | WinUAE | The PMMU kernel boots to multi-user and runs `boot-a3000.cmds` (exists, D102), plus several processes in core, fork, a stack fault, and `SIGSEGV` |

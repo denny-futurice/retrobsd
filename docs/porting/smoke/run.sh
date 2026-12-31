@@ -105,6 +105,8 @@
 #        ptebuild pte030.c: the tables pte_enter() builds match descriptors
 #                 computed by hand; the table allocator and its ENOMEM
 #                 (built for the PMMU model, run without the PMMU)
+#        ptefree  pte030.c: pte_remove() unmaps one page and keeps the
+#                 tables, pte_destroy() frees the tables under a root (D104)
 #        elf2aout host test, no QEMU: tools/elf2aout turns an m68k ELF
 #                 (aoutprog.S) into an a.out with a big-endian header and
 #                 the image objcopy gives; other ELF files are refused
@@ -300,7 +302,7 @@ expected() {
     hello) echo "hello m68030" ;;
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
-    bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|pagepool|ptebuild|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
+    bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|pagepool|ptebuild|ptefree|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
     ktrap) echo "panic: kernel trap" ;;
     uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|calloutipl|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
@@ -1130,7 +1132,7 @@ run_test() {
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
-    machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio pagepool ptebuild itevterm itekbd itekbdmap itekbdrep"
+    machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio pagepool ptebuild ptefree itevterm itekbd itekbdmap itekbdrep"
     traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
@@ -1190,7 +1192,7 @@ run_test() {
     scsi*|sd*) extra="m68k/scsi/scsi_subr m68k/scsi/sd m68k/disklabel" ;;
     mdio) extra=m68k/md ;;
     pagepool) extra=m68k/vm_page ;;
-    ptebuild) extra="m68k/vm_page m68k/pte030" ;;
+    ptebuild|ptefree) extra="m68k/vm_page m68k/pte030" ;;
     clocksubr) extra=m68k/clock_subr ;;
     ite*) extra="m68k/cons/ite m68k/vterm/vterm_kern m68k/vterm/src/vterm m68k/vterm/src/parser
         m68k/vterm/src/state m68k/vterm/src/pen m68k/vterm/src/encoding
@@ -1206,7 +1208,7 @@ run_test() {
     esac
     # The PMMU model's files and their tests are built for that model.
     xflags=$cflags
-    case $name in pagepool|ptebuild) xflags="$(echo "$cflags" | sed 's/-DMMU_NONE/-DPMMU_68030/')" ;; esac
+    case $name in pagepool|ptebuild|ptefree) xflags="$(echo "$cflags" | sed 's/-DMMU_NONE/-DPMMU_68030/')" ;; esac
     for f in $extra; do
         build ${CROSS}gcc $xflags -c "$top/sys/$f.c" -o "$out/$name-${f##*/}.o"
         objs="$objs $out/$name-${f##*/}.o"
@@ -1251,7 +1253,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise h
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio pagepool ptebuild elf2aout fsutil \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio pagepool ptebuild ptefree elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000}; do

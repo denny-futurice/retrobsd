@@ -1167,11 +1167,16 @@ where possible. The no-MMU build keeps passing `make check`.
       `a3000-030` swaps on `sd0b` and its 15616 KB above the window are
       the pool (`boot-a3000-pmmu`). u areas come from the pool with the
       address space task
-- [ ] Per-process address space: a handle in `proc` replacing the
+- [x] Per-process address space: a handle in `proc` replacing the
       `p_addr`/`p_daddr`/`p_saddr` double meaning; create, destroy,
       map and unmap pages with protection; the switch loads `CRP`,
       flushes the user ATC entries and the caches, and maps the
       process's u area page at the fixed `u` address
+      Done (D104): a u page and a user root per process, resident while
+      the image is swapped out (`p_addr` is the u page); the switch in
+      `longjmp`; `pte_remove`/`pte_destroy` (test `ptefree`); `ps` and
+      `w` read u through `SUCORE`. `p_daddr`/`p_saddr` move to the
+      page-list swapping task
 - [ ] User access through `moves` with fault recovery: `copyin`,
       `copyout`, `copyinstr`, `fu*`/`su*`; the trap code tells a fault
       during a copy from a kernel fault. Test `uae-moves`
@@ -1189,7 +1194,8 @@ where possible. The no-MMU build keeps passing `make check`.
 
 - [ ] Whole-process swapping through each process's page list, when
       memory runs out, to `sd0b`; growth without free pages swaps the
-      process out at its new size, as 2.11's `expand()` (D101)
+      process out at its new size, as 2.11's `expand()` (D101); this
+      replaces the swap-block meaning of `p_daddr`/`p_saddr` (D104)
 - [ ] The scheduler's residency policy (D94): `vm_sched.c` assumes one
       resident user image, so two CPU-bound processes take turns on a
       scale of seconds (the ages counted by `schedcpu`) and each turn

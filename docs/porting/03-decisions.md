@@ -3217,3 +3217,39 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   75 s). The 2 MB swap partition is enlarged with the window task. Tests
   `pagepool` and `ptebuild` run the pool and the tables on QEMU without
   the PMMU.
+
+## D104: Per-process u page and user root, resident while swapped out
+- **Context:** M12's address space task (D101) gives each process its own
+  user root and maps its u page at the fixed `u` address. The image is
+  still the one window that `vm_swap.c` swaps whole, until the
+  page-list swapping task.
+- **Decision:**
+  - **u page:** under the PMMU each process has a u page from the pool,
+    and `p_addr` is always its physical address, reached through TT0.
+    The u page and the tables stay in core while the image is swapped
+    out, so `vm_swap.c` swaps no u (`USWAP` 0). There is no `u0`; process
+    0 keeps the boot's u page and root and is never reaped. `p_daddr`
+    and `p_saddr` keep their swap-block meaning until page-list swapping.
+  - **User root:** one 64-entry level A table per process (CRP limit
+    63, VA below 1 GB) that maps the window one to one for now. The root
+    pointer is in the u area (`u_crp`).
+  - **Switch:** `longjmp` at IPL 7 rewrites the SRP descriptor of `u`,
+    runs `pflusha`, clears both caches (they are logical, and `u` now
+    maps other memory), loads the CRP from the new u, and only then
+    touches the stack.
+  - **Fork and reap:** `vm_ufork()` copies u to a new page and builds the
+    child's root; a pool shortage panics for now. The parent's `wait`
+    frees the zombie's tables and u page (`vm_reap`). `p_addr` moved out
+    of the `p_alive` union, since `p_dead` overwrites it.
+  - **Userland:** a `p_flag` bit `SUCORE` (0x0040) marks a u area in
+    core at `p_addr`; `ps` and `w` then read it from `/dev/mem` even when
+    the process is swapped out, so one userland serves both kernels (R9).
+    Under the PMMU `/dev/kmem` and `/dev/mem` accept the RAM of the TT0
+    block (`KMEM_START`-`KMEM_END` in the model header), not only the
+    kernel region.
+  - The common code reaches these through the model macros `vm_ucur()`,
+    `vm_uarea()`, `vm_reap()` and `VM_URESIDENT`.
+- **Consequences:** `struct proc` and `struct user` changed, so `ps`,
+  `w`, `pstat` and `fstat` must be rebuilt with the kernel.
+  `boot-a3000-pmmu` passes with a u page and root per process; test
+  `ptefree` covers `pte_remove`/`pte_destroy` on QEMU.

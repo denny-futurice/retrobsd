@@ -107,7 +107,7 @@ the port will use.
 The tests from `startup` on link with the kernel's `sys/m68k/startup.S`, `sys/m68k/locore.S`
 and `sys/m68k/virt/kernel.ld` (through cpp to `kernel.lds`, D73) instead of `crt.S` and `l.ld`; `run.sh` pre-fills a test's
 `smoke_bss` array through QEMU's loader device so a missing BSS clear is caught.
-The machdep tests (`bootinfo` to `ptebuild`) also link the kernel's `sys/m68k/machdep.c` and the
+The machdep tests (`bootinfo` to `ptefree`) also link the kernel's `sys/m68k/machdep.c` and the
 virt board's `sys/m68k/virt/board.c` (D72), with `ktest.c` standing in for the rest of the kernel, and are built with the `virt` board's
 `FPU_NO_FSAVE` (D28); they stop QEMU through `boot(RB_HALT)`, and
 `run.sh` checks that `halt` makes QEMU exit by itself with status 0.
@@ -157,6 +157,7 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `mdio`    | the memory disk (`md.c`, D41) covers the RAM from `USER_DATA_END` to the bootinfo memory size, copies any byte count both ways at the right place and at once, and gives EOF, truncation and `EINVAL` at its end | `mdio ok` |
 | `pagepool` | the PMMU model's page pool (`vm_page.c`, D103): whole pages only, lowest first in the order added, freed pages first, 0 when empty | `pagepool ok` |
 | `ptebuild` | `pte030.c` builds level B and C tables matching hand-computed descriptors, tables come cleared 16 to a pool page, and `ENOMEM` maps nothing; built for the PMMU model, run without it | `ptebuild ok` |
+| `ptefree` | `pte030.c` frees: `pte_remove()` unmaps one page, gives back its address and keeps the tables, `pte_destroy()` returns the tables under the given root entries (D104) | `ptefree ok` |
 | `ktrap`    | kernel-mode exception dumps registers, panics  | `panic: kernel trap` |
 | `uill`     | user illegal instruction: `SIGILL`, trap frame | `uill ok`       |
 | `upriv`    | user privileged instruction: `SIGILL`          | `upriv ok`      |
@@ -332,7 +333,7 @@ and TT1 limited to the supervisor function codes let user accesses through to th
 `moves`, `tas` and instruction fetches with `busfault()` (`frame.h`) and `mmu_faultkind()`.
 `boot-a3000-pmmu` runs `boot-a3000` on the `a3000-030` kernel, which turns translation on at
 start-up (D102), and checks the TC and TT values it prints, the page pool size and swap on
-`sd0b` (D103).
+`sd0b` (D103); each process there has its own u page and user root (D104).
 
 ## Debugging the kernel with GDB
 

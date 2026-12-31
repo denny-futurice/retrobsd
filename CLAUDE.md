@@ -227,7 +227,8 @@ disassembly), `unix.nm` (sorted symbols).
   `tools/boardtree.sh`, D78), and its disk image `build/a3000/disk.img` is a SCSI disk whose
   partition 1 the `sdroot` service makes the root (D85); swap is on `md0` in `a3000-nommu` and on
   the disk's partition 2, `sd0b`, in `a3000-030`, whose fast RAM above the window is the page pool
-  (`vm_page.c`, tables in `pte030.c`, D103). Option `MD_ROOT`
+  (`vm_page.c`, tables in `pte030.c`, D103) and each process has its own u page and user root
+  (D104). Option `MD_ROOT`
   (`make a3000-mdroot`) can still embed an 8 MB root image as `md1`.
 - `src/` — everything that runs on the target: `libc/`, `libm/`, `libcurses/`, `libtermlib/`,
   `libutil/`, `libvmf/`, `libreadline/`, plus `cmd/`, `games/`, `man/`.
