@@ -1145,7 +1145,7 @@ where possible. The no-MMU build keeps passing `make check`.
       `busfault()` in `frame.h`, used by `trap.c`'s fault address; the
       three tests pass on WinUAE, which keeps stale ATC entries until
       the matching `pflush` as the manual describes
-- [ ] Start-up with translation on: the fast RAM block address as a
+- [x] Start-up with translation on: the fast RAM block address as a
       board configuration option, the kernel linked at its physical
       address there, TT0 over that 16 MB block (supervisor, cacheable);
       TT1 over the low 16 MB, supervisor only, cache-inhibited
@@ -1153,6 +1153,10 @@ where possible. The no-MMU build keeps passing `make check`.
       with `SRE`, 4 KB pages, widths 8/6/6/12, the page size a build-time
       constant (D70); the PMMU kernel still runs one process and boots on
       WinUAE
+      Done (D102): `vm_bootstrap()`/`vm_startup()` in `pmap.c` over the
+      window model's operations, `UADDR` from the model header,
+      `IO_BLOCK_START`; test `boot-a3000-pmmu` boots `a3000-030` to
+      multi-user on WinUAE and runs `boot-a3000.cmds`
 - [ ] Physical page allocator over the board's list of RAM blocks: free
       lists threaded through the free pages, fast RAM only (chip RAM
       joins in M13, D101); page tables and u areas come from it, not from
@@ -1201,7 +1205,8 @@ where possible. The no-MMU build keeps passing `make check`.
       addresses are physical and unaligned buffers are polled (D84)
 - [ ] `ps`, `w` and `pstat` for the new `proc` fields
 - [ ] Remove `virt-pmmu` once `a3000-030` builds the real model (D101).
-      Test `boot-a3000-pmmu`
+      Test `boot-a3000-pmmu` (exists, D102; grows the checks listed in
+      `07-virtual-memory.md`)
 - [ ] Measure in M15 before adopting: 4 KB against 8 KB pages
       (7/6/6/13), and the context switch and fork costs against the
       no-MMU build

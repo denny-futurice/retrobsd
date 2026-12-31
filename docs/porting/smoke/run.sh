@@ -118,12 +118,12 @@
 #        kernel   the whole kernel boots to the M2 root filesystem panic
 #                 when it has no disk
 #        kernel-pmmu  build only: the virt-pmmu configuration (D68) builds,
-#                 with the PMMU model's stub pmap.c in place of vm_nommu.c
+#                 with the PMMU model's pmap.c (vm_bootstrap) linked in
 #        kernel-a3000  build only: the a3000-nommu configuration (D73)
 #                 builds, linked in the A3000 fast RAM at 0x07000000 with
 #                 the Paula serial console and loadbsd's version word
 #        kernel-a3000-pmmu  build only: the a3000-030 configuration builds,
-#                 with the PMMU model's stub pmap.c
+#                 with the PMMU model's pmap.c; boot-a3000-pmmu boots it
 #        rootfs   the kernel mounts an fsutil image as root on vd0a, runs
 #                 its /sbin/init (rootinit.S through elf2aout), which
 #                 copies /etc/motd, past the direct blocks, to the console
@@ -235,6 +235,11 @@
 #                     position give the Finnish characters (D95).
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
+#        boot-a3000-pmmu  boot-a3000 with the a3000-030 kernel, which turns
+#                     translation on (D102): TT0 over its fast RAM, TT1 over
+#                     the low 16 MB, both supervisor only, the u page at
+#                     0xfefff000 through SRP and the user window through CRP,
+#                     one to one; the kernel prints the TC, TT0 and TT1 values
 #        fault-a3000  as boot-a3000, with faulttest.c added to the disk:
 #                     fault-a3000.cmds runs its checks at the root shell,
 #                     user bus and address errors resumed by a SIGBUS
@@ -299,7 +304,7 @@ expected() {
     scsiprobe|sdpart|sdroot|sdrw|sdbytes|sderror) echo "$1 ok" ;;
     halt) echo "halted" ;;
     kernel) echo "panic: No root filesystem found!" ;;
-    boot-a3000|fault-a3000) echo "halted" ;;
+    boot-a3000|boot-a3000-pmmu|fault-a3000) echo "halted" ;;
     rootfs) echo "rootfs ok: end of /etc/motd" ;;
     swap|mdswap) echo "swap ok" ;;
     libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem|libexecargs) echo "$1 ok" ;;
@@ -369,12 +374,12 @@ run_kernel() {
 }
 
 # kernel-pmmu: QEMU's 68030 has no PMMU (D25), so the PMMU configuration is
-# only built until M12 runs it on WinUAE.  The stub's panic message shows
-# that pmap.c, not vm_nommu.c, is the model linked in.
+# only built; boot-a3000-pmmu runs the model on WinUAE.  vm_bootstrap shows
+# that pmap.c is the model linked in.
 run_kernel_pmmu() {
     pmmu=$top/sys/m68k/virt-pmmu
     build_kernel kernel-pmmu "$pmmu" || return 1
-    if grep -q 'vm_exec: no PMMU model' "$pmmu/unix.elf"; then
+    if ${CROSS}nm "$pmmu/unix.elf" | grep -q ' T vm_bootstrap$'; then
         echo "PASS kernel-pmmu"
     else
         echo "FAIL kernel-pmmu: the PMMU model is not linked in" >&2
@@ -405,12 +410,12 @@ run_kernel_a3000() {
     echo "PASS kernel-a3000"
 }
 
-# kernel-a3000-pmmu: the A3000 PMMU configuration builds, with the stub
-# pmap.c as in kernel-pmmu.
+# kernel-a3000-pmmu: the A3000 PMMU configuration builds, with pmap.c as in
+# kernel-pmmu.
 run_kernel_a3000_pmmu() {
     a3000=$top/sys/m68k/a3000-030
     build_kernel kernel-a3000-pmmu "$a3000" || return 1
-    if grep -q 'vm_exec: no PMMU model' "$a3000/unix.elf"; then
+    if ${CROSS}nm "$a3000/unix.elf" | grep -q ' T vm_bootstrap$'; then
         echo "PASS kernel-a3000-pmmu"
     else
         echo "FAIL kernel-a3000-pmmu: the PMMU model is not linked in" >&2
@@ -945,7 +950,7 @@ a3000_prepare() {
     [ -f "$rom" ] || { echo "SKIP $name: no A3000 Kickstart in docs/roms"; return 0; }
     [ -f "$template" ] || { echo "SKIP $name: no docs/disks/loadbsd_template.hdf"; return 0; }
     skipped=
-    a3000=$top/sys/m68k/a3000-nommu
+    a3000=$top/sys/m68k/${kconf:-a3000-nommu}
     log=$out/$name-build.log
     if ! make -C "$top" -j"$(nproc)" CROSS="$CROSS" a3000 >"$log" 2>&1; then
         echo "FAIL $name: make a3000 failed, see $log" >&2
@@ -973,7 +978,7 @@ a3000_run() {
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy TZ=UTC \
         timeout -s INT -k 5 300 winuae -f "$name.uae" >"$name-uae.log" 2>&1 </dev/null) &
     uae=$!
-    python3 "$here/uae/serial.py" $port "$serial" "$here/$name.cmds" $uae_port \
+    python3 "$here/uae/serial.py" $port "$serial" "$here/${script:-$name}.cmds" $uae_port \
         2>"$out/$name-driver.txt"
     driver=$?
     kill -INT $uae 2>/dev/null || true
@@ -992,7 +997,7 @@ a3000_run() {
 
 # a3000_expect: every line of $name.expect is a whole line of the console.
 a3000_expect() {
-    grep -v '^#' "$here/$name.expect" | while IFS= read -r want; do
+    grep -v '^#' "$here/${script:-$name}.expect" | while IFS= read -r want; do
         [ -z "$want" ] || grep -qFx -- "$want" "$out/$name-console.txt" ||
             echo "FAIL $name: no line '$want'"
     done >"$out/$name-missing"
@@ -1001,12 +1006,20 @@ a3000_expect() {
 }
 
 # boot-a3000: the board's hardware and the userland on it.
+# boot-a3000-pmmu: the same on the PMMU kernel, a3000-030, which runs
+# with translation on (D102).
 run_boot_a3000() {
-    name=boot-a3000
+    name=$1 kconf= script=
+    [ $name = boot-a3000-pmmu ] && kconf=a3000-030 script=boot-a3000
     a3000_prepare || return 1
     [ -n "$skipped" ] && return 0
     a3000_run || return 1
     result=$(tr '\n' ' ' <"$out/$name-console.txt")
+    if [ -n "$kconf" ] && ! grep -qFx "pmmu: TC 82c08660, TT0 07008143, TT1 00008543, 4096-byte pages, u at fefff000" \
+            "$out/$name-console.txt"; then
+        echo "FAIL $name: no pmmu line with translation on (TC, TT0, TT1, u)" >&2
+        return 1
+    fi
     case "$result" in
     *"Amiga 3000, 16384 kbytes of RAM at 07000000"*) ;;
     *) echo "FAIL $name: no A3000 cpu line with 16 MB from loadbsd" >&2; return 1 ;;
@@ -1057,7 +1070,7 @@ run_boot_a3000() {
 # fault-a3000: the kernel's fault handling on the 68030 and 68881 (D98),
 # faulttest.c added to the root of the copy of disk.img.
 run_fault_a3000() {
-    name=fault-a3000
+    name=fault-a3000 kconf= script=
     a3000_prepare || return 1
     [ -n "$skipped" ] && return 0
     tree=$top/build/a3000/src
@@ -1089,7 +1102,7 @@ run_test() {
     [ "$name" = kernel-pmmu ] && { run_kernel_pmmu; return; }
     [ "$name" = kernel-a3000 ] && { run_kernel_a3000; return; }
     [ "$name" = kernel-a3000-pmmu ] && { run_kernel_a3000_pmmu; return; }
-    [ "$name" = boot-a3000 ] && { run_boot_a3000; return; }
+    case $name in boot-a3000|boot-a3000-pmmu) run_boot_a3000 $name; return ;; esac
     [ "$name" = fault-a3000 ] && { run_fault_a3000; return; }
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
@@ -1184,7 +1197,9 @@ run_test() {
         objs="$objs $out/$name-${f##*/}.o"
     done
     build ${CROSS}gcc $cflags -c "$here/$name.c" -o "$out/$name.o"
-    build ${CROSS}gcc $cflags -c "$crt" -o "$out/$name-crt.o"
+    crtflags=$cflags
+    [ $class = plain ] || crtflags=$KCFLAGS
+    build ${CROSS}gcc $crtflags -c "$crt" -o "$out/$name-crt.o"
     [ -z "$buildfail" ] && build ${CROSS}ld -T "$ld" -static $objs -o "$out/$name.elf"
     if [ -n "$buildfail" ]; then
         echo "FAIL $name: build failed, see $log" >&2
@@ -1224,7 +1239,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise h
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
+        uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

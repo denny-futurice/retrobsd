@@ -44,7 +44,7 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   once they report); they are skipped without
   `winuae` (D62, D71). `UAE_DEBUG=1` runs one under WinUAE's GDB stub. `boot-a3000` runs
   `make a3000` and boots the A3000 kernel through AmigaOS and loadbsd on WinUAE (D75) to
-  multi-user with root on the SCSI disk `sd0a` (D85), then runs commands at a root shell over
+  multi-user with root on the SCSI disk `sd0a` (D85) (`boot-a3000-pmmu` does the same on the PMMU kernel `a3000-030`, D102), then runs commands at a root shell over
   WinUAE's TCP serial port (D78), including a write through the WD33C93 driver (D84), and logs
   in on the screen console with keys typed through the GDB stub (D92); it also
   needs `xdftool`, `python3` and the local A3000 Kickstart and template disk in `docs/roms` and
@@ -123,11 +123,13 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   `sys/m68k/<board>/files.kconf` (D72). The common code reaches the board through
   `sys/m68k/board.h` (D72). The linker scripts
   are `src/elf32-m68k.ld` (userland, linked at `USER_DATA_START`) and `sys/m68k/virt/kernel.ld`
-  (vectors at `KERNEL_DATA_START`, `u0`/`u` at the top of the kernel region); both go through
+  (vectors at `KERNEL_DATA_START`, `u0` and the u page `u_pa` at the top of the kernel region,
+  `u` at the model's `UADDR`, which is `u_pa` without an MMU); both go through
   cpp (to `src/elf32-m68k.lds`, with `-DA3000` in an A3000 board tree, and to `kernel.lds`) and take the per-board memory map from `machparam.h` (D73). The `Config` `cpu` line sets
   `-mcpu` (through `CPU` in `Makefile.kconf`) and the memory model is an option, `MMU_NONE` or
   `PMMU_68030`, checked in `sys/include/vmmodel.h` (D68, D69); `sys/m68k/virt-pmmu/` is a
-  build-only PMMU configuration whose `pmap.c` is a stub until M12. The kernel builds and boots
+  build-only PMMU configuration; the PMMU kernel `a3000-030` turns translation on at start-up
+  (`vm_bootstrap` in `pmap.c`) over the no-MMU window operations until M12 replaces them (D102). The kernel builds and boots
   (`make -C sys/m68k/virt-nommu`), with root on `vd0a` and swap on the memory disk `md0` (D41);
   the A3000 builds also write `kernel.img` (vaddr 0), which loadbsd starts from a copy of the
   template disk made by `tools/mkbootdisk.sh`, never the template itself (D75); their console

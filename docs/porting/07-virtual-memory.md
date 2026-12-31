@@ -284,7 +284,7 @@ The owner's answers (2026-12-31), recorded in D101:
 | Address spaces: create, destroy, map, unmap, protect, switch, fork copy, swap list | `sys/m68k/pmap.h`, `pmap.c` | `PMMU_68030` | 68030 |
 | User access with `moves` and fault recovery | `sys/m68k/copy030.S` | `PMMU_68030` | 68030 |
 | Fault decoding (formats A and B, SSW, `ptestr`) and stack growth | `sys/m68k/trap.c`, `pmap.c` (`pmap_fault`) | | shared; model part in `pmap.c` |
-| Start-up with translation on | `sys/m68k/startup.S` (TT0, TT1), `pmap.c` (`pmap_bootstrap`: SRP tables with the u page and further RAM blocks, TC) | | shared; TT values from the board |
+| Start-up with translation on | `sys/m68k/startup.S`, `pmap.c` (`vm_bootstrap`: TT0, TT1, SRP tables with the u page and further RAM blocks, TC; D102) | | shared; TT values from the board |
 | Board memory map: the list of RAM blocks, chip RAM, TT values | `sys/m68k/machparam.h` (the board's part), `a3000/board.c` | | board |
 | Kernel layout: `u` outside TT0, no `u0` | `sys/m68k/a3000/kernel.ld` (from the model header) | | board |
 | Scheduler, swap | `sys/kernel/vm_sched.c`, `vm_swap.c`, `vm_swp.c` | | shared |
@@ -303,4 +303,4 @@ The owner's answers (2026-12-31), recorded in D101:
 | `pagepool` | QEMU, no MMU needed | The page pool: allocation order, free, exhaustion |
 | `ptebuild` | QEMU, no MMU needed | Tables built for a given layout match hand-computed descriptors |
 | `kernel-a3000-pmmu` | build | `a3000-030` builds (exists) |
-| `boot-a3000-pmmu` | WinUAE | The PMMU kernel boots to multi-user and runs `boot-a3000.cmds`, plus several processes in core, fork, a stack fault, and `SIGSEGV` |
+| `boot-a3000-pmmu` | WinUAE | The PMMU kernel boots to multi-user and runs `boot-a3000.cmds` (exists, D102), plus several processes in core, fork, a stack fault, and `SIGSEGV` |

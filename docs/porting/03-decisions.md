@@ -3150,3 +3150,39 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `vmmodel.h` grows by the switch, swapping, `vm_exit`, the fault entry,
   the residency test and the u area access, each moved first into the
   no-MMU model.
+
+## D102: The PMMU kernel starts with translation on over the window model
+- **Context:** M12's first kernel step (D101) turns translation on in
+  `a3000-030` before the page pool and per-process address spaces
+  exist. The kernel still needs swapping, exec and fork from somewhere.
+- **Decision:**
+  - **Interim model:** the PMMU build keeps the no-MMU window operations
+    (`vm_nommu.c`, `vm_swap.c`, now `standard` in `files.kconf`) and one
+    process in core, with translation on. Each later M12 task replaces
+    one operation in `pmap.c`.
+  - **Mappings:** `vm_bootstrap()` (`pmap.c`, from `startup.S` before
+    `main`) loads TT0 over the kernel's 16 MB fast RAM block and TT1 over
+    the board's I/O block (`IO_BLOCK_START` in `machparam.h`: the low
+    16 MB on the A3000, `0xFF000000` on `virt`), both supervisor only;
+    SRP maps only the u page; CRP maps the 256 KB user window one to
+    one; `TC` is `0x82C08660`. The tables are static, in the kernel's
+    BSS, until the table allocator.
+  - **`u` address:** `UADDR` comes from the model header (`0xFEFFF000`
+    under the PMMU, `KERNEL_DATA_END - USIZE` without), which the kernel
+    linker scripts include with `LDSCRIPT` defined. The u page's
+    physical page `u_pa` is the old `u` location, below it `u0` as
+    before, so the u area exchange in `swtch` and the swap are
+    unchanged. The boot stack is `u_pa_end` until translation is on.
+  - **RAM above the TT0 block** is not used until M13; `vm_startup()`
+    clamps `physmem` and prints so, then the TC and TT values.
+  - **DMA to `u`:** the SDMAC takes physical addresses, so `ahsc`
+    transfers to or from a buffer in `u` (the kernel stack) are polled.
+    Raw I/O to user pages needs nothing yet: the window is one to one.
+  - `/dev/kmem` accepts the `u` range, for `ps` and `sysctl`.
+  - `make a3000` builds `a3000-030` as well as `a3000-nommu`.
+- **Consequences:** the PMMU kernel boots on WinUAE to multi-user and
+  runs `boot-a3000.cmds` (test `boot-a3000-pmmu`, added now rather than
+  with the `virt-pmmu` removal); user programs can no longer reach the
+  kernel or the custom chips. `virt-pmmu` stays a build check until its
+  removal task. D101's "no `u0`" applies once the address spaces task
+  maps each process's u page.
