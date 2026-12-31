@@ -1188,9 +1188,12 @@ where possible. The no-MMU build keeps passing `make check`.
       Done (D106): out of pages is `ENOMEM` (a stack fault `SIGSEGV`)
       until page-list swapping; `physio` copies through a kernel buffer.
       Test `fault-a3000-pmmu`
-- [ ] A per-model user window: 8 MB under the PMMU (`MAXMEM`,
+- [x] A per-model user window: 8 MB under the PMMU (`MAXMEM`,
       `USER_DATA_END`), and an A3000 disk swap partition that holds at
       least one full-size process (D101)
+      Done (D107): userland keeps the 256 KB link limit; the A3000 swap
+      partition is 32 MB (`A3000_SWAP_MBYTES`). Test `bigbrk` in
+      `fault-a3000-pmmu`
 - [ ] `vm_swp.c:swap()` submits the whole count and then does
       `count -= count` (inherited); make it count the bytes actually
       moved before any change that splits a transfer, keeping D40's rule

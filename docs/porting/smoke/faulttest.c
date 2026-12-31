@@ -30,11 +30,13 @@
  *      several in core under the PMMU, swapped in turn without it; and a
  *      vfork child's exit hands the image back intact (D106)
  *  brk      a shrunk and regrown break reads zeroes, and a break past
- *      MAXMEM fails with ENOMEM
+ *      MAXMEM (256 KB, 8 MB under the PMMU) fails with ENOMEM
  *  segv     the PMMU kernel only (D106): the same accesses as buserr, to
  *      an address the process has not mapped, post SIGSEGV
  *  segvkill the PMMU kernel only: without a handler they kill the process,
  *      and so does a stack that runs into the data
+ *  bigbrk   the PMMU kernel only: 6 MB of heap in the 8 MB window (D107),
+ *      every page written, and a forked child sees its own copy
  */
 #include <errno.h>
 #include <signal.h>
@@ -394,10 +396,56 @@ brks(void)
             }
     sbrk(-8192);
     errno = 0;
-    if (sbrk(1 << 20) != (char *) -1 || errno != ENOMEM)
-        fail("brk", "1 MB more: errno %d", errno);
+    if (sbrk(16 << 20) != (char *) -1 || errno != ENOMEM)
+        fail("brk", "16 MB more: errno %d", errno);
     if (failed == bad)
         printf("brk ok\n");
+}
+
+#define BIG     (6 << 20)
+
+/* Every page of the big heap holds its own number. */
+static int
+bigcheck(int *p, int add)
+{
+    int i;
+
+    for (i = 0; i < BIG / 4096; i++)
+        if (p[i * 1024] != i + add)
+            return i + 1;
+    return 0;
+}
+
+static void
+bigbrk(void)
+{
+    int *p, i, pid, status = 0, bad;
+
+    p = (int *) sbrk(BIG);
+    if (p == (int *) -1) {
+        fail("bigbrk", "sbrk: errno %d", errno);
+        return;
+    }
+    for (i = 0; i < BIG / 4096; i++)
+        p[i * 1024] = i;
+    fflush(stdout);
+    pid = fork();
+    if (pid == 0) {
+        if (bigcheck(p, 0))
+            _exit(1);
+        for (i = 0; i < BIG / 4096; i++)
+            p[i * 1024] = i + 7;
+        _exit(bigcheck(p, 7) ? 2 : 0);
+    }
+    if (pid < 0 || wait(&status) != pid)
+        fail("bigbrk", "fork %d: errno %d", pid, errno);
+    else if (status != 0)
+        fail("bigbrk", "child status 0x%x", status);
+    else if ((bad = bigcheck(p, 0)) != 0)
+        fail("bigbrk", "parent's page %d changed", bad - 1);
+    else
+        printf("bigbrk ok\n");
+    sbrk(-BIG);
 }
 
 static volatile u_int hfpcr;
@@ -566,9 +614,10 @@ static const struct {
     { "brk", brks },
     { "segv", segvs },
     { "segvkill", segvkills },
+    { "bigbrk", bigbrk },
 };
 
-/* Run the checks named as arguments, or all of them (but the PMMU's segv and segvkill). */
+/* Run the checks named as arguments, or all of them but the PMMU's (segv*, bigbrk). */
 int
 main(int argc, char **argv)
 {
@@ -583,7 +632,8 @@ main(int argc, char **argv)
     for (i = 0; i < (int) (sizeof checks / sizeof checks[0]); i++) {
         for (j = 1; j < argc && strcmp(argv[j], checks[i].name) != 0; j++)
             ;
-        if ((argc == 1 && strncmp(checks[i].name, "segv", 4) != 0) || j < argc)
+        if ((argc == 1 && strncmp(checks[i].name, "segv", 4) != 0 &&
+             strcmp(checks[i].name, "bigbrk") != 0) || j < argc)
             checks[i].f();
     }
     return failed != 0;

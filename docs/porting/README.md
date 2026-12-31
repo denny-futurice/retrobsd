@@ -335,14 +335,14 @@ and TT1 limited to the supervisor function codes let user accesses through to th
 (D101); `uae-mmufault` decodes invalid, write-protected and bus error faults from data accesses,
 `moves`, `tas` and instruction fetches with `busfault()` (`frame.h`) and `mmu_faultkind()`.
 `boot-a3000-pmmu` runs `boot-a3000` on the `a3000-030` kernel, which turns translation on at
-start-up (D102), and checks the TC and TT values it prints, the page pool size and swap on
-`sd0b` (D103); each process there has its own u page and user root (D104). `uae-moves` links
+start-up (D102), and checks the TC and TT values it prints, the page pool size, swap on
+`sd0b` (D103) and the 8 MB user window with 32 MB of swap (D107); each process there has its own u page and user root (D104). `uae-moves` links
 `copy030.S` and checks the user access routines through `moves`: copies across a page boundary,
 partial copies ending in `EFAULT` on an invalid or write-protected page, `copyinstr` and
 `fubyte`/`subyte`/`suword`, recovering through its own bus error handler (D105).
 `fault-a3000-pmmu` runs `faulttest` on the `a3000-030` kernel with `fault-a3000-pmmu.cmds`: an
 unmapped address posts `SIGSEGV` (resumed, and killing by default), the stack grows from page
-faults and an overflow into the data kills, and several forked images are in core at once (D106).
+faults and an overflow into the data kills, and several forked images are in core at once (D106); `bigbrk` forks with 6 MB of heap (D107).
 
 ## Debugging the kernel with GDB
 

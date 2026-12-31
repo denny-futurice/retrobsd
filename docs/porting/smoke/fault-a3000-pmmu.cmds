@@ -9,6 +9,7 @@ cd /tmp
 /faulttest stack
 /faulttest fork
 /faulttest brk
+/faulttest bigbrk
 /faulttest fpswitch
 /faulttest fpsignal
 # The kernel's line for each unmapped access (read, write, the child

@@ -251,8 +251,8 @@ The owner's answers (2026-12-31), recorded in D101:
    Binaries do not embed the stack top (the kernel sets `sp` at exec), so the same
    binaries run in both. Tables are built only for pages in use: a small process
    needs one level B and two level C tables whatever the window size. The
-   A3000 disk's swap partition (`SWAP_MBYTES`, 2 MB today) must grow to hold at
-   least one full-size process and the u areas.
+   A3000 disk's swap partition must grow to hold at least one full-size
+   process and the u areas: 32 MB, `A3000_SWAP_MBYTES` (D107).
 4. **Swap is on the disk's partition 2 (`sd0b`)** in the PMMU build, no `md0`: the
    fast RAM above the kernel is the page pool.
 5. **Growth without free pages swaps the process out at its new size**, as 2.11's

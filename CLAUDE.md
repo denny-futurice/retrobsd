@@ -256,7 +256,7 @@ already be built).
 `tools/fsutil/fsutil` manipulates the RetroBSD (2.11BSD-style) filesystem from the host:
 `--check [--fix]`, `--new --manifest=...`, `--add`, `--extract`, `--repartition=...`, `--scan`,
 all with `--partition=N`. Layout in the top Makefile: partition 1 = root (`FS_MBYTES`),
-2 = swap (`SWAP_MBYTES`), 3 = `/u` (`U_MBYTES`).
+2 = swap (`SWAP_MBYTES`; `A3000_SWAP_MBYTES` for the A3000 `disk.img`, D107), 3 = `/u` (`U_MBYTES`).
 
 ## Style
 

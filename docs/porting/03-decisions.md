@@ -3333,3 +3333,25 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   and a `vfork`, the break shrunk, regrown and refused, FPU state), and
   `faulttest`'s `stack`, `fork` and `brk` also run in `fault-a3000` on the
   no-MMU kernel. `boot-a3000-pmmu` expects a page pool of 15872 KB.
+
+## D107: The 8 MB PMMU user window and 32 MB of A3000 swap
+- **Context:** D101 (E3) set the PMMU user window at 8 MB,
+  `0x07080000`-`0x07880000` on the A3000, and asked for an A3000 swap
+  partition that holds at least one full-size process; it was 2 MB (D103).
+- **Decision:**
+  - `machparam.h`: `USER_DATA_SIZE` is 8 MB under `PMMU_68030`, 256 KB
+    otherwise; `USER_DATA_END` and `MAXMEM` follow. Userland is built
+    without a model, so it keeps the 256 KB values: its link limit stays
+    the no-MMU window and the same binaries run under both A3000 kernels
+    (R9). Under the PMMU only heap and stack grow past it.
+  - The A3000 `disk.img` gets its own swap size, `A3000_SWAP_MBYTES` = 32
+    (owner's choice): room for a few full-size processes, twice the page
+    pool. The disk becomes 237569 KB. The virt `sdcard.img` keeps
+    `SWAP_MBYTES` = 2 (virt swaps on `md0`; `virt-pmmu` is build-only).
+- **Consequences:** a PMMU process may have up to 8 MB; two of that size
+  do not fit the 15.5 MB pool together until page-list swapping, so the
+  second gets `ENOMEM` (D106). `faulttest`'s `brk` asks for 16 MB to be
+  refused under both models; `bigbrk` (PMMU only) takes 6 MB of heap and
+  forks with it. `boot-a3000-pmmu` checks `user mem = 8192 kbytes` and
+  `swap size = 32768 kbytes`. `ps` and `w` still compute the stack of a
+  swapped-out process from the 256 KB window; that is part of their task.

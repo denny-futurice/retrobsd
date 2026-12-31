@@ -1038,10 +1038,12 @@ run_boot_a3000() {
     a3000_run || return 1
     result=$(tr '\n' ' ' <"$out/$name-console.txt")
     # The PMMU kernel: translation on (D102), the fast RAM outside the
-    # kernel region in the page pool (D106) and swap on sd0b (D103).
+    # kernel region in the page pool (D106), swap on sd0b (D103) and the
+    # 8 MB window with its 32 MB of swap (D107).
     if [ -n "$kconf" ]; then
         for want in "pmmu: TC 82c08660, TT0 07008143, TT1 00008543, 4096-byte pages, u at fefff000" \
-                "pmmu: page pool 15872 kbytes" "swap dev  = (2,2)"; do
+                "pmmu: page pool 15872 kbytes" "swap dev  = (2,2)" \
+                "swap size = 32768 kbytes" "user mem  = 8192 kbytes"; do
             grep -qFx "$want" "$out/$name-console.txt" && continue
             echo "FAIL $name: no line '$want'" >&2
             return 1
@@ -1074,8 +1076,8 @@ run_boot_a3000() {
     # SCSI (D84): sd0 was probed through the WD33C93 and is the root (D85),
     # and the file written on it by boot-a3000.cmds is on the image, intact,
     # in a clean file system after the halt.
-    grep -q '^sd0 at ahsc0 target 1 unit 0: .* 206849 kbytes$' "$out/$name-console.txt" || {
-        echo "FAIL $name: no sd0 on ahsc0 target 1 with the 202 MB disk.img" >&2
+    grep -q '^sd0 at ahsc0 target 1 unit 0: .* 237569 kbytes$' "$out/$name-console.txt" || {
+        echo "FAIL $name: no sd0 on ahsc0 target 1 with the 232 MB disk.img" >&2
         return 1
     }
     grep -q '^root dev  = (2,1)$' "$out/$name-console.txt" || {
