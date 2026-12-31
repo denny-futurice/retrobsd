@@ -83,10 +83,10 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	vfs_vnops.o vm_sched.o vm_swap.o vm_swp.o amiblit.o amifb.o \
 	amikbd.o chipmem.o clock_subr.o cons.o ite.o itekbd.o kmap_us.o \
 	planar.o font8x8.o spleen8x16.o devsw.o disklabel.o machdep.o \
-	mem.o signal.o swap.o sysctl.o locore.o trap.o vm_nommu.o \
-	vterm_kern.o encoding.o keyboard.o parser.o pen.o state.o \
-	unicode.o vterm.o copy030.o mmu030.o pmap.o pte030.o vm_page.o \
-	scsi_subr.o sd.o wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
+	mem.o signal.o swap.o sysctl.o locore.o trap.o vterm_kern.o \
+	encoding.o keyboard.o parser.o pen.o state.o unicode.o vterm.o \
+	copy030.o mmu030.o pmap.o pte030.o vm_page.o scsi_subr.o sd.o \
+	wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -116,12 +116,12 @@ CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/m68k/cons/fonts/spleen8x16.c $S/m68k/devsw.c \
 	$S/m68k/disklabel.c $S/m68k/machdep.c $S/m68k/mem.c \
 	$S/m68k/signal.c $S/m68k/swap.c $S/m68k/sysctl.c $S/m68k/trap.c \
-	$S/m68k/vm_nommu.c $S/m68k/vterm/vterm_kern.c \
-	$S/m68k/vterm/src/encoding.c $S/m68k/vterm/src/keyboard.c \
-	$S/m68k/vterm/src/parser.c $S/m68k/vterm/src/pen.c \
-	$S/m68k/vterm/src/state.c $S/m68k/vterm/src/unicode.c \
-	$S/m68k/vterm/src/vterm.c $S/m68k/pmap.c $S/m68k/pte030.c \
-	$S/m68k/vm_page.c $S/m68k/scsi/scsi_subr.c $S/m68k/scsi/sd.c \
+	$S/m68k/vterm/vterm_kern.c $S/m68k/vterm/src/encoding.c \
+	$S/m68k/vterm/src/keyboard.c $S/m68k/vterm/src/parser.c \
+	$S/m68k/vterm/src/pen.c $S/m68k/vterm/src/state.c \
+	$S/m68k/vterm/src/unicode.c $S/m68k/vterm/src/vterm.c \
+	$S/m68k/pmap.c $S/m68k/pte030.c $S/m68k/vm_page.c \
+	$S/m68k/scsi/scsi_subr.c $S/m68k/scsi/sd.c \
 	$S/m68k/scsi/wd33c93.c $S/m68k/a3000/board.c \
 	$S/m68k/a3000/clock.c $S/m68k/a3000/rtc.c $S/m68k/a3000/ser.c \
 	$S/m68k/a3000/ahsc.c swapunix.c 
@@ -429,9 +429,6 @@ locore.o: $S/m68k/locore.S ${SYSTEM_DEP}
 	${COMPILE_S}
 
 trap.o: $S/m68k/trap.c ${SYSTEM_DEP}
-	${COMPILE_C}
-
-vm_nommu.o: $S/m68k/vm_nommu.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 vterm_kern.o: $S/m68k/vterm/vterm_kern.c ${SYSTEM_DEP}

@@ -9,6 +9,8 @@
 #include <sys/systm.h>
 #include <sys/uio.h>
 
+static char zeros[512];                 /* what /dev/zero reads */
+
 void kmemdev()
 {
     u.u_rval = makedev(MEM_MAJOR, 1);
@@ -58,12 +60,8 @@ mmrw (dev_t dev, struct uio *uio, int flag)
         case 3:     /* minor device 3 is ZERO (/dev/zero) */
             if (uio->uio_rw == UIO_WRITE)
                 return(EIO);
-            c = iov->iov_len;
-            bzero (iov->iov_base, c);
-            iov->iov_base += c;
-            iov->iov_len -= c;
-            uio->uio_offset += c;
-            uio->uio_resid -= c;
+            c = MIN(iov->iov_len, sizeof(zeros));
+            error = uiomove (zeros, c, uio);
             break;
         default:
             return(EINVAL);

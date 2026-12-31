@@ -98,6 +98,14 @@ physio(void (*strat) (struct buf*), struct buf *bp, dev_t dev, int rw, struct ui
     register struct iovec *iov;
     caddr_t base;
     u_int len;
+#ifdef VM_PHYSBOUNCE
+    /*
+     * The drivers take kernel addresses: each transfer goes through a
+     * buffer of MAXBSIZE bytes, copied from or to the user (D106).
+     */
+    struct buf *kbp = geteblk();
+    caddr_t kbuf = kbp->b_addr;
+#endif
 
     if (! bp) {
         allocbuf++;
@@ -131,10 +139,20 @@ physio(void (*strat) (struct buf*), struct buf *bp, dev_t dev, int rw, struct ui
         while (iov->iov_len) {
             bp->b_flags = B_BUSY | B_PHYS | B_INVAL | rw;
             bp->b_dev = dev;
-            bp->b_addr = iov->iov_base;
             bp->b_blkno = (unsigned) uio->uio_offset >> DEV_BSHIFT;
-            bp->b_bcount = iov->iov_len;
-            c = bp->b_bcount;
+#ifdef VM_PHYSBOUNCE
+            c = MIN(iov->iov_len, MAXBSIZE);
+            bp->b_addr = kbuf;
+            if (rw == B_WRITE && copyin(iov->iov_base, kbuf, c) != 0) {
+                bp->b_flags |= B_ERROR;
+                bp->b_error = EFAULT;
+                break;
+            }
+#else
+            c = iov->iov_len;
+            bp->b_addr = iov->iov_base;
+#endif
+            bp->b_bcount = c;
             (*strat)(bp);
             s = splbio();
             while ((bp->b_flags & B_DONE) == 0)
@@ -143,6 +161,14 @@ physio(void (*strat) (struct buf*), struct buf *bp, dev_t dev, int rw, struct ui
                 wakeup((caddr_t)bp);
             splx(s);
             c -= bp->b_resid;
+#ifdef VM_PHYSBOUNCE
+            if (rw == B_READ && c > 0 && (bp->b_flags & B_ERROR) == 0 &&
+                copyout(kbuf, iov->iov_base, c) != 0) {
+                bp->b_flags |= B_ERROR;
+                bp->b_error = EFAULT;
+                break;
+            }
+#endif
             iov->iov_base += c;
             iov->iov_len -= c;
             uio->uio_resid -= c;
@@ -160,6 +186,9 @@ physio(void (*strat) (struct buf*), struct buf *bp, dev_t dev, int rw, struct ui
     }
     if (allocbuf)
         brelse(bp);
+#ifdef VM_PHYSBOUNCE
+    brelse(kbp);
+#endif
     u.u_procp->p_flag &= ~SLOCK;
     return(error);
 }

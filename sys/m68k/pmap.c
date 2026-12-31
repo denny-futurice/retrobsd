@@ -1,17 +1,24 @@
 /*
  * The 68030 PMMU memory model (D66, D67, D68, D101): translation on
- * (M12, D102), a u page and a user root per process (D104).  The image
- * operations are still the no-MMU window's (vm_nommu.c, vm_swap.c).
- * References are to the MC68030 User's Manual, section 9.
+ * (M12, D102), a u page and a user root per process (D104), each image
+ * in pages of its own (D106).  References are to the MC68030 User's
+ * Manual, section 9.
  *
  *      TT0     the 16 MB block of fast RAM holding the kernel, cached
  *      TT1     the board's I/O block, cache inhibited
  *      SRP     the running process's u page at UADDR, nothing else
- *      CRP     the running process's root: the user window, one to one
+ *      CRP     the running process's root: its data pages from
+ *              USER_DATA_START and its stack pages below USER_DATA_END
  *
  * TT0 and TT1 match supervisor accesses only (function codes 4-7), so a
  * user program reaches nothing but what CRP maps (9.7.3).  The fast RAM
- * above the window is the page pool (vm_page.c, D103).
+ * above the kernel region is the page pool (vm_page.c, D103); the kernel
+ * reaches a process's pages at their physical addresses, through TT0.
+ * The caches are logical (D99): after the kernel changes the running
+ * process's mappings or writes its pages there, both are cleared.
+ *
+ * Until page-list swapping, images are never swapped out: what does not
+ * fit fails with ENOMEM (D106).
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -19,6 +26,9 @@
 #include <sys/proc.h>
 #include <sys/errno.h>
 #include <sys/vmmodel.h>
+#include <sys/exec.h>
+#include <sys/signal.h>
+#include <machine/frame.h>
 #include <machine/mmu030.h>
 #include <machine/pte030.h>
 #include <machine/vm_page.h>
@@ -47,19 +57,40 @@
 extern char u_pa[];
 
 /*
- * The roots and the boot's tables, in .bss: the pool has no pages before
- * main() sizes the memory.  The supervisor root needs a level B and a
- * level C table for the u page, the user root a level B table and a
- * level C table per 256 KB of the window.  Later tables come from the
- * pool (pte030.c).
+ * The supervisor root and its tables, in .bss: the pool has no pages
+ * before main() sizes the memory.  It needs a level B and a level C table
+ * for the u page.  Later tables come from the pool (pte030.c).
  */
-#define NBOOTTABLES     (2 + 1 + (USER_DATA_SIZE >> (PGSHIFT + TIC)) + 1)
+#define NBOOTTABLES     2
 
 static u_int sroot[NTE_A] __attribute__((aligned(16)));
-static u_int uroot[NTE_A] __attribute__((aligned(16)));
 static u_int boottables[NBOOTTABLES][NTE] __attribute__((aligned(16)));
-
 static struct mmu_rootptr srp, crp;
+
+/*
+ * The empty user root: process 0's, and that of a process without an
+ * image, a vfork child that has handed it back or one exiting.
+ */
+static u_int nullroot[NTE] __attribute__((aligned(16)));
+
+/* A user root is one table, with the upper limit at its last entry (9.7.1). */
+#define UROOT(up)       ((u_int *) (up)->u_crp[1])
+
+static void
+setroot(struct user *up, u_int *root)
+{
+    up->u_crp[0] = RP_LIMIT(NTE - 1) | DT_TABLE4;
+    up->u_crp[1] = (u_int) root;
+}
+
+/*
+ * The pages of an image: data from USER_DATA_START, stack below
+ * USER_DATA_END.  An unmapped page at least keeps them apart, so that a
+ * stack running into the data faults instead of overwriting it.
+ */
+#define DEND(dsize)     ((USER_DATA_START + (dsize) + PGOFSET) & ~PGOFSET)
+#define SBOT(ssize)     ((USER_DATA_END - (ssize)) & ~PGOFSET)
+#define APART(dend, sbot) ((dend) + NBPG <= (sbot))
 
 /*
  * The u page mapped at UADDR and its descriptor in the supervisor
@@ -93,16 +124,13 @@ rootptr(struct mmu_rootptr *rp, u_int *root)
 void
 vm_bootstrap()
 {
-    u_int va;
-
     pte_seed(&boottables[0][0], NBOOTTABLES);
     map(sroot, UADDR, (u_int) u_pa, 0);
     upte = pte_find(sroot, UADDR);
     curupa = (u_int) u_pa;
-    for (va = USER_DATA_START; va < USER_DATA_END; va += NBPG)
-        map(uroot, va, va, 0);
     rootptr(&srp, sroot);
-    rootptr(&crp, uroot);
+    crp.rp_limit = RP_LIMIT(NTE - 1) | DT_TABLE4;
+    crp.rp_addr = (u_int) nullroot;
 
     mmu_settt0(TT0_KERNEL);
     mmu_settt1(TT1_IO);
@@ -111,17 +139,14 @@ vm_bootstrap()
     mmu_settc(TC_KERNEL);
 }
 
-/*
- * Add a RAM block to the page pool, but for the kernel region and the
- * user window, which the window model still uses (D102).
- */
+/* Add a RAM block to the page pool, but for the kernel region. */
 static void
 pooladd(u_int start, u_int end)
 {
     if (start < KERNEL_DATA_START)
         vm_page_add(start, end < KERNEL_DATA_START ? end : KERNEL_DATA_START);
-    if (end > USER_DATA_END)
-        vm_page_add(start > USER_DATA_END ? start : USER_DATA_END, end);
+    if (end > KERNEL_DATA_END)
+        vm_page_add(start > KERNEL_DATA_END ? start : KERNEL_DATA_END, end);
 }
 
 /*
@@ -159,71 +184,388 @@ vm_startup()
         mmu_gettc(), TT0_KERNEL, TT1_IO, NBPG, UADDR);
     printf("pmmu: page pool %u kbytes\n", vm_page_nfree * (NBPG >> 10));
 
-    /* Process 0's user root: the boot's; its u stays at u_pa. */
+    /* Process 0 has the empty root; its u stays at u_pa. */
     proc[0].p_flag |= SUCORE;
-    u.u_crp[0] = crp.rp_limit;
-    u.u_crp[1] = crp.rp_addr;
+    setroot(&u, nullroot);
 }
 
+/*
+ * Load the running process's root again after a change to its mappings
+ * or to the memory behind them.  Loading CRP flushes the ATC (9.7.1),
+ * which also holds entries for invalid pages (9.6.2); the logical caches
+ * may hold lines of what was there before, or miss what the kernel wrote
+ * at the pages' physical addresses.
+ */
+static void
+newmap()
+{
+    mmu_setcrp((struct mmu_rootptr *) u.u_crp);
+    icache_clear();
+    dcache_clear();
+}
+
+/* Unmap the pages from va to end under root and free them. */
+static void
+unmap(u_int *root, u_int va, u_int end)
+{
+    u_int pa;
+
+    for (; va < end; va += NBPG) {
+        pa = pte_remove(root, va);
+        if (pa != 0)
+            vm_page_free(pa);
+    }
+}
+
+/*
+ * Map zeroed pages from va to end under root, where none are mapped: 0,
+ * or ENOMEM with nothing mapped.
+ */
+static int
+mapzero(u_int *root, u_int va, u_int end)
+{
+    u_int start = va, pa;
+
+    for (; va < end; va += NBPG) {
+        pa = vm_page_alloc();
+        if (pa == 0)
+            goto fail;
+        if (pte_enter(root, va, pa, 0) != 0) {
+            vm_page_free(pa);
+            goto fail;
+        }
+        bzero((caddr_t) pa, NBPG);
+    }
+    return 0;
+fail:
+    unmap(root, start, va);
+    return ENOMEM;
+}
+
+/* Zero the mapped bytes from va to end under root, at their physical addresses. */
+static void
+zerouser(u_int *root, u_int va, u_int end)
+{
+    u_int *d, n;
+
+    while (va < end) {
+        n = ((va + NBPG) & ~PGOFSET) - va;
+        if (n > end - va)
+            n = end - va;
+        d = pte_find(root, va);
+        if (d != 0 && (*d & DT_MASK) == DT_PAGE)
+            bzero((caddr_t) ((*d & PG_FRAME) + (va & PGOFSET)), n);
+        va += n;
+    }
+}
+
+/* Free a user root, its tables and the pages they map. */
 static void
 spacefree(u_int *root)
 {
+    u_int *b, *c;
+    int i, j, k;
+
+    if (root == nullroot)
+        return;
+    for (i = 0; i < NTE; i++) {
+        if ((root[i] & DT_MASK) != DT_TABLE4)
+            continue;
+        b = (u_int *) (root[i] & TBL_ADDR);
+        for (j = 0; j < NTE; j++) {
+            if ((b[j] & DT_MASK) != DT_TABLE4)
+                continue;
+            c = (u_int *) (b[j] & TBL_ADDR);
+            for (k = 0; k < NTE; k++)
+                if ((c[k] & DT_MASK) == DT_PAGE)
+                    vm_page_free(c[k] & PG_FRAME);
+        }
+    }
     pte_destroy(root, NTE);
     pte_free(root);
 }
 
 /*
- * A user root for the u area up, mapping the window one to one as the
- * boot's does (D102, D104): 0, or ENOMEM.  The root is one table, with
- * the root pointer's upper limit at its last entry (9.7.1).
+ * A new user root mapping a copy of each page under src: the root, or 0
+ * if memory ran out.  The user's writes went through to memory but may
+ * be missing from the kernel's lines for the pages' physical addresses.
  */
-static int
-spacenew(struct user *up)
+static u_int *
+spacecopy(u_int *src)
 {
-    u_int *root, va;
+    u_int *root, *b, *c, va, pa;
+    int i, j, k;
 
     root = pte_alloc();
     if (root == 0)
-        return ENOMEM;
-    for (va = USER_DATA_START; va < USER_DATA_END; va += NBPG)
-        if (pte_enter(root, va, va, 0) != 0) {
-            spacefree(root);
-            return ENOMEM;
+        return 0;
+    dcache_clear();
+    for (i = 0; i < NTE; i++) {
+        if ((src[i] & DT_MASK) != DT_TABLE4)
+            continue;
+        b = (u_int *) (src[i] & TBL_ADDR);
+        for (j = 0; j < NTE; j++) {
+            if ((b[j] & DT_MASK) != DT_TABLE4)
+                continue;
+            c = (u_int *) (b[j] & TBL_ADDR);
+            for (k = 0; k < NTE; k++) {
+                if ((c[k] & DT_MASK) != DT_PAGE)
+                    continue;
+                va = (i << (32 - TIA)) | (j << (PGSHIFT + TIC)) | (k << PGSHIFT);
+                pa = vm_page_alloc();
+                if (pa == 0)
+                    goto fail;
+                if (pte_enter(root, va, pa, c[k] & (PG_WP | PG_CI)) != 0) {
+                    vm_page_free(pa);
+                    goto fail;
+                }
+                bcopy((caddr_t) (c[k] & PG_FRAME), (caddr_t) pa, NBPG);
+            }
         }
-    up->u_crp[0] = RP_LIMIT(NTE - 1) | DT_TABLE4;
-    up->u_crp[1] = (u_int) root;
+    }
+    return root;
+fail:
+    spacefree(root);
     return 0;
 }
 
 /*
- * Called from vm_fork() with u.u_procp the child and the FPU state saved
- * in u.  Until growth can swap a process out (D101), a fork that finds
- * no page panics.
+ * The new image gets a root of its own, with zeroed pages for its data
+ * and bss and for its stack (exec makes no heap), before the old one is let go: running
+ * out of memory fails the exec with the old image intact.  A vfork child
+ * hands the parent's image back first.
  */
-size_t
-vm_ufork(struct proc *child)
+int
+vm_exec(struct exec_params *epp)
 {
-    u_int pa;
+    struct proc *p = u.u_procp;
+    u_int dsize = epp->data.len + epp->bss.len;
+    u_int *root, *old;
 
-    pa = vm_page_alloc();
-    if (pa == 0)
-        panic("fork: no page for u");
-    bcopy((caddr_t) &u, (caddr_t) pa, USIZE);
-    if (spacenew((struct user *) pa) != 0)
-        panic("fork: no page for tables");
-    child->p_flag |= SUCORE;
-    return pa;
+    if (!APART(DEND(dsize), SBOT(epp->stack.len)))
+        return ENOMEM;
+    root = pte_alloc();
+    if (root == 0)
+        return ENOMEM;
+    if (mapzero(root, USER_DATA_START, DEND(dsize)) != 0 ||
+        mapzero(root, SBOT(epp->stack.len), USER_DATA_END) != 0) {
+        spacefree(root);
+        return ENOMEM;
+    }
+    if (p->p_flag & SVFORK)
+        endvfork();
+    old = UROOT(&u);
+    setroot(&u, root);
+    newmap();
+    spacefree(old);
+
+    p->p_dsize = dsize;
+    p->p_daddr = (size_t) epp->data.vaddr;
+    p->p_ssize = epp->stack.len;
+    p->p_saddr = (size_t) epp->stack.vaddr;
+    return 0;
 }
 
 /*
- * The zombie ran last on its u page and will not run again.  Process 0,
- * on the boot's tables, is never reaped.
+ * Map the data pages up to dsize and the stack pages down to ssize; the
+ * stack never shrinks.  Called for brk, and with the same data size for
+ * the stack at each system call and interrupt from user mode (growstack
+ * in trap.c), so an unchanged image costs no reload.
+ */
+int
+vm_resize(u_int dsize, u_int ssize)
+{
+    struct proc *p = u.u_procp;
+    u_int *root = UROOT(&u);
+    u_int odend, osbot, dend, sbot;
+    int changed = 0;
+
+    if (ssize < p->p_ssize)
+        ssize = p->p_ssize;
+    if (u.u_tsize + dsize + ssize > MAXMEM)
+        return ENOMEM;
+    odend = DEND(u.u_dsize);
+    osbot = SBOT(p->p_ssize);
+    dend = DEND(dsize);
+    sbot = SBOT(ssize);
+    if (!APART(dend, sbot))
+        return ENOMEM;
+
+    if (dend > odend) {
+        if (mapzero(root, odend, dend) != 0)
+            return ENOMEM;
+        changed = 1;
+    }
+    if (sbot < osbot) {
+        if (mapzero(root, sbot, osbot) != 0) {
+            if (dend > odend)
+                unmap(root, odend, dend);
+            return ENOMEM;
+        }
+        changed = 1;
+    }
+    if (dsize > u.u_dsize) {
+        /* What was dropped from the last page by a smaller brk. */
+        u_int from = USER_DATA_START + u.u_dsize;
+        u_int to = USER_DATA_START + dsize;
+
+        if (to > odend)
+            to = odend;
+        if (from < to) {
+            zerouser(root, from, to);
+            changed = 1;
+        }
+    } else if (dend < odend) {
+        unmap(root, dend, odend);
+        changed = 1;
+    }
+    if (changed)
+        newmap();
+
+    p->p_dsize = u.u_dsize = dsize;
+    p->p_ssize = u.u_ssize = ssize;
+    p->p_saddr = USER_DATA_END - ssize;
+    return 0;
+}
+
+/*
+ * Before newproc() commits to the child: its u page and its root, a
+ * copy of the parent's image or, for vfork, the parent's root itself.
+ * 0, or ENOMEM with nothing taken.
+ */
+int
+vm_forkprep(struct proc *child, int isvfork)
+{
+    u_int pa, *root;
+
+    pa = vm_page_alloc();
+    if (pa == 0)
+        return ENOMEM;
+    root = isvfork ? UROOT(&u) : spacecopy(UROOT(&u));
+    if (root == 0) {
+        vm_page_free(pa);
+        return ENOMEM;
+    }
+    setroot((struct user *) pa, root);
+    child->p_addr = pa;
+    return 0;
+}
+
+/*
+ * The child's u is a copy of the parent's, but for the root vm_forkprep()
+ * gave it; it resumes from u_ssave, which newproc() has just set.
+ */
+void
+vm_fork(struct proc *parent, struct proc *child, int isvfork)
+{
+    struct user *up = (struct user *) child->p_addr;
+    u_int crp0 = up->u_crp[0], crp1 = up->u_crp[1];
+
+    child->p_dsize = parent->p_dsize;
+    child->p_ssize = parent->p_ssize;
+    child->p_daddr = parent->p_daddr;
+    child->p_saddr = parent->p_saddr;
+
+    savefpu();
+    bcopy((caddr_t) &u, (caddr_t) up, USIZE);
+    up->u_crp[0] = crp0;
+    up->u_crp[1] = crp1;
+    up->u_procp = child;
+
+    child->p_flag |= SUCORE | SSWAP;
+    child->p_stat = SRUN;
+    setrq(child);
+
+    if (isvfork) {
+        parent->p_dsize = 0;
+        parent->p_ssize = 0;
+    }
+}
+
+/*
+ * The vfork child is done with the image, which the parent's root has
+ * mapped all along: the parent takes back the sizes, the child is left
+ * with the empty root.  The child sleeps in endvfork(), so its u is at
+ * its page.
+ */
+void
+vm_vforkreturn(struct proc *parent, struct proc *child)
+{
+    u.u_dsize = parent->p_dsize = child->p_dsize;
+    parent->p_daddr = child->p_daddr;
+    child->p_dsize = 0;
+    u.u_ssize = parent->p_ssize = child->p_ssize;
+    parent->p_saddr = child->p_saddr;
+    child->p_ssize = 0;
+    setroot((struct user *) child->p_addr, nullroot);
+}
+
+/* Process 1, forked from process 0 with an empty root. */
+void
+vm_init1(struct proc *p, u_int size)
+{
+    u_int *root = UROOT(&u);
+
+    if (mapzero(root, USER_DATA_START, DEND(size)) != 0 ||
+        mapzero(root, SBOT(1024), USER_DATA_END) != 0)
+        panic("init: no memory");
+    newmap();
+    p->p_dsize = u.u_dsize = size;
+    p->p_daddr = USER_DATA_START;
+    p->p_ssize = u.u_ssize = 1024;  /* one kbyte of stack */
+    p->p_saddr = USER_DATA_END - 1024;
+}
+
+/* Exit: the image goes, the u page stays until the zombie is reaped. */
+void
+vm_exit(struct proc *p)
+{
+    u_int *old = UROOT(&u);
+
+    setroot(&u, nullroot);
+    newmap();
+    spacefree(old);
+    p->p_dsize = u.u_dsize = 0;
+    p->p_ssize = u.u_ssize = 0;
+}
+
+/*
+ * A user bus error: 0 if a page was mapped and the faulting cycle can be
+ * run again, else the signal to post.  A data access to an invalid page
+ * between the data and the stack grows the stack down to it (R8).
+ */
+int
+vm_fault(struct trapframe *tf)
+{
+    struct busfault bf;
+    u_int ssize;
+
+    if (!busfault(tf, &bf))
+        return SIGBUS;
+    switch (mmu_faultkind(&bf)) {
+    case MF_INVALID:
+        break;
+    case MF_PROTECT:
+        return SIGSEGV;
+    default:
+        return SIGBUS;
+    }
+    if ((bf.bf_flags & BF_INSN) || bf.bf_addr < DEND(u.u_dsize) ||
+        bf.bf_addr >= SBOT(u.u_procp->p_ssize))
+        return SIGSEGV;
+    ssize = USER_DATA_END - (bf.bf_addr & ~PGOFSET);
+    return vm_resize(u.u_dsize, ssize) == 0 ? 0 : SIGSEGV;
+}
+
+/*
+ * The zombie ran last on its u page and will not run again; vm_exit()
+ * has freed its image.  Process 0 is never reaped.
  */
 void
 vm_reap(struct proc *p)
 {
     struct user *up = (struct user *) p->p_addr;
 
-    spacefree((u_int *) up->u_crp[1]);
+    spacefree(UROOT(up));
     vm_page_free(p->p_addr);
 }

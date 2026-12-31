@@ -9,6 +9,7 @@
 #include <sys/vm.h>
 #include <sys/kernel.h>
 #include <sys/systm.h>
+#include <sys/vmmodel.h>
 #include <machine/debug.h>
 
 #define MINFINITY   -32767      /* minus infinity */
@@ -107,6 +108,13 @@ sched()
 
         //SETVAL(swapped_out->p_pid);
 
+#ifndef VM_ONECORE
+        /*
+         * Several images in core: nothing is swapped out yet, so
+         * nothing can be waiting here (D106).
+         */
+        panic ("sched: image swapped out");
+#endif
         /*
          * Look around for somebody to swap out.
          * There may be only one non-system loaded process.

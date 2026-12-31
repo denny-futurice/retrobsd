@@ -29,6 +29,16 @@
 #define vm_reap(p)              ((void) 0)
 
 /*
+ * One image in core, swapped whole (sched in vm_sched.c); fork copies it
+ * by swapping it out, so nothing is needed before, and nothing is freed
+ * at exit.  A bus error is not restarted (D26).
+ */
+#define VM_ONECORE              1
+#define vm_forkprep(c, v)       0
+#define vm_exit(p)              ((void) 0)
+#define vm_fault(tf)            SIGBUS
+
+/*
  * User access after machdep.c has checked the range: the window is
  * plain memory to the kernel, so nothing can fault.
  */

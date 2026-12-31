@@ -199,6 +199,8 @@ void exec_alloc_freeall(struct exec_params *epp)
  */
 int exec_estab(struct exec_params *epp)
 {
+    int error;
+
     DEBUG("text =  %#x..%#x, len=%d\n", epp->text.vaddr, epp->text.vaddr+epp->text.len, epp->text.len);
     DEBUG("data =  %#x..%#x, len=%d\n", epp->data.vaddr, epp->data.vaddr+epp->data.len, epp->data.len);
     DEBUG("bss =   %#x..%#x, len=%d\n", epp->bss.vaddr, epp->bss.vaddr+epp->bss.len, epp->bss.len);
@@ -235,9 +237,9 @@ int exec_estab(struct exec_params *epp)
      * Allocate core at this point, committed to the new image.
      */
     u.u_prof.pr_scale = 0;
-    if (u.u_procp->p_flag & SVFORK)
-        endvfork();
-    vm_exec(epp);
+    error = vm_exec(epp);
+    if (error)
+        return error;
 
     DEBUG("core allocation: \n");
     DEBUG("daddr =%#x..%#x\n", u.u_procp->p_daddr, u.u_procp->p_daddr + u.u_procp->p_dsize);

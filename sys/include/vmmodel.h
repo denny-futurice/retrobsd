@@ -45,11 +45,12 @@ struct proc;
 struct exec_params;
 
 /*
- * Exec has checked the new image's layout and is committed to it: make
- * the data and stack of the current process that size and zero the bss,
- * heap and stack.
+ * Exec has checked the new image's layout: make the data and stack of
+ * the current process that size and zero the bss, heap and stack.  A
+ * vfork child hands the parent's image back here (endvfork()).  Returns
+ * 0, or ENOMEM with the old image intact.
  */
-void vm_exec (struct exec_params *epp);
+int vm_exec (struct exec_params *epp);
 
 /*
  * Set the current process's data size and grow its stack to at least
@@ -62,9 +63,28 @@ int vm_resize (u_int dsize, u_int ssize);
  * Give the child of fork a copy of the parent's image, called from the
  * parent.  For vfork the child takes the image itself, and the parent
  * gets it back with vm_vforkreturn() when the child execs or exits.
+ * vm_forkprep() takes what the child needs before newproc() commits to
+ * it: 0, or ENOMEM.
  */
+#ifndef vm_forkprep
+int vm_forkprep (struct proc *child, int isvfork);
+#endif
 void vm_fork (struct proc *parent, struct proc *child, int isvfork);
 void vm_vforkreturn (struct proc *parent, struct proc *child);
+
+/* Exit: let the current process's image go. */
+#ifndef vm_exit
+void vm_exit (struct proc *p);
+#endif
+
+/*
+ * A bus error in user mode, with the full frame: 0 if the faulting
+ * cycle can be run again (rte), else the signal to post.
+ */
+#ifndef vm_fault
+struct trapframe;
+int vm_fault (struct trapframe *tf);
+#endif
 
 /*
  * Make process 1's first image: size bytes of data for icode and a small

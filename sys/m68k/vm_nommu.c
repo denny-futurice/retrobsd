@@ -1,9 +1,7 @@
 /*
  * The no-MMU memory model (D66, D68): the address space operations of
  * <sys/vmmodel.h> over the one fixed user window.  The code is what
- * exec, brk, fork and main() did inline before M8.  The PMMU model uses
- * them too until it has its own (D102), over a user root that maps the
- * window one to one.
+ * exec, brk, fork and main() did inline before M8.
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -12,11 +10,13 @@
 #include <sys/exec.h>
 #include <sys/vmmodel.h>
 
-void
+int
 vm_exec(struct exec_params *epp)
 {
     struct proc *p = u.u_procp;
 
+    if (p->p_flag & SVFORK)
+        endvfork();
     p->p_dsize = epp->data.len + epp->bss.len;
     p->p_daddr = (size_t) epp->data.vaddr;
     p->p_ssize = epp->stack.len;
@@ -27,6 +27,7 @@ vm_exec(struct exec_params *epp)
     if (epp->heap.len > 0)
         bzero((void *) epp->heap.vaddr, epp->heap.len);
     bzero((void *) epp->stack.vaddr, epp->stack.len);
+    return 0;
 }
 
 /*
@@ -79,11 +80,7 @@ vm_fork(struct proc *parent, struct proc *child, int isvfork)
      */
     savefpu();
     parent->p_stat = SIDL;
-#ifdef VM_URESIDENT
-    child->p_addr = vm_ufork(child);
-#else
     child->p_addr = parent->p_addr;
-#endif
     child->p_stat = SRUN;
     swapout(child, X_DONTFREE, X_OLDSIZE, X_OLDSIZE);
     child->p_flag |= SSWAP;

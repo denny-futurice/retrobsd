@@ -3,13 +3,12 @@
  * and user roots, each process in its own pages.  Included only from
  * <sys/vmmodel.h>.
  *
- * So far (M12, D102, D104) the kernel runs with translation on: TT0 over
- * its fast RAM block, TT1 over the board's I/O block, both for supervisor
- * accesses only.  Each process has a u page and a user root of its own,
- * which stay in core while its image is swapped out; the switch maps the
- * u page at UADDR and loads the root (locore.S).  The user roots still
- * map the no-MMU model's window one to one, and the image operations are
- * still the window's, vm_nommu.c and vm_swap.c: one image in core.
+ * The kernel runs with translation on (M12, D102): TT0 over its fast RAM
+ * block, TT1 over the board's I/O block, both for supervisor accesses
+ * only.  Each process has a u page and a user root of its own (D104);
+ * the switch maps the u page at UADDR and loads the root (locore.S).
+ * The root maps the image's own pages at the window's addresses, and
+ * several images are in core at once (D106).
  */
 #ifndef _MACHINE_PMAP_H_
 #define _MACHINE_PMAP_H_
@@ -61,13 +60,7 @@ extern u_int curupa;
 #define vm_uarea(p)             ((p)->p_addr == curupa ? &u : \
                                  (struct user *) (p)->p_addr)
 
-/*
- * Fork: a u page for the child holding a copy of u, with a user root of
- * its own; its physical address.  Marks the child SUCORE.
- */
-size_t  vm_ufork (struct proc *child);
-
-/* Free a reaped zombie's u page and its tables. */
+/* Free a reaped zombie's u page and its root. */
 void    vm_reap (struct proc *p);
 
 /*
@@ -83,7 +76,12 @@ int     vm_fubyte (caddr_t addr);
 int     vm_subyte (caddr_t addr, int byte);
 int     vm_suword (caddr_t addr, int word);
 
-/* Raw I/O, as in the no-MMU model: the window is mapped one to one. */
+/*
+ * Raw I/O: the drivers take kernel addresses, so physio() copies through
+ * a buffer of its own until user pages can be wired for the transfer
+ * (D106).  The user buffer only has to lie in the window.
+ */
+#define VM_PHYSBOUNCE           1
 #define vslock(base, len)       (baduarange(base, len) ? EFAULT : 0)
 #define vsunlock(base, len)     ((void) 0)
 

@@ -93,8 +93,14 @@ smount()
         error = ENOTDIR;
         goto    cmnout;
     }
-    copystr (uap->freg, mnton, sizeof (mnton) - 1, &lenon);
-    copystr (uap->fspec, mntfrom, sizeof (mntfrom) - 1, &lenfrom);
+    /* The names are in user space; a long one is cut short (ENOENT). */
+    error = copyinstr (uap->freg, mnton, sizeof (mnton) - 1, &lenon);
+    if (error == 0 || error == ENOENT)
+        error = copyinstr (uap->fspec, mntfrom, sizeof (mntfrom) - 1, &lenfrom);
+    if (error == ENOENT)
+        error = 0;
+    if (error)
+        goto cmnout;
 
     if (uap->flags & MNT_UPDATE) {
         fs = ip->i_fs;

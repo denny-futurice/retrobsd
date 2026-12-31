@@ -20,7 +20,8 @@ struct forkstat forkstat;
 
 /*
  * Create a new process -- the internal version of system call fork.
- * It returns 1 in the new process, 0 in the old.
+ * It returns 1 in the new process, 0 in the old, and -1 in the old if
+ * the memory model could not have what the child needs (vm_forkprep).
  */
 int
 newproc (int isvfork)
@@ -73,6 +74,8 @@ again:
     child = freeproc;
     if (child == NULL)
         panic("no procs");
+    if (vm_forkprep(child, isvfork) != 0)
+        return -1;
 
     freeproc = child->p_nxt;            /* off freeproc */
 
@@ -196,7 +199,12 @@ fork1 (int isvfork)
         return;
     }
     p1 = u.u_procp;
-    if (newproc (isvfork)) {
+    a = newproc (isvfork);
+    if (a < 0) {
+        u.u_error = ENOMEM;
+        return;
+    }
+    if (a) {
         /* Child */
         u.u_rval = 0;
         u.u_start = time.tv_sec;

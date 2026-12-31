@@ -367,6 +367,19 @@ trap(struct trapframe *tf)
     u.u_code = vec;
     switch (vec) {
     case T_BUSERR:
+        /*
+         * A page fault the memory model resolves is run again from the
+         * whole frame (D106).  Signals wait for the next trap: sendsig
+         * would trim the frame and lose the faulted cycle.
+         */
+        psig = vm_fault(tf);
+        if (psig == 0)
+            return;
+        u.u_code = faultaddr(tf);
+        printf("*** 0x%08x: %s: %s, address 0x%08x\n",
+            tf->tf_pc, u.u_comm, trapname(vec), u.u_code);
+        trimframe(tf);
+        break;
     case T_ADDRERR:
         u.u_code = faultaddr(tf);
         printf("*** 0x%08x: %s: %s, address 0x%08x\n",

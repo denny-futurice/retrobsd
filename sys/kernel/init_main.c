@@ -190,7 +190,10 @@ main()
     /*
      * Make init process.
      */
-    if (newproc (0) == 0) {
+    i = newproc (0);
+    if (i < 0)
+        panic ("init: no memory");
+    if (i == 0) {
         /* Parent process with pid 0: swapper.
          * No return from sched. */
         sched();

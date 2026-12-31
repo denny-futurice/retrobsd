@@ -79,6 +79,7 @@ exit (int rv)
 
     if (p->p_flag & SVFORK)
         endvfork();
+    vm_exit(p);
 
     if (p->p_pid == 1)
         panic("init died");

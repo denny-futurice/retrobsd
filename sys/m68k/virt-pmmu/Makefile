@@ -74,8 +74,8 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	ufs_subr.o ufs_syscalls.o ufs_syscalls2.o vfs_vnops.o vm_sched.o \
 	vm_swap.o vm_swp.o clock_subr.o cons.o devsw.o disklabel.o \
 	machdep.o mem.o signal.o swap.o sysctl.o locore.o trap.o \
-	vm_nommu.o copy030.o mmu030.o pmap.o pte030.o vm_page.o board.o \
-	clock.o gftty.o vd.o 
+	copy030.o mmu030.o pmap.o pte030.o vm_page.o board.o clock.o \
+	gftty.o vd.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -100,10 +100,9 @@ CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/vm_swp.c $S/m68k/clock_subr.c $S/m68k/cons.c \
 	$S/m68k/devsw.c $S/m68k/disklabel.c $S/m68k/machdep.c \
 	$S/m68k/mem.c $S/m68k/signal.c $S/m68k/swap.c $S/m68k/sysctl.c \
-	$S/m68k/trap.c $S/m68k/vm_nommu.c $S/m68k/pmap.c \
-	$S/m68k/pte030.c $S/m68k/vm_page.c $S/m68k/virt/board.c \
-	$S/m68k/virt/clock.c $S/m68k/virt/gftty.c $S/m68k/virt/vd.c \
-	swapunix.c 
+	$S/m68k/trap.c $S/m68k/pmap.c $S/m68k/pte030.c $S/m68k/vm_page.c \
+	$S/m68k/virt/board.c $S/m68k/virt/clock.c $S/m68k/virt/gftty.c \
+	$S/m68k/virt/vd.c swapunix.c 
 
 # load lines for config "xxx" will be emitted as:
 # xxx: ${SYSTEM_OBJ} swapxxx.o ${SYSTEM_DEP}
@@ -375,9 +374,6 @@ locore.o: $S/m68k/locore.S ${SYSTEM_DEP}
 	${COMPILE_S}
 
 trap.o: $S/m68k/trap.c ${SYSTEM_DEP}
-	${COMPILE_C}
-
-vm_nommu.o: $S/m68k/vm_nommu.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 copy030.o: $S/m68k/copy030.S ${SYSTEM_DEP}
