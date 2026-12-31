@@ -174,6 +174,9 @@
 #        uae-pmmu     a PMMU translation fault: bus error, PTEST invalid
 #        uae-fpe      an enabled FPU exception: pre-instruction frame at the
 #                     next FPU instruction
+#        uae-fpuentry the handler of that exception runs from its first
+#                     instruction; SKIP with WinUAE's known bug, which starts
+#                     it at its second word (D98)
 #        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
 #        uae-fmterr   RTE of an unknown frame format: format error
 #        uae-serial   the harness alone: ROM start, serial result, ExitEmu
@@ -868,6 +871,10 @@ run_uae() {
     fi
     wait $uaepid
     result=$(head -1 "$serial" 2>/dev/null)
+    # A known WinUAE bug (uae-fpuentry, D98) is not a failure of ours.
+    case $result in
+    "$name known bug: "*) echo "SKIP $name: ${result#"$name "}"; return 0 ;;
+    esac
     check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
 }
 
@@ -1117,7 +1124,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fsave uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fpuentry uae-fsave uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000}; do
     run_test "$t" || status=1
 done
 exit $status
