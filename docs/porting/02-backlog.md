@@ -1112,6 +1112,16 @@ validated in M11: page faults arrive as bus error frames. QEMU's 68030 has
 no PMMU (D25): code it cannot run is tested there with hand-built frames
 where possible. The no-MMU build keeps passing `make check`.
 
+- [ ] Build a separate architecture plan before implementation starts
+      the architecture plan should go to: `docs/porting/07-virtual-memory.md`
+	  As a reference follow the layout of the graphics architecture document.
+	  The virtual memory architecture plan should contain:
+	  'Agreed requirements'
+	  'Impact on the inherited 2.11 kernel architecture'
+	  'Build type separation, No-MMU vs MMU builds'
+	  'Architecture diagram'
+	  'Open questions'
+	  'Pieces and where they live'
 - [ ] MMU primitives: `TC`, `CRP`, `SRP`, `TT0`/`TT1` loads, `pflush`
       (all, by function code, by address) and `ptestr` wrappers, and the
       68030 bus error frame decoding (formats A and B: data fault
