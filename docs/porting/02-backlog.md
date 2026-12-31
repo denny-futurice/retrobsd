@@ -317,7 +317,7 @@ renumbered after D24; D22 and D23 use the old numbers (old 4, 5, 6, 7, 8,
       `init` runs (M4)
 - [x] 10. 68030 caches off (D34): `_start` clears and disables both
       caches through `CACR`, whatever the bootloader left; enabling them
-      is an M11 task. Smoke test `cacr`: with every cache bit set before
+      is an M11 task (done, D99). Smoke test `cacr`: with every cache bit set before
       `_start` runs, the enable bits read 0 after boot and the clear bits
       were written
 - [x] 11. Remaining stubs: `sys/m68k/stubs.c` is empty and removed (D20);
@@ -1077,7 +1077,7 @@ console, clock and probing are per-board.
       FPU exception entry: WinUAE starts the handler at its second word
       (`winuae-fpu-exception-bug.md`, tracked by `uae-fpuentry`), so
       `faulttest fpe` waits for M18
-- [ ] 68030 cache management (D34), on WinUAE's A3000: enable the
+- [x] 68030 cache management (D34), on WinUAE's A3000: enable the
       instruction cache with burst fill and clear it after a process
       switch (`longjmp`), at the end of `exec_clear()` and after `ptrace`
       writes; decide on the data cache together with `CIIN` for device
@@ -1086,7 +1086,14 @@ console, clock and probing are per-board.
       for chip RAM and all I/O ranges (`CIIN`), so only SCSI DMA into
       fast RAM needs clears; an accelerator board may not do this. Keep
       the cache-inhibit set-up per-board, since other boards need it in
-      the MMU tables instead. The check on hardware is in M18 (D97)
+      the MMU tables instead. The check on hardware is in M18 (D97).
+      Done (D99): both caches on with burst fill and write allocate,
+      on every board; the instruction cache cleared in `longjmp`,
+      `exec_clear()` and `ptrace`, the data cache after SCSI DMA, virtio
+      and the Goldfish TTY; the A3000's TT1 inhibits caching of the low
+      16 MB. Tests `cacr`, `uae-cache` and `uae-ttci`; `boot-a3000` and
+      `fault-a3000` run with WinUAE's data cache. WinUAE ignores TT CI
+      (`winuae-ttci-bug.md`, tracked by `uae-ttci`)
 - [ ] Interrupt priority levels (D94): `spltty`, `splbio` and `splclock`
       are all IPL 7 (`machparam.h`), inherited from PIC32, so console
       drawing, SCSI completion and the clock mask one another. Give
@@ -1329,9 +1336,11 @@ after the matching WinUAE work, and what WinUAE cannot show is named.
       signal frames, after M11 has checked them on WinUAE: run
       `faulttest` (`smoke/faulttest.c`) with all its checks, including
       `fpe`, which WinUAE cannot run (D98)
-- [ ] Caches (D34): once M11 turns them on, SCSI DMA into fast RAM with
-      the data cache, Fat Gary's `CIIN` for chip RAM and I/O, and an
-      accelerator board if one is at hand (it may not inhibit caching)
+- [ ] Caches (D99): SCSI DMA into fast RAM with the data cache, Fat
+      Gary's `CIIN` and TT1's CI for chip RAM and I/O (WinUAE ignores TT
+      CI and caches chip RAM), burst fill, the screen console's blitter
+      and CPU reads of chip RAM, and an accelerator board if one is at
+      hand (it may not inhibit caching)
 - [ ] SCSI (D84): the WD33C93 and SDMAC on real drives, the 250 ms
       selection timeout and the 5 s step limit, ABORT and the SDMAC
       interrupt clearing (WinUAE emulates neither)

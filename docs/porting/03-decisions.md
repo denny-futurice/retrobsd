@@ -664,6 +664,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `exec_clear()` and after `ptrace` writes, and decide on the data cache
   together with `CIIN` and device input. Supersedes the "cache enable"
   item of the assessment (`01-assessment.md`, section 2).
+- **Superseded by D99:** M11 turns both caches on, with the clears listed
+  there.
 
 ## D35: Machine-dependent sysctl requests skip the root check
 - **Context:** `__sysctl()` in `sys/kernel/kern_sysctl.c` refuses any call
@@ -2922,3 +2924,82 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     them once into a file.
   - FPU exception entry through the kernel is checked only on hardware
     (M18), unless WinUAE is fixed first.
+
+## D99: 68030 caches on, with write allocate; TT1 inhibits the A3000's low 16 MB
+- **Context:** D34 kept both caches off until they could be tested on
+  WinUAE. Without an MMU, every process runs at the same addresses (D66),
+  and the kernel writes user memory in supervisor data space (FC 5):
+  `copyout`, swap-in, `exec` loading and signal frames. User programs read
+  it in user space (FC 1). The 68030 tags data cache lines with the
+  function code (MC68030UM 6.1.2), so a line a user read cached stays
+  stale after a supervisor write, unless write allocate (`WA`) is on:
+  then an aligned long write replaces the line and a shorter or
+  misaligned write invalidates it (6.1.2.1). The same holds for a user
+  write followed by a kernel read.
+- **Decision:**
+  - `startup.S` sets `CACR` to `0x3919`: both caches cleared and on,
+    with burst fill and write allocate. This holds for every board, virt
+    included; QEMU keeps the bits but emulates no cache (D25).
+  - The instruction cache is cleared (`CI`) where the kernel writes code
+    that may already be cached:
+    - in `longjmp` after the `u`/`u0` exchange, the process switch, after
+      which another image may sit in the user region;
+    - at the end of `exec_clear()`, after the new image is loaded;
+    - after `ptrace` writes (`PT_WRITE_I`/`PT_WRITE_D`).
+
+    The signal trampoline is in libc (`u_sigtramp`), so sending a signal
+    writes no code. User programs cannot clear the cache (`movec` is
+    privileged): a program that writes code and runs it goes stale, as
+    on any 68030 without an OS call for it.
+  - The data cache is cleared (`CD`) after a device writes memory the
+    CPU may have cached: the A3000 SCSI DMA read (`ahsc_dmastop`), and on
+    virt the virtio completion (`vdintr`) and the Goldfish TTY's
+    `READ_BUFFER`. Output needs nothing, since the data cache writes
+    through. The virt device registers have no `CIIN`, which is
+    acceptable only because QEMU emulates no cache.
+  - `machparam.h` has `icache_clear()` and `dcache_clear()`. They set the
+    clear bit with a read, or, write of `CACR`; the clear bits read as 0
+    on the 68030.
+  - The A3000 sets TT1 to `0x00008507` in `startup.S`: the low 16 MB, any
+    function code, cache-inhibited (MC68030UM 9.7.3; TT0/TT1 work with
+    translation off, also as the 68EC030's ACUs, D76). This covers chip
+    RAM, Zorro II, the CIAs, the custom chips and the SDMAC. Fat Gary's
+    `CIIN` does the same on the A3000, but a CPU card may not see it. TT1
+    is per-board set-up; boards with an MMU table can do it there (M12).
+- **Tests:**
+  - `cacr` (QEMU) checks the `CACR` value after boot and that both clear
+    bits were written.
+  - `uae-cache` (WinUAE, data cache emulated): a user read after a
+    supervisor write is stale without `WA` and fresh with it (long and
+    word writes), and the instruction cache is stale after a code write
+    until `CI`.
+  - `uae-ttci`: TT1 with CI must keep both caches out of its range.
+  - `boot-a3000` and `fault-a3000` run with both caches on, with
+    WinUAE's data cache emulation on in `uae/a3000-boot.uae`; both
+    pass.
+- **WinUAE findings** (source at `91fade1`):
+  - The data cache is emulated only with `cpu_data_cache=true` and
+    `cpu_compatible`. When the UAE boot ROM is in use (ExitEmu,
+    hardfiles), it also needs `uaeboard=full+indirect`. With that board,
+    uaelib's ExitEmu does not work from a bare ROM, so `run.sh` stops
+    WinUAE once `uae-cache` or `uae-ttci` has printed its result.
+  - The data cache shows no stale reads with `mmu_model` unset, so the
+    tests use `mmu_model=68030`.
+  - With an MMU model, chip RAM is data-cacheable in WinUAE (by design,
+    `memory.cpp` `set_memory_cacheable()`), unlike the A3000, where Fat
+    Gary asserts `CIIN`.
+  - WinUAE ignores the CI bit of TT0/TT1: both caches fill in the
+    matched range. That is a WinUAE bug, reported with a standalone
+    reproduction in `winuae-ttci-bug.md`. `uae-ttci` shows it as SKIP and
+    passes once WinUAE is fixed.
+  - So under WinUAE the A3000 kernel's chip RAM is data-cached. The
+    screen console reads chip RAM after blitter writes, but the boot
+    tests pass anyway.
+- **Consequences:**
+  - Real cache behaviour (Fat Gary's `CIIN`, TT1, burst fill, SCSI DMA
+    into fast RAM) is checked on hardware in M18 (D97).
+  - M12 (PMMU) keeps TT1 for the low 16 MB, or replaces it with CI in
+    the page descriptors. The 68030's caches hold logical addresses,
+    so with separate address spaces a switch to another space clears
+    both caches, in place of the swap-in clear.
+  - Supersedes D34.

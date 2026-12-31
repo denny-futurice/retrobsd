@@ -178,6 +178,11 @@
 #                     instruction; SKIP with WinUAE's known bug, which starts
 #                     it at its second word (D98)
 #        uae-fsave    FSAVE null and 68881 idle frames, FRESTORE
+#        uae-cache    with WinUAE's data cache: a user read after a supervisor
+#                     write is stale without write allocate and fresh with it,
+#                     the instruction cache is stale until cleared (D99)
+#        uae-ttci     TT1 with CI keeps both caches out of its range; SKIP with
+#                     WinUAE's known bug, which ignores that CI bit (D99)
 #        uae-fmterr   RTE of an unknown frame format: format error
 #        uae-serial   the harness alone: ROM start, serial result, ExitEmu
 #        uae-blit     the console's blitter primitives (amiblit.c) against
@@ -796,6 +801,8 @@ run_uae() {
     cfg=a1200 rtarea=0xf00000
     # The A3000's SCSI DMA moves the UAE boot ROM (WinUAE check_boot_rom).
     [ "$src" = buserr ] && cfg=a3000 rtarea=0xef0000
+    # uae-cache and uae-ttci: the A3000's fast RAM (D99).
+    case $src in cache|ttci) cfg=a3000 rtarea=0xef0000 ;; esac
     ucflags="-DRTAREA=$rtarea"
     [ -n "$UAE_DEBUG" ] && ucflags="$ucflags -DUAE_DEBUG"
     [ -n "$manual" ] && ucflags="$ucflags -DKBD_MANUAL"
@@ -829,6 +836,10 @@ run_uae() {
     sed -e "s|@ROM@|$out/$name.rom|" -e "s|@SERIAL@|$serial|" \
         "$here/uae/$cfg.uae" >"$out/$name.uae"
     [ "$src" = kbdreset ] && echo resetwarning=true >>"$out/$name.uae"
+    # WinUAE emulates the 68030 data cache only with the indirect UAE
+    # board when its boot ROM is in (main.cpp fixup_cpu), as for ExitEmu.
+    case $src in cache|ttci) printf '%s\n' cpu_data_cache=true \
+        uaeboard=full+indirect a3000mem_size=16 >>"$out/$name.uae" ;; esac
     limit="timeout -s INT -k 5 30"
     if [ -n "$UAE_DEBUG" ]; then
         printf 'debugging_features=gdbserver\ngdb_port=%s\n' $uae_port >>"$out/$name.uae"
@@ -878,9 +889,20 @@ run_uae() {
             grep -q "could not connect\|Connection refused" "$out/$name-gdb.log" || break
         done
     fi
+    # With the indirect UAE board, uaelib needs the board configured, which
+    # a ROM test does not do, so ExitEmu cannot work: stop WinUAE once the
+    # result line is out.
+    case $src in cache|ttci)
+        while kill -0 $uaepid 2>/dev/null; do
+            [ -s "$serial" ] && [ "$(wc -l <"$serial")" -ge 1 ] &&
+                { sleep 1; kill -INT $uaepid; break; }
+            sleep 1
+        done ;;
+    esac
     wait $uaepid
     result=$(head -1 "$serial" 2>/dev/null)
-    # A known WinUAE bug (uae-fpuentry, D98) is not a failure of ours.
+    # A known WinUAE bug (uae-fpuentry D98, uae-ttci D99) is not a failure
+    # of ours.
     case $result in
     "$name known bug: "*) echo "SKIP $name: ${result#"$name "}"; return 0 ;;
     esac
@@ -1185,7 +1207,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fpuentry uae-fsave uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

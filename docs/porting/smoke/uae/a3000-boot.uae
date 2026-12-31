@@ -26,6 +26,10 @@ cpu_compatible=true
 cpu_24bit_addressing=false
 cpu_cycle_exact=false
 cpu_threaded=false
+; The 68030 data cache (D99); WinUAE emulates it only with the indirect
+; UAE board.
+cpu_data_cache=true
+uaeboard=full+indirect
 nr_floppies=0
 hardfile2=rw,DH0:@HDF@,0,0,0,512,0,,uae0
 hardfile2=rw,DH1:@SCSI@,0,0,0,512,-128,,scsi1_a3000

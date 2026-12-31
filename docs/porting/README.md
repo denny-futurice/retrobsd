@@ -144,7 +144,7 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `hello` | toolchain, linker script and QEMU boot            | `hello m68030`  |
 | `fpu`   | hardware 68881/68882 floating point (D12)         | `fpu ok`        |
 | `startup` | kernel `startup.S`: BSS clear, stack, VBR       | `startup ok`    |
-| `cacr`    | `startup.S` clears and disables both caches (D34) | `cacr ok`     |
+| `cacr`    | `startup.S` clears both caches and turns them on with write allocate (D99) | `cacr ok`     |
 | `bootinfo` | `startup()` takes `physmem` from QEMU bootinfo | `bootinfo ok`   |
 | `kstring`  | `ffs`, string and memory routines              | `kstring ok`    |
 | `useraddr` | `baduaddr`/`badkaddr`, range checks without wraparound, `copyin`/`copyout`/`copyinstr` | `useraddr ok` |
@@ -309,6 +309,14 @@ on it through the WD33C93 driver (D84), and the test then checks the image with
 check is left out, because WinUAE starts the FPU exception handler at its second word
 ([winuae-fpu-exception-bug.md](winuae-fpu-exception-bug.md)); `uae-fpuentry` reports that bug
 as SKIP and passes once WinUAE is fixed.
+
+`uae-cache` runs with WinUAE's data cache emulation and checks the two ways a 68030 cache goes
+stale without an MMU (D99): a user read after a supervisor write, which write allocate keeps
+fresh, and code written after it was cached, until the instruction cache is cleared.
+`uae-ttci` checks that TT1 with CI, which the A3000 kernel sets over the low 16 MB, keeps both
+caches out of its range. WinUAE ignores that bit
+([winuae-ttci-bug.md](winuae-ttci-bug.md)), so it reports SKIP until WinUAE is fixed.
+`boot-a3000` and `fault-a3000` run with WinUAE's data cache on.
 
 ## Debugging the kernel with GDB
 
