@@ -1,7 +1,9 @@
 /*
  * The no-MMU memory model (D66, D68): the address space operations of
  * <sys/vmmodel.h> over the one fixed user window.  The code is what
- * exec, brk, fork and main() did inline before M8.
+ * exec, brk, fork and main() did inline before M8.  The PMMU model uses
+ * them too until it has its own (D102), over a user root that maps the
+ * window one to one.
  */
 #include <sys/param.h>
 #include <sys/systm.h>

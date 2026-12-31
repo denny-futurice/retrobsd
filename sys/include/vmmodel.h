@@ -7,7 +7,12 @@
 #ifndef _SYS_VMMODEL_H_
 #define _SYS_VMMODEL_H_
 
-#ifdef KERNEL
+/*
+ * The model header's constants are also read by the kernel's assembler
+ * (startup.S: VM_BOOTSTRAP) and its linker script (kernel.ld: UADDR, the
+ * address of u), which defines LDSCRIPT; the declarations are C only.
+ */
+#if defined(KERNEL) || defined(LDSCRIPT)
 
 /*
  * The model is a kconfig option (D68), the CPU the "cpu" line (D69).
@@ -32,6 +37,9 @@
 #elif defined(PMMU_68030)
 #include <machine/pmap.h>
 #endif
+#endif /* KERNEL || LDSCRIPT */
+
+#if defined(KERNEL) && !defined(__ASSEMBLER__) && !defined(LDSCRIPT)
 
 struct proc;
 struct exec_params;
@@ -65,6 +73,14 @@ void vm_vforkreturn (struct proc *parent, struct proc *child);
 void vm_init1 (struct proc *p, u_int size);
 
 /*
+ * The board has set physmem: fit the model to it and print its line,
+ * from kconfig() after the board's own.
+ */
+#ifndef vm_startup
+void vm_startup (void);
+#endif
+
+/*
  * Make a user buffer safe for a raw transfer by a driver, and release
  * it afterwards.  vslock() returns 0 or EFAULT.
  */
@@ -75,5 +91,5 @@ int vslock (caddr_t base, u_int len);
 void vsunlock (caddr_t base, u_int len);
 #endif
 
-#endif /* KERNEL */
+#endif /* KERNEL C */
 #endif /* _SYS_VMMODEL_H_ */

@@ -73,9 +73,9 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	tty.o tty_subr.o tty_tty.o ufs_alloc.o ufs_bio.o ufs_bmap.o \
 	ufs_dsort.o ufs_fio.o ufs_inode.o ufs_mount.o ufs_namei.o \
 	ufs_subr.o ufs_syscalls.o ufs_syscalls2.o vfs_vnops.o vm_sched.o \
-	vm_swp.o clock_subr.o cons.o devsw.o disklabel.o md.o machdep.o \
-	mem.o signal.o swap.o sysctl.o locore.o trap.o mmu030.o pmap.o \
-	board.o clock.o gftty.o vd.o 
+	vm_swap.o vm_swp.o clock_subr.o cons.o devsw.o disklabel.o md.o \
+	machdep.o mem.o signal.o swap.o sysctl.o locore.o trap.o \
+	vm_nommu.o mmu030.o pmap.o board.o clock.o gftty.o vd.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -96,10 +96,11 @@ CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/ufs_inode.c $S/kernel/ufs_mount.c \
 	$S/kernel/ufs_namei.c $S/kernel/ufs_subr.c \
 	$S/kernel/ufs_syscalls.c $S/kernel/ufs_syscalls2.c \
-	$S/kernel/vfs_vnops.c $S/kernel/vm_sched.c $S/kernel/vm_swp.c \
-	$S/m68k/clock_subr.c $S/m68k/cons.c $S/m68k/devsw.c \
-	$S/m68k/disklabel.c $S/m68k/md.c $S/m68k/machdep.c $S/m68k/mem.c \
-	$S/m68k/signal.c $S/m68k/swap.c $S/m68k/sysctl.c $S/m68k/trap.c \
+	$S/kernel/vfs_vnops.c $S/kernel/vm_sched.c $S/kernel/vm_swap.c \
+	$S/kernel/vm_swp.c $S/m68k/clock_subr.c $S/m68k/cons.c \
+	$S/m68k/devsw.c $S/m68k/disklabel.c $S/m68k/md.c \
+	$S/m68k/machdep.c $S/m68k/mem.c $S/m68k/signal.c $S/m68k/swap.c \
+	$S/m68k/sysctl.c $S/m68k/trap.c $S/m68k/vm_nommu.c \
 	$S/m68k/pmap.c $S/m68k/virt/board.c $S/m68k/virt/clock.c \
 	$S/m68k/virt/gftty.c $S/m68k/virt/vd.c swapunix.c 
 
@@ -336,6 +337,9 @@ vfs_vnops.o: $S/kernel/vfs_vnops.c ${SYSTEM_DEP}
 vm_sched.o: $S/kernel/vm_sched.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
+vm_swap.o: $S/kernel/vm_swap.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
 vm_swp.o: $S/kernel/vm_swp.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
@@ -373,6 +377,9 @@ locore.o: $S/m68k/locore.S ${SYSTEM_DEP}
 	${COMPILE_S}
 
 trap.o: $S/m68k/trap.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+vm_nommu.o: $S/m68k/vm_nommu.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 mmu030.o: $S/m68k/mmu030.S ${SYSTEM_DEP}

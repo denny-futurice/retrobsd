@@ -6,11 +6,14 @@
  * DMA is used for a buffer whose address and length are multiples of
  * four, which both SDMAC revisions move whole; anything else goes by
  * polled I/O.  A DMA read writes fast RAM behind the data cache, which
- * is cleared when it ends (D99).
+ * is cleared when it ends (D99).  The SDMAC takes physical addresses: a
+ * buffer in u, on the kernel stack, goes by polled I/O too, since the
+ * PMMU model maps u elsewhere (D102).
  */
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/buf.h>
+#include <sys/user.h>
 #include <sys/kconfig.h>
 #include <machine/a3000/a3000.h>
 #include <machine/a3000/ahsc.h>
@@ -26,6 +29,8 @@ static int
 ahsc_dmago(struct wdc_softc *sc, caddr_t addr, int len, int write)
 {
     if (((u_int) addr | len) & 3)
+        return 0;
+    if (addr >= (caddr_t) &u && addr < (caddr_t) &u + USIZE)
         return 0;
     SDMAC_W(SDMAC_CNTR) = CNTR_PDMD | CNTR_INTEN | (write ? CNTR_DDIR : 0);
     SDMAC_L(SDMAC_ACR) = (u_int) addr;

@@ -11,13 +11,20 @@
  *      + 0x400                 kernel text, rodata, data, bss
  *      ...                     free
  *      u0                      u area of process 0 / swap buffer (USIZE)
- *      u                       u area of the running process (USIZE)
- *      u_end                   kernel stack top = KERNEL_DATA_END
+ *      u_pa                    u area of the running process (USIZE)
+ *      u_pa_end                = KERNEL_DATA_END
+ *
+ * The memory model gives the address of u, UADDR: u_pa in the no-MMU
+ * model, a page the supervisor tables map to u_pa in the PMMU model
+ * (D101, D102).  The kernel stack top is u_end, the end of u; startup.S
+ * starts on u_pa_end, before any translation is on.
  *
  * QEMU places its bootinfo records just after the highest loaded address,
  * that is right after _end, so startup must read them before using that space.
  */
 #include <machine/machparam.h>
+#define LDSCRIPT
+#include <sys/vmmodel.h>
 
 OUTPUT_FORMAT("elf32-m68k")
 OUTPUT_ARCH(m68k)
@@ -26,9 +33,11 @@ ENTRY(_start)
 user_data_start = USER_DATA_START;      /* process 1 entry, startup.S */
 user_data_end   = USER_DATA_END;        /* its user stack top */
 
-u_end = KERNEL_DATA_END;
-u     = u_end - USIZE;
-u0    = u - USIZE;
+u_pa_end = KERNEL_DATA_END;
+u_pa     = u_pa_end - USIZE;
+u0       = u_pa - USIZE;
+u        = UADDR;
+u_end    = u + USIZE;
 
 PHDRS
 {

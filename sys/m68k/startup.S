@@ -5,6 +5,7 @@
  * there is no boot ROM.  The memory map is in sys/m68k/machparam.h and the
  * board's kernel.ld (D16, D73); kernel.ld defines the symbols used here.
  */
+#include <sys/vmmodel.h>
 
 /*
  * Exception vector table, at KERNEL_DATA_START (kernel.ld).  Vectors 0
@@ -15,7 +16,7 @@
         .section .vectors,"aw"
         .globl  vectors
 vectors:
-        .long   u_end                   /* 0: reset initial SSP */
+        .long   u_pa_end                /* 0: reset initial SSP */
         .long   _start                  /* 1: reset initial PC */
         .rept   46
         .long   trapentry               /* 2-47 */
@@ -59,7 +60,7 @@ _start:
         bra.s   0b
 1:      movem.l %d0-%d7/%a0-%a7, bootregs
 #endif
-        lea     u_end, %sp              /* kernel stack at the top of u */
+        lea     u_pa_end, %sp           /* kernel stack at the top of u */
 #ifdef A3000
         /*
          * PMMU translation off, whatever the loader left: TC on the
@@ -102,6 +103,14 @@ _start:
         clr.l   (%a0)+
         bra.s   1b
 2:
+#ifdef VM_BOOTSTRAP
+        /*
+         * The memory model turns translation on (D102); u is then at
+         * UADDR, mapped to the page the stack is in so far.
+         */
+        jsr     vm_bootstrap
+        lea     u_end, %sp
+#endif
         jsr     main
 
         /*

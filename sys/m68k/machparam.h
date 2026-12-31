@@ -105,6 +105,18 @@
 #define USER_DATA_END           (USER_DATA_START + USER_DATA_SIZE)
 
 /*
+ * The board's I/O block, the 16 MB that the PMMU model's TT1 maps for
+ * the kernel, cache inhibited (D99, D101).  The A3000's low 16 MB hold
+ * chip RAM, Zorro II, the CIAs, the custom chips and the ROM; virt's
+ * Goldfish and virtio devices are at 0xff000000.
+ */
+#if defined(A3000)
+#define IO_BLOCK_START          0x00000000
+#else
+#define IO_BLOCK_START          0xff000000
+#endif
+
+/*
  * MAXMEM is the most core a process may have: text, data, heap and stack
  * together (D46).  It is the whole user window.
  */

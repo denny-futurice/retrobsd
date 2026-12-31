@@ -69,7 +69,8 @@ sdcard.img:	$(FSUTIL) rootfs.manifest userfs.manifest
 # window, so the A3000 gets its own userland build, in a board tree under
 # build/a3000 (tools/boardtree.sh), and its own disk image, disk.img,
 # partitioned as sdcard.img with the whole tree on its root (D85), for a
-# SCSI disk.  The boot image is sys/m68k/a3000-nommu/kernel.img.
+# SCSI disk.  The boot images are sys/m68k/a3000-nommu/kernel.img and,
+# with the 68030 PMMU, sys/m68k/a3000-030/kernel.img (D102).
 A3000_TREE      = build/a3000
 A3000_FS_KBYTES = 8192
 
@@ -79,6 +80,7 @@ a3000: a3000-userland
 		$(FSUTIL) --repartition=fs=$(FS_MBYTES)M:swap=$(SWAP_MBYTES)M:fs=$(U_MBYTES)M $(A3000_TREE)/disk.img
 		$(FSUTIL) --new --partition=1 --manifest=rootfs.manifest $(A3000_TREE)/disk.img $(A3000_TREE)
 		$(MAKE) -C sys/m68k/a3000-nommu
+		$(MAKE) -C sys/m68k/a3000-030
 
 a3000-userland: tools
 		sh tools/boardtree.sh a3000 $(A3000_TREE)

@@ -26,6 +26,7 @@
 #include <sys/conf.h>
 #include <sys/kconfig.h>
 #include <sys/tty.h>
+#include <sys/vmmodel.h>
 #include <machine/board.h>
 
 int     hz = HZ;
@@ -125,6 +126,7 @@ void kconfig()
     struct conf_device *dev;
 
     board_identify();
+    vm_startup();
 
     /* Probe and initialize controllers first. */
     for (ctlr = conf_ctlr_init; ctlr->ctlr_driver; ctlr++) {
@@ -353,17 +355,28 @@ baduarange(caddr_t addr, u_int len)
 }
 
 /*
+ * The bytes from a kernel address to the end of its region, 0 if it is in
+ * none.  The kernel's regions are its RAM below the user region and u,
+ * which the PMMU model maps elsewhere (D102).
+ */
+static u_int
+kroom(caddr_t addr)
+{
+    if (addr >= (caddr_t) KERNEL_DATA_START &&
+        addr < (caddr_t) KERNEL_DATA_END)
+        return (caddr_t) KERNEL_DATA_END - addr;
+    if (addr >= (caddr_t) UADDR && addr < (caddr_t) UADDR + USIZE)
+        return (caddr_t) UADDR + USIZE - addr;
+    return 0;
+}
+
+/*
  * Return 0 if a kernel address is valid.
- * There is only one memory region allowed for kernel: RAM below the
- * user region.
  */
 int
 badkaddr(caddr_t addr)
 {
-    if (addr >= (caddr_t) KERNEL_DATA_START &&
-        addr < (caddr_t) KERNEL_DATA_END)
-        return 0;
-    return 1;
+    return kroom(addr) == 0;
 }
 
 /*
@@ -373,11 +386,12 @@ badkaddr(caddr_t addr)
 int
 badkrange(caddr_t addr, u_int len)
 {
+    u_int room;
+
     if (len == 0)
         return 0;
-    if (badkaddr(addr))
-        return 1;
-    return len > (u_int) ((caddr_t) KERNEL_DATA_END - addr);
+    room = kroom(addr);
+    return room == 0 || len > room;
 }
 
 /*
