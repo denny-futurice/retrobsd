@@ -9,7 +9,6 @@ PARAM += -DAHSC_ENABLED
 PARAM += -DSD_ENABLED
 PARAM += -DSD1_ENABLED
 PARAM += -DSDROOT_ENABLED
-PARAM += -DMD_ENABLED
 PARAM += -DLOG_ENABLED
 PARAM += -DCONS_MINOR=0
 PARAM += -DCONS_MAJOR=ITE_MAJOR
@@ -83,11 +82,11 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	ufs_namei.o ufs_subr.o ufs_syscalls.o ufs_syscalls2.o \
 	vfs_vnops.o vm_sched.o vm_swap.o vm_swp.o amiblit.o amifb.o \
 	amikbd.o chipmem.o clock_subr.o cons.o ite.o itekbd.o kmap_us.o \
-	planar.o font8x8.o spleen8x16.o devsw.o disklabel.o md.o \
-	machdep.o mem.o signal.o swap.o sysctl.o locore.o trap.o \
-	vm_nommu.o vterm_kern.o encoding.o keyboard.o parser.o pen.o \
-	state.o unicode.o vterm.o mmu030.o pmap.o scsi_subr.o sd.o \
-	wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
+	planar.o font8x8.o spleen8x16.o devsw.o disklabel.o machdep.o \
+	mem.o signal.o swap.o sysctl.o locore.o trap.o vm_nommu.o \
+	vterm_kern.o encoding.o keyboard.o parser.o pen.o state.o \
+	unicode.o vterm.o mmu030.o pmap.o pte030.o vm_page.o scsi_subr.o \
+	sd.o wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -115,14 +114,14 @@ CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/m68k/cons/itekbd.c $S/m68k/cons/kmap_us.c \
 	$S/m68k/cons/planar.c $S/m68k/cons/fonts/font8x8.c \
 	$S/m68k/cons/fonts/spleen8x16.c $S/m68k/devsw.c \
-	$S/m68k/disklabel.c $S/m68k/md.c $S/m68k/machdep.c $S/m68k/mem.c \
+	$S/m68k/disklabel.c $S/m68k/machdep.c $S/m68k/mem.c \
 	$S/m68k/signal.c $S/m68k/swap.c $S/m68k/sysctl.c $S/m68k/trap.c \
 	$S/m68k/vm_nommu.c $S/m68k/vterm/vterm_kern.c \
 	$S/m68k/vterm/src/encoding.c $S/m68k/vterm/src/keyboard.c \
 	$S/m68k/vterm/src/parser.c $S/m68k/vterm/src/pen.c \
 	$S/m68k/vterm/src/state.c $S/m68k/vterm/src/unicode.c \
-	$S/m68k/vterm/src/vterm.c $S/m68k/pmap.c \
-	$S/m68k/scsi/scsi_subr.c $S/m68k/scsi/sd.c \
+	$S/m68k/vterm/src/vterm.c $S/m68k/pmap.c $S/m68k/pte030.c \
+	$S/m68k/vm_page.c $S/m68k/scsi/scsi_subr.c $S/m68k/scsi/sd.c \
 	$S/m68k/scsi/wd33c93.c $S/m68k/a3000/board.c \
 	$S/m68k/a3000/clock.c $S/m68k/a3000/rtc.c $S/m68k/a3000/ser.c \
 	$S/m68k/a3000/ahsc.c swapunix.c 
@@ -411,9 +410,6 @@ devsw.o: $S/m68k/devsw.c ${SYSTEM_DEP}
 disklabel.o: $S/m68k/disklabel.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
-md.o: $S/m68k/md.c ${SYSTEM_DEP}
-	${COMPILE_C}
-
 machdep.o: $S/m68k/machdep.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
@@ -466,6 +462,12 @@ mmu030.o: $S/m68k/mmu030.S ${SYSTEM_DEP}
 	${COMPILE_S}
 
 pmap.o: $S/m68k/pmap.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+pte030.o: $S/m68k/pte030.c ${SYSTEM_DEP}
+	${COMPILE_C}
+
+vm_page.o: $S/m68k/vm_page.c ${SYSTEM_DEP}
 	${COMPILE_C}
 
 scsi_subr.o: $S/m68k/scsi/scsi_subr.c ${SYSTEM_DEP}

@@ -76,6 +76,20 @@ board_startup()
 #endif
 }
 
+/*
+ * The RAM from 0, sized by board_startup() from bootinfo's first memory
+ * chunk.
+ */
+int
+board_ramblocks(struct ramblock *rb, int n)
+{
+    if (n > 0) {
+        rb[0].rb_start = KERNEL_DATA_START;
+        rb[0].rb_size = physmem;
+    }
+    return 1;
+}
+
 void
 board_identify()
 {

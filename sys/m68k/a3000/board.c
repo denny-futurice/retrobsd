@@ -127,6 +127,20 @@ board_startup()
 #endif
 }
 
+/*
+ * The fast RAM the kernel runs from, sized by board_startup().  Other
+ * blocks come from loadbsd in M18 (D70).
+ */
+int
+board_ramblocks(struct ramblock *rb, int n)
+{
+    if (n > 0) {
+        rb[0].rb_start = KERNEL_DATA_START;
+        rb[0].rb_size = physmem;
+    }
+    return 1;
+}
+
 void
 board_identify()
 {

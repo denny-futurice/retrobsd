@@ -17,6 +17,16 @@ struct trapframe;
 void board_startup(void);
 
 /*
+ * The RAM the kernel may use, as blocks: the block it runs from first.
+ * At most n go into rb; returns how many there are (D103).
+ */
+struct ramblock {
+    u_int rb_start;
+    u_int rb_size;
+};
+int board_ramblocks(struct ramblock *rb, int n);
+
+/*
  * Print the CPU, FPU and memory line at configuration time.
  */
 void board_identify(void);
