@@ -1,0 +1,9 @@
+# Expected lines for fault-a3000.cmds (D98), each matched as a whole line.
+buserr read ok
+buserr write ok
+addrerr ok
+buserr default ok
+fpswitch ok
+fpsignal ok
+kmsg buserr 3
+kmsg addrerr 1

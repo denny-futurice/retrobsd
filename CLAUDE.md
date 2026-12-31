@@ -47,7 +47,10 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   WinUAE's TCP serial port (D78), including a write through the WD33C93 driver (D84), and logs
   in on the screen console with keys typed through the GDB stub (D92); it also
   needs `xdftool`, `python3` and the local A3000 Kickstart and template disk in `docs/roms` and
-  `docs/disks`.
+  `docs/disks`. `fault-a3000` boots the same way and runs `smoke/faulttest.c`'s user fault and
+  FPU checks at the root shell (D98), except `fpe`: WinUAE starts the FPU exception handler at
+  its second word (`docs/porting/winuae-fpu-exception-bug.md`); `uae-fpuentry` shows that as
+  SKIP until WinUAE is fixed.
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
   clangd parse for m68k against the tree's headers only (see docs/porting/README.md). Keep them in
   step with the build flags.

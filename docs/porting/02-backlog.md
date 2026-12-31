@@ -1066,14 +1066,17 @@ console, clock and probing are per-board.
         `itekbdmap`, `boot-a3000`. The other seven layouts were dropped
 
 ## M11: Hardware validation
-- [ ] Fault validation (D25): on WinUAE's A3000, recheck the code
+- [x] Fault validation (D25): on WinUAE's A3000, recheck the code
       written against the manuals (the hardware recheck is in M18,
       D97): bus and
       address error entry and frame trimming (format A/B), FPU exception
       entry, and `fsave`/`frestore` in the context switch and signal
       frame. QEMU's 68030 model emulates none of these. There is no PMMU
       code yet beyond turning translation off (M9); the PMMU code is
-      validated with M12
+      validated with M12. Done by the `fault-a3000` test (D98), except
+      FPU exception entry: WinUAE starts the handler at its second word
+      (`winuae-fpu-exception-bug.md`, tracked by `uae-fpuentry`), so
+      `faulttest fpe` waits for M18
 - [ ] 68030 cache management (D34), on WinUAE's A3000: enable the
       instruction cache with burst fill and clear it after a process
       switch (`longjmp`), at the end of `exec_clear()` and after `ptrace`
@@ -1323,7 +1326,9 @@ after the matching WinUAE work, and what WinUAE cannot show is named.
 - [ ] Faults (D25): bus errors from Fat Gary's timeout and address
       errors with their format A/B frames, FPU exceptions on the real
       68881/68882, and `fsave`/`frestore` in the context switch and
-      signal frames, after M11 has checked them on WinUAE
+      signal frames, after M11 has checked them on WinUAE: run
+      `faulttest` (`smoke/faulttest.c`) with all its checks, including
+      `fpe`, which WinUAE cannot run (D98)
 - [ ] Caches (D34): once M11 turns them on, SCSI DMA into fast RAM with
       the data cache, Fat Gary's `CIIN` for chip RAM and I/O, and an
       accelerator board if one is at hand (it may not inhibit caching)

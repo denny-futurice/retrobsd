@@ -303,7 +303,12 @@ commands check `dmesg`, and `@keys` lines type a root login and a command on the
 Amiga key codes through WinUAE's GDB stub (D92). A copy of
 `disk.img` is the SCSI disk at ID 1 and the root, `/dev/sd0a` (D85): the commands write a file
 on it through the WD33C93 driver (D84), and the test then checks the image with
-`fsutil --check` and compares that file on the host.
+`fsutil --check` and compares that file on the host. `fault-a3000` boots the same way with
+`faulttest` (`smoke/faulttest.c`) added to the disk and runs its fault checks at the root shell
+(D98): user bus and address errors, FPU state across preemption and signals. Its FPU exception
+check is left out, because WinUAE starts the FPU exception handler at its second word
+([winuae-fpu-exception-bug.md](winuae-fpu-exception-bug.md)); `uae-fpuentry` reports that bug
+as SKIP and passes once WinUAE is fixed.
 
 ## Debugging the kernel with GDB
 

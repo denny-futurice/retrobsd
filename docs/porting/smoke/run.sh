@@ -221,6 +221,15 @@
 #                     position give the Finnish characters (D95).
 #                     Needs the A3000 Kickstart 3.1 and the template in
 #                     docs/roms and docs/disks, xdftool and python3.
+#        fault-a3000  as boot-a3000, with faulttest.c added to the disk:
+#                     fault-a3000.cmds runs its checks at the root shell,
+#                     user bus and address errors resumed by a SIGBUS
+#                     handler or killing the process, FPU state kept across
+#                     preemption and signals, and the kernel's lines for
+#                     the faults in dmesg (D98).  faulttest's fpe check is
+#                     left out: WinUAE starts the FPU exception handler at
+#                     its second word (uae-fpuentry); it waits for the
+#                     A3000 (M18).  Same requirements as boot-a3000.
 #
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
 # machdep tests add sys/m68k/machdep.c, the virt board's board.c and
@@ -276,7 +285,7 @@ expected() {
     scsiprobe|sdpart|sdroot|sdrw|sdbytes|sderror) echo "$1 ok" ;;
     halt) echo "halted" ;;
     kernel) echo "panic: No root filesystem found!" ;;
-    boot-a3000) echo "halted" ;;
+    boot-a3000|fault-a3000) echo "halted" ;;
     rootfs) echo "rootfs ok: end of /etc/motd" ;;
     swap|mdswap) echo "swap ok" ;;
     libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem|libexecargs) echo "$1 ok" ;;
@@ -878,13 +887,17 @@ run_uae() {
     check_result "$name" "${result:-nothing on the serial port, see $out/$name-uae.log}"
 }
 
-# boot-a3000: AmigaOS runs loadbsd from the boot disk, and the kernel
-# boots to multi-user from the SCSI disk (D78, D85).  WinUAE's serial
-# port is a TCP socket, on which uae/serial.py logs in and runs
-# boot-a3000.cmds.  WinUAE does not stop by itself: stop it once
+# The A3000 tests boot-a3000 and fault-a3000 boot the A3000 kernel from
+# AmigaOS through loadbsd (D75) to multi-user from the SCSI disk (D78,
+# D85).  WinUAE's serial port is a TCP socket, on which uae/serial.py logs
+# in and runs $name.cmds.  WinUAE does not stop by itself: stop it once
 # serial.py is done.  UAE_SERIAL_PORT (default 23457) is the TCP port.
-run_boot_a3000() {
-    name=boot-a3000
+#
+# a3000_prepare: skip without WinUAE and the local files (sets skipped),
+# make a3000, the boot disk and $out/$name-scsi.img, a copy of the board's
+# disk.img, which the test may add files to.
+a3000_prepare() {
+    skipped=yes
     rom="$top/docs/roms/Kickstart 3.1 (40.055) (A3000) (Commodore) (1993).rom"
     template=$top/docs/disks/loadbsd_template.hdf
     command -v winuae >/dev/null || { echo "SKIP $name: winuae not found"; return 0; }
@@ -892,6 +905,7 @@ run_boot_a3000() {
     command -v python3 >/dev/null || { echo "SKIP $name: python3 not found"; return 0; }
     [ -f "$rom" ] || { echo "SKIP $name: no A3000 Kickstart in docs/roms"; return 0; }
     [ -f "$template" ] || { echo "SKIP $name: no docs/disks/loadbsd_template.hdf"; return 0; }
+    skipped=
     a3000=$top/sys/m68k/a3000-nommu
     log=$out/$name-build.log
     if ! make -C "$top" -j"$(nproc)" CROSS="$CROSS" a3000 >"$log" 2>&1; then
@@ -907,6 +921,10 @@ run_boot_a3000() {
         return 1
     fi
     cp "$top/build/a3000/disk.img" "$out/$name-scsi.img"
+}
+
+# a3000_run: boot and run $name.cmds; the console in $out/$name-console.txt.
+a3000_run() {
     sed -e "s|@ROM@|$rom|" -e "s|@HDF@|$hdf|" -e "s|@SCSI@|$out/$name-scsi.img|" \
         -e "s|@PORT@|$port|" "$here/uae/a3000-boot.uae" >"$out/$name.uae"
     # serial.py types at the screen's login through the GDB stub (@keys, D92).
@@ -931,6 +949,24 @@ run_boot_a3000() {
         echo "FAIL $name: WinUAE added no SCSI disk, see $out/$name-uae.log" >&2
         return 1
     }
+}
+
+# a3000_expect: every line of $name.expect is a whole line of the console.
+a3000_expect() {
+    grep -v '^#' "$here/$name.expect" | while IFS= read -r want; do
+        [ -z "$want" ] || grep -qFx -- "$want" "$out/$name-console.txt" ||
+            echo "FAIL $name: no line '$want'"
+    done >"$out/$name-missing"
+    [ -s "$out/$name-missing" ] && { cat "$out/$name-missing" >&2; return 1; }
+    return 0
+}
+
+# boot-a3000: the board's hardware and the userland on it.
+run_boot_a3000() {
+    name=boot-a3000
+    a3000_prepare || return 1
+    [ -n "$skipped" ] && return 0
+    a3000_run || return 1
     result=$(tr '\n' ' ' <"$out/$name-console.txt")
     case "$result" in
     *"Amiga 3000, 16384 kbytes of RAM at 07000000"*) ;;
@@ -955,11 +991,7 @@ run_boot_a3000() {
         echo "FAIL $name: RTC time '$rtc' is ${skew}s from host time" >&2
         return 1
     fi
-    grep -v '^#' "$here/$name.expect" | while IFS= read -r want; do
-        [ -z "$want" ] || grep -qFx -- "$want" "$out/$name-console.txt" ||
-            echo "FAIL $name: no line '$want'"
-    done >"$out/$name-missing"
-    [ -s "$out/$name-missing" ] && { cat "$out/$name-missing" >&2; return 1; }
+    a3000_expect || return 1
     # SCSI (D84): sd0 was probed through the WD33C93 and is the root (D85),
     # and the file written on it by boot-a3000.cmds is on the image, intact,
     # in a clean file system after the halt.
@@ -983,6 +1015,34 @@ run_boot_a3000() {
     check_result "$name" "$result"
 }
 
+# fault-a3000: the kernel's fault handling on the 68030 and 68881 (D98),
+# faulttest.c added to the root of the copy of disk.img.
+run_fault_a3000() {
+    name=fault-a3000
+    a3000_prepare || return 1
+    [ -n "$skipped" ] && return 0
+    tree=$top/build/a3000/src
+    rm -rf "$out/$name-files" && mkdir "$out/$name-files"
+    log=$out/$name-build.log buildfail=
+    build ${CROSS}gcc $CFLAGS -I"$top/include" -DA3000 -c "$here/faulttest.c" \
+        -o "$out/$name.o"
+    [ -z "$buildfail" ] && build ${CROSS}ld --nmagic -T "$tree/elf32-m68k.lds" \
+        "$tree/crt0.o" "$out/$name.o" -L"$tree" -lc -o "$out/$name.elf"
+    [ -z "$buildfail" ] && build "$top/tools/elf2aout/elf2aout" "$out/$name.elf" \
+        "$out/$name-files/faulttest"
+    [ -z "$buildfail" ] && (cd "$out/$name-files" && "$top/tools/fsutil/fsutil" \
+        --add --partition=1 "$out/$name-scsi.img" faulttest >>"$log" 2>&1) || buildfail=yes
+    if [ -n "$buildfail" ]; then
+        echo "FAIL $name: build failed, see $log" >&2
+        tail -20 "$log" >&2
+        return 1
+    fi
+    a3000_run || return 1
+    grep '^FAIL' "$out/$name-console.txt" >&2 && return 1
+    a3000_expect || return 1
+    check_result "$name" "$(tr '\n' ' ' <"$out/$name-console.txt")"
+}
+
 run_test() {
     name=$1
     case $name in uae-*) run_uae $name; return ;; esac
@@ -991,6 +1051,7 @@ run_test() {
     [ "$name" = kernel-a3000 ] && { run_kernel_a3000; return; }
     [ "$name" = kernel-a3000-pmmu ] && { run_kernel_a3000_pmmu; return; }
     [ "$name" = boot-a3000 ] && { run_boot_a3000; return; }
+    [ "$name" = fault-a3000 ] && { run_fault_a3000; return; }
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
     [ "$name" = fontgen ] && { run_fontgen; return; }
@@ -1124,7 +1185,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fpuentry uae-fsave uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000}; do
+        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fpuentry uae-fsave uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

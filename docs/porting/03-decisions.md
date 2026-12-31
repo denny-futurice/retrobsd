@@ -2868,3 +2868,57 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     problem found later on hardware reopens the matching code, not M11.
   - Nothing in `make check` changes: the tests were never meant to run
     on hardware (D71).
+
+## D98: Fault validation on WinUAE's A3000; WinUAE's FPU exception entry bug
+- **Context:** M11's first task rechecks the fault code QEMU cannot run
+  (D25) on WinUAE's A3000 (D97): user bus and address errors with their
+  format A/B frames, FPU exceptions through `fpfault`, and
+  `fsave`/`frestore` in the context switch and the signal frame. The
+  `uae-*` tests check the CPU's frames without the kernel (D71); the
+  kernel's handling of them needs the kernel and a user program.
+- **Decision:**
+  - A new smoke test, `fault-a3000`, boots the A3000 kernel as
+    `boot-a3000` does, adds `faulttest` (`smoke/faulttest.c`) to the
+    disk, and runs one check per command at the root shell
+    (`fault-a3000.cmds`/`.expect`):
+    - `buserr`: SIGBUS from Fat Gary's timeout for a read and a write,
+      the handler resuming;
+    - `addrerr`: SIGBUS from a jump to an odd address;
+    - `default`: a bus error killing a process with no handler;
+    - `fpswitch`: FPU registers and FPCR kept across preemption;
+    - `fpsignal`: the FPU state around a signal handler.
+
+    The kernel's line for each fault is checked in `dmesg`. A write bus
+    error may stack the faulting or the next instruction's PC (format
+    A/B, MC68030UM table 8-6); the test accepts either, since the kernel
+    does not restart user faults (D26).
+  - **WinUAE bug:** on a 68020/68030 with a 68881/68882, in WinUAE's
+    prefetch modes (`cpu_compatible`), an FPU exception that was pending
+    and is taken at the next FPU instruction starts its handler at the
+    second word; the exception frame itself is right. `fpfault` loses its
+    `clr.l -(sp)`, `trap()` gets a frame 4 bytes off, and the kernel
+    panics.
+    - The cause is in `fp_exception_pending()` (WinUAE `fpp.cpp`): it
+      does not set `regs.fp_exception`, so the FPU opcode loads one word
+      too many into the prefetch.
+    - The report for upstream, with a standalone reproduction, is
+      `winuae-fpu-exception-bug.md`.
+    - No kernel workaround: the hardware runs the handler from its first
+      word.
+  - `faulttest fpe` stays in `faulttest` but out of `fault-a3000.cmds`.
+    It runs on the A3000 in M18 (D97). The fpe path otherwise worked in
+    a debug build whose handler started with padding.
+  - `uae-fpuentry` checks that the handler runs from its first word. It
+    reports WinUAE's bug as a known bug, which `run.sh` shows as SKIP; it
+    passes once WinUAE is fixed, and then `fpe` can return to
+    `fault-a3000`.
+  - With the divide-by-zero trap enabled, the 68881 leaves the
+    destination register unchanged (MC68881UM 6.1.6); `fpe` checks that.
+- **Consequences:**
+  - `uae/serial.py` waits for the shell prompt before typing a command,
+    so a command's output does not land on the prompt line.
+  - `faulttest` buffers its output until exit, after the kernel's lines.
+  - Reading `/dev/klog` (`dmesg`) consumes the messages: a test reads
+    them once into a file.
+  - FPU exception entry through the kernel is checked only on hardware
+    (M18), unless WinUAE is fixed first.

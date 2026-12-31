@@ -157,6 +157,10 @@ if wait_for(r"^Password:", 10):
     send("")
 if not wait_for(r"^Welcome to RetroBSD", 20):
     fail("no login")
+# Type only at the prompt: typed ahead, a command's output follows the
+# prompt the shell prints after its echo, on the same line.
+if not wait_for(r"^# $", 20):
+    fail("no prompt after the login")
 n = 0
 took = 0.0
 for line in open(cmds):
@@ -181,6 +185,8 @@ for line in open(cmds):
         if not wait_for(r"^@@%d@" % n, 60):
             fail("no prompt after: " + line)
         took = time.time() - start
+        if not wait_for(r"^# $", 10):
+            fail("no prompt after: " + line)
 send("sync; halt")
 if not wait_for(r"halted", 30):
     fail("no halt")

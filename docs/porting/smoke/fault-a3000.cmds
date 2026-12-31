@@ -1,0 +1,19 @@
+# Commands for the fault-a3000 smoke test (D98), typed at the root prompt
+# on Paula serial by uae/serial.py; fault-a3000.expect has their output.
+# run.sh adds faulttest (faulttest.c) to the root of the disk.  Each check
+# runs on its own; the default SIGBUS action leaves a core in /tmp.
+# Not fpe: WinUAE starts the FPU exception handler at its second word and
+# the kernel panics (D98, docs/porting/winuae-fpu-exception-bug.md); it is
+# run on the A3000 in M18.
+cd /tmp
+/faulttest buserr
+/faulttest addrerr
+/faulttest default
+/faulttest fpswitch
+/faulttest fpsignal
+# The kernel's line for each user bus error (read, write, the child
+# killed by default) and the address error (trap.c).  dmesg reads
+# /dev/klog, which consumes them: keep one copy.
+dmesg >kmsg
+echo kmsg buserr `grep -c '^\*\*\* 0x.*: /faulttest: bus error, address 0x00d00000$' kmsg`
+echo kmsg addrerr `grep -c '^\*\*\* 0x.*: /faulttest: address error, address' kmsg`
