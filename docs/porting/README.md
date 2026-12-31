@@ -150,6 +150,7 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `useraddr` | `baduaddr`/`badkaddr`, range checks without wraparound, `copyin`/`copyout`/`copyinstr` | `useraddr ok` |
 | `udelay`   | `udelay()` timing against the Goldfish RTC     | `udelay ok`     |
 | `halt`     | `boot(RB_HALT)` stops QEMU via `virt-ctrl`     | `halted`, exit status 0 |
+| `splraise` | named `spl` calls only raise the level, `splx` and `spl0` set it, and the virt level map (D100) | `splraise ok` |
 | `swtch`    | `setjmp`/`longjmp` switch to the process in `u0` and back: `u`/`u0` and `p_addr` exchanged | `swtch ok` |
 | `fpswtch`  | FPU registers and FPCR follow each process across the switch; `savefpu()` (D28) | `fpswtch ok` |
 | `mdio`    | the memory disk (`md.c`, D41) covers the RAM from `USER_DATA_END` to the bootinfo memory size, copies any byte count both ways at the right place and at once, and gives EOF, truncation and `EINVAL` at its end | `mdio ok` |
@@ -163,6 +164,7 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `fpbiu`    | `fpfault_clear()` on hand-built 68881/2 state frames | `fpbiu ok` |
 | `tick`     | RTC 1 alarm ticks at `HZ` through the PIC and `hardclock()` (D27) | `tick ok` |
 | `callout`  | `timeout()` callback fires on the tick it was due | `callout ok` |
+| `calloutipl` | callouts run at `splsoftclock`, IPL 1 (D100) | `calloutipl ok` |
 | `todr`     | `inittodr()`: time from RTC 2, or the file system time if the RTC is behind | `todr ok` |
 | `sysargs`  | `trap #0` copies the arguments from `usp + 4`; `EFAULT` past the user region (D23) | `sysargs ok` |
 | `sysret`   | result in `d0` and carry clear, errno and carry set, `EJUSTRETURN`, other registers kept (D23) | `sysret ok` |
@@ -179,9 +181,9 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `sigfault` | bad contexts refused (`EFAULT`/`EINVAL`), signal frame running into the data gives `SIGILL` | `sigfault ok` |
 | `uentry`   | `main()` returning enters user mode at `USER_DATA_START`: SR 0, `usp` at `USER_DATA_END`, registers cleared, kernel stack reset (D32) | `uentry ok` |
 | `icode`    | process 1 code: `execv("/sbin/init", {"init", "-s", 0})`, then `exit` with the error | `icode ok` |
-| `ttyrx`    | console input by receive interrupt reaches `ttyinput()` in order, more than the device's 128-byte buffer (D33) | `ttyrx ok` |
+| `ttyrx`    | console input by receive interrupt reaches `ttyinput()` in order, at `spltty`, more than the device's 128-byte buffer (D33, D100) | `ttyrx ok` |
 | `ttyrxopen` | the receive interrupt stays off until the first open | `ttyrxopen ok` |
-| `intrnest` | a clock tick waits until the tty interrupt handler returns (D33) | `intrnest ok` |
+| `intrnest` | a clock tick nests in the tty interrupt handler (D100) | `intrnest ok` |
 | `consdev` | `sysctl` `CPU_CONSDEV` from user mode: the console device | `consdev ok` |
 | `errmsg`  | `sysctl` `CPU_ERRMSG` from user mode: messages, range, short buffer | `errmsg ok` |
 | `nlist`   | `sysctl` `CPU_NLIST` from user mode as an ordinary user (D35) | `nlist ok` |

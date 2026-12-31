@@ -22,3 +22,4 @@ ahsc0: WD33C93 SCSI at dd0000, ID 7
 sdroot: root on sd0a
 full /games/banner /include/stdio.h
 sdread 2000 row 2000
+kstack ok

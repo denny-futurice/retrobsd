@@ -29,3 +29,4 @@ devs ok
 update 1
 df /dev/vd0a
 leap 1
+kstack ok

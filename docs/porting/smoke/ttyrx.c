@@ -1,7 +1,7 @@
 /*
  * Console input by interrupt (sys/m68k/gftty.c, trap.c): after open, the
  * Goldfish TTY receive interrupt passes all input to ttyinput() in order,
- * more than the device's 128-byte buffer holds at once.  The clock runs,
+ * at spltty (D100), more than the device's 128-byte buffer holds at once.  The clock runs,
  * as in the kernel: QEMU refills the device buffer only when its main
  * loop wakes, which the tick timer makes it do (D33).
  */
@@ -30,6 +30,6 @@ main()
         continue;
     splhigh();
     check("input", input_ok());
-    check("interrupt", inipl == (PSL_HIGHIPL & PSL_IPL));
+    check("at spltty", inipl == (PSL_IPLN(IPL_TTY) & PSL_IPL));
     report("ttyrx");
 }

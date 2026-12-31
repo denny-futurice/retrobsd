@@ -16,6 +16,7 @@
 #        useraddr machdep.c address and range checks, copyin/copyout/copyinstr
 #        udelay   machdep.c udelay() against the Goldfish RTC
 #        halt     machdep.c boot(RB_HALT) stops QEMU (exit status 0)
+#        splraise machparam.h: named spl levels only raise (D100)
 #        swtch    locore.S setjmp/longjmp: switch to the process in u0 and
 #                 back, u areas and p_addr exchanged
 #        fpswtch  locore.S: FPU registers follow each process across the
@@ -31,6 +32,7 @@
 #        fpbiu    trap.c fpfault_clear() on hand-built 68881/2 state frames
 #        tick     clock.c, trap.c: the RTC 1 alarm ticks at HZ (D27)
 #        callout  kern_clock.c timeout() fires on the tick it was due
+#        calloutipl kern_clock.c: callouts run at splsoftclock, level 1 (D100)
 #        todr     clock.c inittodr(): time of day from RTC 2, or the
 #                 file system time if the RTC is behind it
 #        settodr  clock.c resettodr(): the time written to RTC 2 reads back
@@ -57,7 +59,7 @@
 #        ttyrx    gftty.c: console input by receive interrupt, past the
 #                 device's 128-byte buffer
 #        ttyrxopen gftty.c: the receive interrupt is off until open
-#        intrnest trap.c: a clock tick waits for the tty interrupt (D33)
+#        intrnest trap.c: a clock tick nests in the tty interrupt (D100)
 #        consdev  sysctl.c, kern_sysctl.c: CPU_CONSDEV from user mode
 #        errmsg   sysctl.c, kern_sysctl.c: CPU_ERRMSG from user mode
 #        nlist    sysctl.c, kern_sysctl.c: CPU_NLIST from user mode, as an
@@ -281,9 +283,9 @@ expected() {
     hello) echo "hello m68030" ;;
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
-    bootinfo|kstring|useraddr|udelay|swtch|fpswtch|mdio|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
+    bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
     ktrap) echo "panic: kernel trap" ;;
-    uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|todr|settodr|clocksubr|\
+    uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|calloutipl|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
     sigframe|sigreturn|sigfpu|sigfault|uentry|icode|ttyrx|ttyrxopen|intrnest|\
     consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes|\
@@ -1090,8 +1092,8 @@ run_test() {
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
-    machdep="bootinfo kstring useraddr udelay halt swtch fpswtch mdio itevterm itekbd itekbdmap itekbdrep"
-    traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
+    machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio itevterm itekbd itekbdmap itekbdrep"
+    traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
@@ -1199,8 +1201,8 @@ run_test() {
 }
 
 status=0
-for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay halt swtch fpswtch \
-        ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout todr settodr clocksubr \
+for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise halt swtch fpswtch \
+        ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \

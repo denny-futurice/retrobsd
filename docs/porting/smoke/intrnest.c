@@ -1,7 +1,7 @@
 /*
- * Interrupt handlers do not nest (sys/m68k/trap.c intr(), D33): a clock
- * tick (level 6) that falls due during the console receive interrupt
- * (level 1) waits until that handler returns.
+ * Interrupt handlers nest (sys/m68k/trap.c intr(), D100): the console
+ * receive handler (level 1) runs at spltty, level 5, and a clock tick
+ * (level 6) that falls due meanwhile interrupts it.
  */
 #include "ttest.h"
 #include <sys/kernel.h>
@@ -20,8 +20,8 @@ got_signal(int sig)
 /*
  * After the first byte, stay in the handler for 4 tick periods.  The
  * device interrupt is off meanwhile: on QEMU a raised but masked
- * interrupt keeps the timers from running (D33), so the tick could not
- * fall due.
+ * interrupt keeps the timers from running (D33), which would hold the
+ * tick back as well.
  */
 static void
 first_byte(void)
@@ -59,7 +59,7 @@ main()
         continue;
     splhigh();
     check("input", nin > 0);
-    check("not nested", during == 0);
+    check("nested", during >= 3);
     check("ticks resume", TICKS() > t);
     report("intrnest");
 }

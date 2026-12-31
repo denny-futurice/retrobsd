@@ -641,6 +641,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     turns the tty interrupt off while it stays in the handler.
 - **Consequences:** interrupt latency is the longest handler. Separate
   interrupt levels can come later with real `spl` levels (D16).
+- **Superseded in part by D100:** handlers nest; `intr()` raises only to
+  `spltty`, and the clock preempts them.
 
 ## D34: 68030 caches stay off until M6
 - **Context:** the 68030 has a 256-byte instruction cache and a 256-byte
@@ -3003,3 +3005,87 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     so with separate address spaces a switch to another space clears
     both caches, in place of the swap-in clear.
   - Supersedes D34.
+
+## D100: Interrupt priority levels: handlers nest, spl raises, callouts at level 1
+- **Context:** every `spl` was IPL 7, inherited from PIC32, and `intr()`
+  ran every handler at IPL 7 (D33), so console drawing, SCSI completion,
+  serial input and the clock masked one another (D94). The 2.11 code
+  already calls `spltty`, `splbio`, `splclock` and `splhigh` in the right
+  places for a machine with levels (the PDP-11). The Amiga's Paula has
+  serial transmit at 1, keyboard (CIA-A) and SCSI at 2 (PORTS), vertical
+  blank and the blitter at 3, serial receive at 5 and the CIA-B clock at
+  6 (EXTER); QEMU virt's Goldfish PICs put the tty at 1, virtio at 2 to 5
+  and the clock RTC at 6. NetBSD amiga puts bio, tty and net at
+  `IPL_VM` 4 and uses `splraise`. Choices from the owner: the PDP-11
+  model, with nesting handlers and `ttyinput` called directly from the
+  receive interrupt, named `spl` calls that only raise, `spltty` 5 on
+  the A3000, and a check of the kernel stack's depth.
+- **Decision:**
+  - The map, in `machparam.h`:
+
+    | | `splsoftclock` | `splbio` | `spltty` | `splclock` | `splhigh` |
+    |---|---|---|---|---|---|
+    | A3000 | 1 | 2 | 5 | 6 | 7 |
+    | virt  | 1 | 5 | 5 | 6 | 7 |
+
+    `splbio` must not be above `spltty` (an `#error`): disk completion
+    wakes processes and touches the buffer cache, which tty code may
+    also reach. On the A3000, `splbio` at 2 masks SCSI and the keyboard
+    only, so serial input and the clock still run during buffer cache
+    work. On virt, virtio spans 2 to 5, so `splbio` is 5.
+  - **Handlers nest:** `intr()` raises to `spltty` before calling a
+    handler below it, and leaves the handler at its own level otherwise.
+    So on the A3000 serial transmit, the keyboard, SCSI and vertical
+    blank run at 5, the receive interrupt at 5 and the clock at 6, which
+    preempts all of them; on virt the tty and virtio run at 5.
+  - **Named `spl` calls only raise** (`_splraise`), as NetBSD's
+    `splraise` and 2.11's PDP-11 `spl` for code that may run at a
+    higher level already. `splx` and `spl0` set the level. `splhigh`
+    sets 7. `splnet()` stays a set to 0: there is no network, and
+    `bootsync()` and `tsleep()` after a panic use it to let interrupts
+    in.
+  - **Callouts run at level 1:** `hardclock` calls `softclock()` after
+    `spllowersoftclock()` (IPL 1) when it interrupted base priority, as
+    2.11 does; otherwise the due callouts wait for a later tick. Both
+    boards clear the tick interrupt before `hardclock`, so lowering is
+    safe, and a callout raises to its own level where it needs one
+    (`endtsleep` `splhigh`, `wdc_watchdog` `splbio`, the keyboard repeat
+    and `bell_end` `spltty`). A callout does not run nested in another
+    because the tick at level 6 sees IPL 1, not base priority.
+  - **Measurement:** two read-only sysctls. `machdep.kstack_free` is the
+    least free kernel stack seen at exception entry (`trap()`; bytes
+    between the `struct user` and the trap frame), approximate, since
+    only entries are sampled. `machdep.clock_late_max` is the longest
+    the tick was taken late, in µs: on the A3000 from CIA-B timer A's
+    count since its reload, which wraps past one 5 ms period; on virt
+    from the RTC against the alarm time. The first tick, held off while
+    `main()` boots at IPL 7, is not counted.
+  - **Kept for later:** a separate interrupt stack (the 68030's master
+    and interrupt stack pointers, the M bit) is evaluated in M18.
+    Serial receive can still overrun on the A3000 while the screen
+    console draws, since `itestart` draws at `spltty`, which masks the
+    receive interrupt; that is the price of calling `ttyinput` directly.
+- **Measured** on the `boot-a3000` and `userland-e2e` commands:
+
+  | | `kstack_free` | `clock_late_max` |
+  |---|---|---|
+  | A3000, all at IPL 7 (before) | 1622 bytes | 4393 µs |
+  | A3000, D100 | 1394 bytes | 949 µs |
+  | virt, D100 | 1766 bytes | 525 µs |
+
+  The A3000 value before is a lower bound, since a tick held off for a
+  whole period reads modulo the period. Nesting costs about 230 bytes of
+  kernel stack; at least 1 KB stays free.
+- **Tests:**
+  - `splraise` (QEMU): the named calls only raise, `splx` and `spl0`
+    set, `spllowersoftclock` sets 1, and the virt map.
+  - `calloutipl`: a callout runs at IPL 1.
+  - `intrnest` now checks that the tick nests in a tty handler, and
+    `ttyrx` that the receive handler runs at `spltty`; `vdread` that
+    the disk completes at `splbio`.
+  - `userland-e2e` and `boot-a3000` print both sysctls and check that at
+    least 1 KB of kernel stack stayed free (`kstack ok`).
+- **Consequences:**
+  - The worst time the clock is masked on the A3000 drops from at least
+    4.4 ms to under 1 ms in these runs; to check on hardware in M18.
+  - Supersedes D33's "handlers never nest".

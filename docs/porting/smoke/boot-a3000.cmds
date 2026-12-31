@@ -65,3 +65,7 @@ echo year `date -u | awk '{ print $6 }'`
 awk 'BEGIN { for (i = 1; i <= 2000; i++) print "row", i }' </dev/null >/tmp/sdtest
 echo sdread `wc -l </tmp/sdtest` `tail -1 /tmp/sdtest`
 echo full `ls /games/banner /include/stdio.h`
+# The least kernel stack left below an exception frame (D100): nested
+# interrupts stay well inside the u area.
+sysctl machdep.kstack_free; sysctl machdep.clock_late_max
+echo kstack `sysctl -n machdep.kstack_free | awk '{ if ($1 >= 1024) print "ok"; else print "low", $1 }'`

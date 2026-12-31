@@ -1094,7 +1094,7 @@ console, clock and probing are per-board.
       16 MB. Tests `cacr`, `uae-cache` and `uae-ttci`; `boot-a3000` and
       `fault-a3000` run with WinUAE's data cache. WinUAE ignores TT CI
       (`winuae-ttci-bug.md`, tracked by `uae-ttci`)
-- [ ] Interrupt priority levels (D94): `spltty`, `splbio` and `splclock`
+- [x] Interrupt priority levels (D94): `spltty`, `splbio` and `splclock`
       are all IPL 7 (`machparam.h`), inherited from PIC32, so console
       drawing, SCSI completion and the clock mask one another. Give
       them separate levels to suit the Amiga's interrupt levels (and a
@@ -1103,6 +1103,15 @@ console, clock and probing are per-board.
       between 64-byte chunks (D94), which helps only callers below
       `spltty`; echo from the receive interrupt still draws at IPL 7.
       Check the worst masked time on WinUAE and on hardware (M15)
+      Done (D100): `splsoftclock` 1, `splbio` 2 on the A3000 (5 on
+      virt), `spltty` 5, `splclock` 6; the named calls only raise;
+      handlers below `spltty` run at `spltty` and the clock nests over
+      them; callouts run at IPL 1. Sysctls `machdep.kstack_free` and
+      `machdep.clock_late_max`: on WinUAE's A3000 the clock is late by
+      at most 949 us (4393 us or more before), with 1394 bytes of kernel
+      stack free. Tests `splraise`, `calloutipl`, `intrnest`, `ttyrx`;
+      `userland-e2e` and `boot-a3000` check the free stack. Hardware
+      check in M18
 
 ## M12: Virtual memory
 
@@ -1362,6 +1371,13 @@ after the matching WinUAE work, and what WinUAE cannot show is named.
       keyboard, keys 0x00 and 0x0d first (D95)
 - [ ] Screen: the copper modes, PAL and NTSC, interlace and the ring
       scroll on a monitor (D88, 06 E10)
+- [ ] Interrupt levels (D100): `machdep.clock_late_max` and
+      `machdep.kstack_free` after the `boot-a3000` commands, and serial
+      receive overruns at 38400 while the screen console scrolls
+- [ ] Separate interrupt stack (D100): evaluate the 68030's master and
+      interrupt stacks (the M bit) so that nested handlers run on one
+      interrupt stack instead of each process's kernel stack in `u`,
+      against the free stack `machdep.kstack_free` reports
 
 ### Memory map
 

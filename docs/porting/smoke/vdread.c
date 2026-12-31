@@ -46,7 +46,8 @@ main()
     spl0();
     check("one block", geterror(&b[0]) == 0 && b[0].b_resid == 0 &&
         sectors_ok(data[0], 2, 2));
-    check("in interrupt", (done_sr & PSL_IPL) == PSL_IPL);
+    check("in interrupt at splbio",
+        (done_sr & PSL_IPL) == (PSL_IPLN(IPL_BIO) & PSL_IPL));
 
     check("4 blocks", xfer(VD0, 100, data[1], 4 * DEV_BSIZE, 1) == 0 &&
         sectors_ok(data[1], 200, 8));
