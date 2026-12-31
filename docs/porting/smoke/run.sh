@@ -174,6 +174,14 @@
 #        uae-buserr   A3000: an access to nothing with Fat Gary's bus timeout
 #                     in bus error mode: bus error, read and write faults
 #        uae-pmmu     a PMMU translation fault: bus error, PTEST invalid
+#        uae-mmu      A3000: mmu030.S turns translation on with separate
+#                     supervisor and user roots; the ATC keeps a stale entry
+#                     until pflush by address, function code, user or all
+#        uae-mmutt    A3000: TT0 and TT1 for supervisor function codes only
+#                     (D101): user reads miss them, D99's TT1 matches them
+#        uae-mmufault A3000: PMMU faults decoded by busfault() (frame.h) and
+#                     mmu_faultkind() (mmu030.h): invalid, write protected,
+#                     bus error; data, moves, tas and instruction fetches
 #        uae-fpe      an enabled FPU exception: pre-instruction frame at the
 #                     next FPU instruction
 #        uae-fpuentry the handler of that exception runs from its first
@@ -806,6 +814,13 @@ run_uae() {
     # uae-cache and uae-ttci: the A3000's fast RAM (D99).
     case $src in cache|ttci) cfg=a3000 rtarea=0xef0000 ;; esac
     ucflags="-DRTAREA=$rtarea"
+    kflags=
+    # The PMMU tests (M12) run the kernel's mmu030.S with its headers, on
+    # the A3000, whose Fat Gary gives uae-mmufault a bus timeout.
+    case $src in mmu|mmutt|mmufault)
+        cfg=a3000 rtarea=0xef0000 kflags="-DKERNEL -I$out/inc"
+        ucflags="$ucflags $kflags" ;;
+    esac
     [ -n "$UAE_DEBUG" ] && ucflags="$ucflags -DUAE_DEBUG"
     [ -n "$manual" ] && ucflags="$ucflags -DKBD_MANUAL"
     # Kernel sources a test runs, from sys/m68k (uae-blit: D88, uae-kbd: D89,
@@ -814,6 +829,7 @@ run_uae() {
     [ "$src" = blit ] && ksrc="amiga/amiblit.c cons/planar.c cons/fonts/font8x8.c
         cons/fonts/spleen8x16.c"
     [ -n "$typed" ] && ksrc=amiga/amikbd.c
+    case $src in mmu|mmutt|mmufault) ksrc=mmu030.S ;; esac
     log=$out/$name-build.log buildfail= objs=
     rm -f "$log" "$out/$name.elf" "$out/$name.rom"
     for f in crt.S uae.c $src.c; do
@@ -822,7 +838,7 @@ run_uae() {
     done
     for f in $ksrc; do
         o=$out/$name-k-$(basename "${f%.*}").o
-        build ${CROSS}gcc $CFLAGS -c "$top/sys/m68k/$f" -o "$o"
+        build ${CROSS}gcc $CFLAGS $kflags -c "$top/sys/m68k/$f" -o "$o"
         objs="$objs $o"
     done
     [ -z "$buildfail" ] && build ${CROSS}ld -T "$here/uae/uae.ld" $objs -o "$out/$name.elf"
@@ -1209,7 +1225,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise h
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-pmmu uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
+        uae-addrerr uae-buserr uae-pmmu uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 fault-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

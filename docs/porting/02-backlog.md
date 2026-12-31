@@ -1135,12 +1135,16 @@ where possible. The no-MMU build keeps passing `make check`.
       Done: `07-virtual-memory.md`, questions resolved in D101 (user window
       at `0x07080000`, 8 MB; TT1 supervisor-only; swap on `sd0b`; fast RAM
       pool; identity `/dev/mem`; `u` at `0xFEFFF000`)
-- [ ] MMU primitives: `TC`, `CRP`, `SRP`, `TT0`/`TT1` loads, `pflush`
+- [x] MMU primitives: `TC`, `CRP`, `SRP`, `TT0`/`TT1` loads, `pflush`
       (all, by function code, by address) and `ptestr` wrappers, and the
       68030 bus error frame decoding (formats A and B: data fault
       address, or the stage B address for instruction faults; `ptestr`
       to tell an invalid or write-protected page from a bus error).
       Tests `uae-mmu`, `uae-mmutt`, `uae-mmufault`
+      Done: `sys/m68k/mmu030.{S,h}` (built in the PMMU configurations),
+      `busfault()` in `frame.h`, used by `trap.c`'s fault address; the
+      three tests pass on WinUAE, which keeps stale ATC entries until
+      the matching `pflush` as the manual describes
 - [ ] Start-up with translation on: the fast RAM block address as a
       board configuration option, the kernel linked at its physical
       address there, TT0 over that 16 MB block (supervisor, cacheable);

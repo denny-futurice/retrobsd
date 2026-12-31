@@ -321,6 +321,13 @@ caches out of its range. WinUAE ignores that bit
 ([winuae-ttci-bug.md](winuae-ttci-bug.md)), so it reports SKIP until WinUAE is fixed.
 `boot-a3000` and `fault-a3000` run with WinUAE's data cache on.
 
+The PMMU tests (M12, [07-virtual-memory.md](07-virtual-memory.md)) run on the A3000 configuration
+and link the kernel's `mmu030.S`. `uae-mmu` turns translation on with separate supervisor and
+user roots and checks which `pflush` forms drop a stale ATC entry; `uae-mmutt` checks that TT0
+and TT1 limited to the supervisor function codes let user accesses through to the user root
+(D101); `uae-mmufault` decodes invalid, write-protected and bus error faults from data accesses,
+`moves`, `tas` and instruction fetches with `busfault()` (`frame.h`) and `mmu_faultkind()`.
+
 ## Debugging the kernel with GDB
 
 Build with debug info. `DEBUG` on the command line does the same as regenerating the board
