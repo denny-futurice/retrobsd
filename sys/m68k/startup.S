@@ -73,13 +73,27 @@ _start:
         pmove   (%sp), %tc
 #endif
         pmove   (%sp), %tt0
+        /*
+         * TT1 inhibits caching of the low 16 MB, for any function code:
+         * chip RAM, Zorro II, the CIAs, the custom chips and the SDMAC,
+         * which DMA or the hardware change behind the CPU.  Fat Gary's
+         * CIIN does the same, but a CPU card may not see it (D99,
+         * MC68030UM 9.7.3: TT0/TT1 work with translation off).
+         */
+        move.l  #0x00008507, (%sp)      /* base 0, E, CI, RWM, any FC */
         pmove   (%sp), %tt1
         addq.l  #4, %sp
 #endif
         lea     vectors, %a0
         movec   %a0, %vbr
-        move.l  #0x0808, %d0            /* CACR: clear both caches, all off */
-        movec   %d0, %cacr              /* whatever the bootloader left (D34) */
+        /*
+         * CACR: clear both caches, whatever the bootloader left in them,
+         * and turn them on with burst fill (D99).  Write allocation keeps
+         * the data cache right when the kernel writes user memory: its
+         * lines are tagged with the function code (MC68030UM 6.1.2.1).
+         */
+        move.l  #0x3919, %d0            /* WA DBE CD ED IBE CI EI */
+        movec   %d0, %cacr
 
         lea     __bss_start, %a0        /* clear BSS */
         lea     __bss_end, %a1

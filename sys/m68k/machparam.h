@@ -179,6 +179,27 @@ _spl(int s)
 #define noop()          __asm__ volatile ("nop")
 
 /*
+ * 68030 caches (D99): startup.S turns both on.  Clear the instruction
+ * cache after writing code that may already be in it, and the data cache
+ * after a device has written memory the CPU may have cached.  The clear
+ * bits read as 0, so setting them leaves the rest of CACR alone.
+ */
+#define CACR_CI         0x0008          /* clear instruction cache */
+#define CACR_CD         0x0800          /* clear data cache */
+
+static inline void
+_cacr_set(int bits)
+{
+    int cacr;
+
+    __asm__ volatile ("movec %%cacr,%0; or.l %1,%0; movec %0,%%cacr"
+        : "=&d" (cacr) : "i" (bits) : "memory");
+}
+
+#define icache_clear()  _cacr_set(CACR_CI)
+#define dcache_clear()  _cacr_set(CACR_CD)
+
+/*
  * Wait for something to happen.
  */
 void idle(void);

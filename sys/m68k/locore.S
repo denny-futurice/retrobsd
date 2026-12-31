@@ -202,6 +202,8 @@ setjmp:
  * contents of u and u0 are exchanged and the FPU state of the new process
  * is loaded from u.  The kernel stack lives in u, so the exchange runs at
  * IPL 7 without the stack, and env is read only after it, from the new u.
+ * The new process's image was swapped into the user region, at the same
+ * addresses as the old one: clear the instruction cache (D99).
  * Returns at IPL 0, as PIC32 does.
  */
         .globl  longjmp
@@ -210,7 +212,7 @@ longjmp:
         move.w  #0x2700, %sr
         move.l  8(%sp), %a1             /* env */
         cmp.l   #u, 4(%sp)
-        beq.s   2f
+        beq     2f
 
         lea     u+U_FPSTATE, %a0
         FPSAVE
@@ -227,6 +229,9 @@ longjmp:
         move.l  #u, P_ADDR(%a0)
         lea     u+U_FPSTATE, %a0
         FPRESTORE
+        movec   %cacr, %d0
+        or.w    #0x0008, %d0            /* CI */
+        movec   %d0, %cacr
 
 2:      movem.l (%a1)+, %d2-%d7/%a2-%a7
         move.l  (%a1), (%sp)            /* pc */

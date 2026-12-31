@@ -433,4 +433,10 @@ void exec_clear(struct exec_params *epp)
     }
     while (u.u_lastfile >= 0 && u.u_ofile [u.u_lastfile] == NULL)
         u.u_lastfile--;
+
+    /*
+     * The new image is in place: drop the old one's code from the
+     * instruction cache.
+     */
+    icache_clear();
 }

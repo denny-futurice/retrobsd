@@ -102,6 +102,7 @@ procxmt()
         if (copyout ((caddr_t) &ipc.ip_data, (caddr_t) ipc.ip_addr,
             sizeof(int)))
             goto error;
+        icache_clear();             /* a breakpoint, say */
         break;
 
     /*

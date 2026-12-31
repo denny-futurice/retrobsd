@@ -185,6 +185,7 @@ gfttygetc(dev_t dev)
     GFTTY_REG(GF_TTY_DATA_PTR) = (unsigned) &c;
     GFTTY_REG(GF_TTY_DATA_LEN) = 1;
     GFTTY_REG(GF_TTY_CMD) = GF_TTY_CMD_READ_BUFFER;
+    dcache_clear();                     /* the device wrote c (D99) */
     splx(s);
     return c;
 }
@@ -207,6 +208,7 @@ gfttyintr(int unit)
         GFTTY_REG(GF_TTY_DATA_PTR) = (unsigned) buf;
         GFTTY_REG(GF_TTY_DATA_LEN) = n;
         GFTTY_REG(GF_TTY_CMD) = GF_TTY_CMD_READ_BUFFER;
+        dcache_clear();
         for (i = 0; i < n; i++)
             ttyinput(buf[i], tp);
     }

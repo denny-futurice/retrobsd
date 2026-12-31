@@ -5,8 +5,8 @@
  *
  * DMA is used for a buffer whose address and length are multiples of
  * four, which both SDMAC revisions move whole; anything else goes by
- * polled I/O.  The caches are off (startup.S), so the DMA needs no
- * cache flushes yet (M11).
+ * polled I/O.  A DMA read writes fast RAM behind the data cache, which
+ * is cleared when it ends (D99).
  */
 #include <sys/param.h>
 #include <sys/systm.h>
@@ -49,6 +49,7 @@ ahsc_dmastop(struct wdc_softc *sc, int write)
                 break;
             udelay(1);
         }
+        dcache_clear();
     }
     SDMAC_W(SDMAC_CINT) = 1;
     SDMAC_W(SDMAC_SP_DMA) = 1;

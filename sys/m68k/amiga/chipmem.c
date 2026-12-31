@@ -1,8 +1,8 @@
 /*
  * Chip RAM allocator (D86, E5), see chipmem.h.  The board calls
- * chipmem_init() with the size loadbsd passes in d1.  The 68030 caches
- * are off (D34), so the CPU and the chips see the same memory; when they
- * are turned on, chip RAM must be cache-inhibited.
+ * chipmem_init() with the size loadbsd passes in d1.  Chip RAM is not
+ * cached (Fat Gary's CIIN, and TT1 in startup.S, D99), so the CPU and
+ * the chips see the same memory.
  */
 #include <machine/amiga/chipmem.h>
 

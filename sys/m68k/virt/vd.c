@@ -152,6 +152,8 @@ vdintr(int level, int src)
         found = 1;
         VD_WRITE(du, VIRTIO_MMIO_INTERRUPT_ACK,
             VD_READ(du, VIRTIO_MMIO_INTERRUPT_STATUS));
+        /* The device wrote the used ring, status and data (D99). */
+        dcache_clear();
         while (du->used_idx != le16(du->used.idx) && du->active) {
             du->used_idx++;
             bp = du->active;
