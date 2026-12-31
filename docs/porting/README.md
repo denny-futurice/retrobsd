@@ -164,6 +164,8 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `utrace`   | user trace: `SIGTRAP`, T bit cleared           | `utrace ok`     |
 | `udivz`    | user divide by zero: `SIGFPE`, format 2 frame  | `udivz ok`      |
 | `buserr`   | hand-built format B bus error: `SIGBUS`, trimmed to format 0 (D26) | `buserr ok` |
+| `konfault` | hand-built kernel bus error in user data space (FC 1) resumes at `u_onfault`, trimmed to format 0, `u_onfault` cleared (D105) | `konfault ok` |
+| `ksfault`  | hand-built kernel bus error in supervisor data space panics even with `u_onfault` set (D105) | `panic: kernel trap` |
 | `ufpe`     | hand-built FPU exception: `SIGFPE`, FPSR in `u_code` | `ufpe ok` |
 | `fpbiu`    | `fpfault_clear()` on hand-built 68881/2 state frames | `fpbiu ok` |
 | `tick`     | RTC 1 alarm ticks at `HZ` through the PIC and `hardclock()` (D27) | `tick ok` |
@@ -333,7 +335,10 @@ and TT1 limited to the supervisor function codes let user accesses through to th
 `moves`, `tas` and instruction fetches with `busfault()` (`frame.h`) and `mmu_faultkind()`.
 `boot-a3000-pmmu` runs `boot-a3000` on the `a3000-030` kernel, which turns translation on at
 start-up (D102), and checks the TC and TT values it prints, the page pool size and swap on
-`sd0b` (D103); each process there has its own u page and user root (D104).
+`sd0b` (D103); each process there has its own u page and user root (D104). `uae-moves` links
+`copy030.S` and checks the user access routines through `moves`: copies across a page boundary,
+partial copies ending in `EFAULT` on an invalid or write-protected page, `copyinstr` and
+`fubyte`/`subyte`/`suword`, recovering through its own bus error handler (D105).
 
 ## Debugging the kernel with GDB
 

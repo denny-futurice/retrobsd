@@ -3253,3 +3253,29 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   `w`, `pstat` and `fstat` must be rebuilt with the kernel.
   `boot-a3000-pmmu` passes with a u page and root per process; test
   `ptefree` covers `pte_remove`/`pte_destroy` on QEMU.
+
+## D105: User access through `moves`, with fault recovery in the u area
+- **Context:** M12 (D101, R2, R8): with separate supervisor and user roots
+  the kernel reaches user memory only with `moves`, and a fault during a
+  copy must return `EFAULT` instead of panicking.
+- **Decision:**
+  - `copyin`, `copyout`, `copyinstr`, `fubyte`, `subyte` and `suword` in
+    `machdep.c` keep their user window range check in C for both models,
+    then call the model primitives `vm_copyin` ... `vm_suword`. In the
+    no-MMU header these are macros over plain accesses; under the PMMU
+    they are `sys/m68k/copy030.S`, which sets SFC/DFC to user data (FC 1)
+    and accesses user memory with `moves` only.
+  - Each routine stores its recovery label in `u.u_onfault` (new, in
+    `struct user`) and clears it on return; write paths run a `nop`
+    first, so a pending write faults inside the routine (MC68030UM
+    11.2.5.2, 3.5.4). `copyinstr` sets `*lencopied` on a fault as well.
+  - `trap.c`: after the `badaddr` (`nofault`) check, a kernel bus error
+    whose data fault has FC 1 and `u_onfault` set is trimmed to format 0
+    and resumes there, `u_onfault` cleared. Any other kernel fault
+    panics. The no-MMU kernel never sets `u_onfault`.
+  - The FC_* constants move from `mmu030.h` to `frame.h`.
+- **Consequences:** `struct user` grew, so `ps`, `w`, `pstat` and `fstat`
+  are rebuilt with the kernel. The PMMU kernel cannot fault in a copy
+  yet (the user roots map the whole window); that comes with the `vm_`
+  operations task. Tests: `uae-moves` (the routines on WinUAE),
+  `konfault` and `ksfault` (the `trap.c` rule on hand-built frames).

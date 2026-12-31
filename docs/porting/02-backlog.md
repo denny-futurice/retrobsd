@@ -1177,9 +1177,10 @@ where possible. The no-MMU build keeps passing `make check`.
       `longjmp`; `pte_remove`/`pte_destroy` (test `ptefree`); `ps` and
       `w` read u through `SUCORE`. `p_daddr`/`p_saddr` move to the
       page-list swapping task
-- [ ] User access through `moves` with fault recovery: `copyin`,
+- [x] User access through `moves` with fault recovery: `copyin`,
       `copyout`, `copyinstr`, `fu*`/`su*`; the trap code tells a fault
-      during a copy from a kernel fault. Test `uae-moves`
+      during a copy from a kernel fault (D105). Tests `uae-moves`,
+      `konfault` and `ksfault`
 - [ ] The `vm_` operations for real: exec, `brk` and stack growth
       (map and zero pages), fork by copying the image, `vfork` handing it
       over, process 1; `sched` without the one-process rule

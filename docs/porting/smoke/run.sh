@@ -28,6 +28,10 @@
 #        udivz    trap.c: user divide by zero gives SIGFPE
 #        buserr   trap.c, locore.S: user bus error (hand-built format B
 #                 frame) gives SIGBUS, frame trimmed to format 0 (D26)
+#        konfault trap.c: a kernel bus error in user data space resumes at
+#                 u_onfault, frame trimmed to format 0 (hand-built, D105)
+#        ksfault  trap.c: a kernel bus error in supervisor data space
+#                 panics even with u_onfault set (hand-built, D105)
 #        ufpe     trap.c: user FPU exception (hand-built frame) gives SIGFPE
 #        fpbiu    trap.c fpfault_clear() on hand-built 68881/2 state frames
 #        tick     clock.c, trap.c: the RTC 1 alarm ticks at HZ (D27)
@@ -188,6 +192,9 @@
 #        uae-mmufault A3000: PMMU faults decoded by busfault() (frame.h) and
 #                     mmu_faultkind() (mmu030.h): invalid, write protected,
 #                     bus error; data, moves, tas and instruction fetches
+#        uae-moves    A3000: copy030.S's user access routines through moves:
+#                     copies across pages, EFAULT on an invalid or
+#                     write-protected user page through u_onfault (D105)
 #        uae-fpe      an enabled FPU exception: pre-instruction frame at the
 #                     next FPU instruction
 #        uae-fpuentry the handler of that exception runs from its first
@@ -303,8 +310,8 @@ expected() {
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
     bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|pagepool|ptebuild|ptefree|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
-    ktrap) echo "panic: kernel trap" ;;
-    uill|upriv|utrace|udivz|buserr|ufpe|fpbiu|tick|callout|calloutipl|todr|settodr|clocksubr|\
+    ktrap|ksfault) echo "panic: kernel trap" ;;
+    uill|upriv|utrace|udivz|buserr|konfault|ufpe|fpbiu|tick|callout|calloutipl|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
     sigframe|sigreturn|sigfpu|sigfault|uentry|icode|ttyrx|ttyrxopen|intrnest|\
     consdev|errmsg|nlist|vdprobe|vdread|vdwrite|vdpart|vdbytes|\
@@ -828,10 +835,12 @@ run_uae() {
     kflags=
     # The PMMU tests (M12) run the kernel's mmu030.S with its headers, on
     # the A3000, whose Fat Gary gives uae-mmufault a bus timeout.
-    case $src in mmu|mmutt|mmufault)
+    case $src in mmu|mmutt|mmufault|moves)
         cfg=a3000 rtarea=0xef0000 kflags="-DKERNEL -I$out/inc"
         ucflags="$ucflags $kflags" ;;
     esac
+    # uae-moves reads u_onfault in the A3000's struct user (sys/param.h).
+    [ "$src" = moves ] && ucflags="$ucflags -DA3000"
     [ -n "$UAE_DEBUG" ] && ucflags="$ucflags -DUAE_DEBUG"
     [ -n "$manual" ] && ucflags="$ucflags -DKBD_MANUAL"
     # Kernel sources a test runs, from sys/m68k (uae-blit: D88, uae-kbd: D89,
@@ -840,7 +849,7 @@ run_uae() {
     [ "$src" = blit ] && ksrc="amiga/amiblit.c cons/planar.c cons/fonts/font8x8.c
         cons/fonts/spleen8x16.c"
     [ -n "$typed" ] && ksrc=amiga/amikbd.c
-    case $src in mmu|mmutt|mmufault) ksrc=mmu030.S ;; esac
+    case $src in mmu|mmutt|mmufault) ksrc=mmu030.S ;; moves) ksrc="mmu030.S copy030.S" ;; esac
     log=$out/$name-build.log buildfail= objs=
     rm -f "$log" "$out/$name.elf" "$out/$name.rom"
     for f in crt.S uae.c $src.c; do
@@ -1133,7 +1142,7 @@ run_test() {
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
     machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio pagepool ptebuild ptefree itevterm itekbd itekbdmap itekbdrep"
-    traps="ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
+    traps="ktrap uill upriv utrace udivz buserr konfault ksfault ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
@@ -1249,14 +1258,14 @@ run_test() {
 
 status=0
 for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise halt swtch fpswtch \
-        ktrap uill upriv utrace udivz buserr ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
+        ktrap uill upriv utrace udivz buserr konfault ksfault ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio pagepool ptebuild ptefree elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000}; do
+        uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-moves uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000}; do
     run_test "$t" || status=1
 done
 exit $status

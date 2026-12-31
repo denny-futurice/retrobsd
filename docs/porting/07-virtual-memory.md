@@ -108,7 +108,8 @@ Requirements marked *new* were added by this plan and agreed with part E (D101).
 - A fault below the stack within the window grows the stack; any other user fault
   is `SIGSEGV` (invalid, protected) or `SIGBUS` (bus error), as today.
 - A fault inside a user access routine returns `EFAULT` through a recovery
-  pointer in the u area; any other kernel fault panics.
+  pointer in the u area (`u_onfault`, only for user data space, FC 1); any other
+  kernel fault panics (D105).
 
 ### R9 Same userland for both A3000 builds (D78)
 - *New:* the A3000 board tree's binaries, linked at the board's window
@@ -299,7 +300,8 @@ The owner's answers (2026-12-31), recorded in D101:
 | `uae-mmu` | WinUAE ROM | `TC`/`SRP`/`CRP` load, translation on, a mapped page reads through, `pflush` by FC and by address |
 | `uae-mmutt` | WinUAE ROM | TT0 and TT1 limited to supervisor FCs: user accesses miss them (E2) |
 | `uae-mmufault` | WinUAE ROM | Invalid and write-protected pages give format A/B frames; `ptestr` tells them apart; data and instruction faults |
-| `uae-moves` | WinUAE ROM | `copyin`/`copyout` through `moves` and the `EFAULT` recovery |
+| `uae-moves` | WinUAE ROM | `copyin`/`copyout` through `moves` and the `EFAULT` recovery (exists, D105) |
+| `konfault`, `ksfault` | QEMU, hand-built frames | `trap.c` resumes a kernel FC 1 fault at `u_onfault`; an FC 5 fault still panics (exist, D105) |
 | `pagepool` | QEMU, no MMU needed | The page pool: allocation order, free, exhaustion (exists) |
 | `ptebuild` | QEMU, no MMU needed | Tables built for a given layout match hand-computed descriptors (exists) |
 | `ptefree` | QEMU, no MMU needed | Unmapping a page and freeing a root's tables (exists, D104) |
