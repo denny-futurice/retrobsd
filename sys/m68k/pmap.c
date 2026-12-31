@@ -1,13 +1,13 @@
 /*
  * The 68030 PMMU memory model (D66, D67, D68, D101): translation on
- * (M12, D102).  The address space operations are still the no-MMU
- * window's (vm_nommu.c, vm_swap.c); this file turns translation on
- * around them.  References are to the MC68030 User's Manual, section 9.
+ * (M12, D102), a u page and a user root per process (D104).  The image
+ * operations are still the no-MMU window's (vm_nommu.c, vm_swap.c).
+ * References are to the MC68030 User's Manual, section 9.
  *
  *      TT0     the 16 MB block of fast RAM holding the kernel, cached
  *      TT1     the board's I/O block, cache inhibited
- *      SRP     the u page at UADDR, nothing else
- *      CRP     the user window, one to one
+ *      SRP     the running process's u page at UADDR, nothing else
+ *      CRP     the running process's root: the user window, one to one
  *
  * TT0 and TT1 match supervisor accesses only (function codes 4-7), so a
  * user program reaches nothing but what CRP maps (9.7.3).  The fast RAM
@@ -16,6 +16,8 @@
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/user.h>
+#include <sys/proc.h>
+#include <sys/errno.h>
 #include <sys/vmmodel.h>
 #include <machine/mmu030.h>
 #include <machine/pte030.h>
@@ -27,6 +29,10 @@
 #endif
 #ifdef MD_ENABLED
 #error "md0's RAM is the page pool's in the PMMU model: swap on a disk"
+#endif
+/* A user root is one table: the window lies below NTE level A entries. */
+#if ((USER_DATA_END - 1) >> (32 - TIA)) >= NTE
+#error "the user window is beyond a one-table user root"
 #endif
 
 #define BLOCK           0xff000000              /* a TT block: 16 MB */
@@ -54,6 +60,13 @@ static u_int uroot[NTE_A] __attribute__((aligned(16)));
 static u_int boottables[NBOOTTABLES][NTE] __attribute__((aligned(16)));
 
 static struct mmu_rootptr srp, crp;
+
+/*
+ * The u page mapped at UADDR and its descriptor in the supervisor
+ * tables, which longjmp (locore.S) rewrites to switch processes.
+ */
+u_int curupa;
+u_int *upte;
 
 /* At boot, the tables are there: no console to say otherwise yet. */
 static void
@@ -84,6 +97,8 @@ vm_bootstrap()
 
     pte_seed(&boottables[0][0], NBOOTTABLES);
     map(sroot, UADDR, (u_int) u_pa, 0);
+    upte = pte_find(sroot, UADDR);
+    curupa = (u_int) u_pa;
     for (va = USER_DATA_START; va < USER_DATA_END; va += NBPG)
         map(uroot, va, va, 0);
     rootptr(&srp, sroot);
@@ -143,4 +158,72 @@ vm_startup()
     printf("pmmu: TC %08x, TT0 %08x, TT1 %08x, %u-byte pages, u at %08x\n",
         mmu_gettc(), TT0_KERNEL, TT1_IO, NBPG, UADDR);
     printf("pmmu: page pool %u kbytes\n", vm_page_nfree * (NBPG >> 10));
+
+    /* Process 0's user root: the boot's; its u stays at u_pa. */
+    proc[0].p_flag |= SUCORE;
+    u.u_crp[0] = crp.rp_limit;
+    u.u_crp[1] = crp.rp_addr;
+}
+
+static void
+spacefree(u_int *root)
+{
+    pte_destroy(root, NTE);
+    pte_free(root);
+}
+
+/*
+ * A user root for the u area up, mapping the window one to one as the
+ * boot's does (D102, D104): 0, or ENOMEM.  The root is one table, with
+ * the root pointer's upper limit at its last entry (9.7.1).
+ */
+static int
+spacenew(struct user *up)
+{
+    u_int *root, va;
+
+    root = pte_alloc();
+    if (root == 0)
+        return ENOMEM;
+    for (va = USER_DATA_START; va < USER_DATA_END; va += NBPG)
+        if (pte_enter(root, va, va, 0) != 0) {
+            spacefree(root);
+            return ENOMEM;
+        }
+    up->u_crp[0] = RP_LIMIT(NTE - 1) | DT_TABLE4;
+    up->u_crp[1] = (u_int) root;
+    return 0;
+}
+
+/*
+ * Called from vm_fork() with u.u_procp the child and the FPU state saved
+ * in u.  Until growth can swap a process out (D101), a fork that finds
+ * no page panics.
+ */
+size_t
+vm_ufork(struct proc *child)
+{
+    u_int pa;
+
+    pa = vm_page_alloc();
+    if (pa == 0)
+        panic("fork: no page for u");
+    bcopy((caddr_t) &u, (caddr_t) pa, USIZE);
+    if (spacenew((struct user *) pa) != 0)
+        panic("fork: no page for tables");
+    child->p_flag |= SUCORE;
+    return pa;
+}
+
+/*
+ * The zombie ran last on its u page and will not run again.  Process 0,
+ * on the boot's tables, is never reaped.
+ */
+void
+vm_reap(struct proc *p)
+{
+    struct user *up = (struct user *) p->p_addr;
+
+    spacefree((u_int *) up->u_crp[1]);
+    vm_page_free(p->p_addr);
 }

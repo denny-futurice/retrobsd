@@ -420,9 +420,16 @@ void readpr()
             saddr = (off_t)p->p_saddr * DEV_BSIZE;
             file = swap;
         }
-        lseek(file, addr, 0);
-        if (read(file, (char *)&up, sizeof(up)) != sizeof(up))
-            continue;
+        /* Under the PMMU kernel the u area stays in core (SUCORE, D104). */
+        if (p->p_flag & SUCORE) {
+            lseek(swmem, (long)p->p_addr, 0);
+            if (read(swmem, (char *)&up, sizeof(up)) != sizeof(up))
+                continue;
+        } else {
+            lseek(file, addr, 0);
+            if (read(file, (char *)&up, sizeof(up)) != sizeof(up))
+                continue;
+        }
         if (up.u_ttyp == NULL)
             continue;
 

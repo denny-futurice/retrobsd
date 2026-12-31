@@ -13,6 +13,7 @@
 #include <sys/file.h>
 #include <sys/wait.h>
 #include <sys/kernel.h>
+#include <sys/vmmodel.h>
 
 /*
  * Notify parent that vfork child is finished with parent's data.  Called
@@ -202,6 +203,7 @@ loop:
                 return(error);
         }
         ruadd(&u.u_cru, &p->p_ru);
+        vm_reap(p);
         p->p_xstat = 0;
         p->p_stat = NULL;
         p->p_pid = 0;

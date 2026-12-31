@@ -103,6 +103,7 @@ struct user {
     } u_ncache;
 #ifdef __mc68000__
     struct fpstate u_fpstate;       /* user FPU state (D12, D28) */
+    u_int   u_crp[2];               /* user root pointer, PMMU (D104) */
 #endif
     int     u_stack[1];             /* kernel stack per user
                                      * extends from u + USIZE

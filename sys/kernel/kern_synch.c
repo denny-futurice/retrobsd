@@ -12,6 +12,7 @@
 #include <sys/vm.h>
 #include <sys/kernel.h>
 #include <sys/systm.h>
+#include <sys/vmmodel.h>
 
 #define SQSIZE  16              /* Must be power of 2 */
 
@@ -408,7 +409,7 @@ swtch()
      * child while proc 0 swaps it out at boot, and that swap I/O may
      * sleep when the disk is interrupt driven (D38).
      */
-    if (proc[0].p_addr != (size_t) &u) {
+    if (proc[0].p_addr != vm_ucur()) {
         if (setjmp (&u.u_rsave)) {
             /* Returned from swapper to user process. */
             return;

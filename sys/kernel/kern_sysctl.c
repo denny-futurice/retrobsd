@@ -50,6 +50,7 @@
 #include <sys/sysctl.h>
 #include <machine/cpu.h>
 #include <sys/conf.h>
+#include <sys/vmmodel.h>
 
 sysctlfn kern_sysctl;
 sysctlfn hw_sysctl;
@@ -682,10 +683,11 @@ fill_from_u (struct proc *p, uid_t *rup, struct tty **ttp, dev_t *tdp)
         ttyd = NODEV;
         goto out;
     }
-    if (p->p_flag & SLOAD) {
-        ttyd = ((struct user *)p->p_addr)->u_ttyd;
-        ttyp = ((struct user *)p->p_addr)->u_ttyp;
-        ruid = ((struct user *)p->p_addr)->u_ruid;
+    up = vm_uarea(p);
+    if (up) {
+        ttyd = up->u_ttyd;
+        ttyp = up->u_ttyp;
+        ruid = up->u_ruid;
     } else {
         bp = geteblk();
         bp->b_dev = swapdev;

@@ -356,15 +356,15 @@ baduarange(caddr_t addr, u_int len)
 
 /*
  * The bytes from a kernel address to the end of its region, 0 if it is in
- * none.  The kernel's regions are its RAM below the user region and u,
- * which the PMMU model maps elsewhere (D102).
+ * none.  The kernel's regions are the model's KMEM range, its RAM below
+ * the user region or, under the PMMU, the RAM of the page pool (D104),
+ * and u, which the PMMU model maps elsewhere (D102).
  */
 static u_int
 kroom(caddr_t addr)
 {
-    if (addr >= (caddr_t) KERNEL_DATA_START &&
-        addr < (caddr_t) KERNEL_DATA_END)
-        return (caddr_t) KERNEL_DATA_END - addr;
+    if (addr >= (caddr_t) KMEM_START && addr < (caddr_t) KMEM_END)
+        return (caddr_t) KMEM_END - addr;
     if (addr >= (caddr_t) UADDR && addr < (caddr_t) UADDR + USIZE)
         return (caddr_t) UADDR + USIZE - addr;
     return 0;

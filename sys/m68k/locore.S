@@ -1,3 +1,5 @@
+#include <sys/vmmodel.h>
+
 /*
  * Exception, trap and interrupt entry for the 68030 (D22).
  *
@@ -90,8 +92,9 @@ fpfault_state:
  * Context switch, after PIC32's startup.S and NetBSD's m68k locore.
  * Offsets are checked in trap.c.
  */
-P_ADDR          = 56                    /* struct proc p_addr */
+P_ADDR          = 28                    /* struct proc p_addr */
 U_FPSTATE       = 1002                  /* struct user u_fpstate */
+U_CRP           = U_FPSTATE + 324       /* struct user u_crp */
 FPS_REGS        = 216                   /* struct fpstate fps_regs */
 FPS_FPCR        = 312                   /* fps_fpcr, fps_fpsr, fps_fpiar */
 LABEL_PC        = 48                    /* label_t val[12] */
@@ -194,6 +197,51 @@ setjmp:
         rts
         .size   setjmp, . - setjmp
 
+#ifdef VM_URESIDENT
+/*
+ * void longjmp(size_t unew, label_t *env);
+ *
+ * Return 1 from the setjmp() that saved env.  If unew, the physical
+ * address of a u page, is not the one mapped at u (curupa), that process
+ * is switched in first (D104): the FPU state is saved in u, the
+ * supervisor tables' descriptor for u is pointed at the new page, the
+ * ATC is flushed and the new process's user root is loaded from its u,
+ * and its FPU state is loaded.  The caches are logical (D99): both are
+ * cleared before the new u is read.  The kernel stack lives in u, so the
+ * switch runs at IPL 7 without the stack, and env is read only after it,
+ * from the new u.  Loading CRP flushes the ATC again (MC68030UM 9.7.1).
+ * Returns at IPL 0, as PIC32 does.
+ */
+        .globl  longjmp
+        .type   longjmp, @function
+longjmp:
+        move.w  #0x2700, %sr
+        move.l  8(%sp), %a1             /* env */
+        move.l  4(%sp), %d1             /* unew */
+        cmp.l   curupa, %d1
+        beq     2f
+
+        lea     u+U_FPSTATE, %a0
+        FPSAVE
+        move.l  %d1, curupa
+        addq.l  #1, %d1                 /* DT_PAGE */
+        move.l  upte, %a0
+        move.l  %d1, (%a0)
+        pflusha
+        movec   %cacr, %d0
+        or.w    #0x0808, %d0            /* CD, CI */
+        movec   %d0, %cacr
+        pmove   u+U_CRP, %crp
+        lea     u+U_FPSTATE, %a0
+        FPRESTORE
+
+2:      movem.l (%a1)+, %d2-%d7/%a2-%a7
+        move.l  (%a1), (%sp)            /* pc */
+        moveq   #1, %d0
+        move.w  #0x2000, %sr
+        rts
+        .size   longjmp, . - longjmp
+#else
 /*
  * void longjmp(size_t unew, label_t *env);
  *
@@ -239,6 +287,7 @@ longjmp:
         move.w  #0x2000, %sr
         rts
         .size   longjmp, . - longjmp
+#endif /* VM_URESIDENT */
 
 /*
  * int badaddr(caddr_t addr, int size): read size bytes (1, 2 or 4) at

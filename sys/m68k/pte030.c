@@ -99,3 +99,34 @@ pte_find(u_int *root, u_int va)
         return 0;
     return &((u_int *) (d & TBL_ADDR))[PTE_C(va)];
 }
+
+u_int
+pte_remove(u_int *root, u_int va)
+{
+    u_int *d, pa;
+
+    d = pte_find(root, va);
+    if (d == 0 || (*d & DT_MASK) != DT_PAGE)
+        return 0;
+    pa = *d & PG_FRAME;
+    *d = DT_INVALID;
+    return pa;
+}
+
+void
+pte_destroy(u_int *root, int n)
+{
+    u_int *b;
+    int i, j;
+
+    for (i = 0; i < n; i++) {
+        if ((root[i] & DT_MASK) != DT_TABLE4)
+            continue;
+        b = (u_int *) (root[i] & TBL_ADDR);
+        for (j = 0; j < NTE; j++)
+            if ((b[j] & DT_MASK) == DT_TABLE4)
+                pte_free((u_int *) (b[j] & TBL_ADDR));
+        pte_free(b);
+        root[i] = DT_INVALID;
+    }
+}

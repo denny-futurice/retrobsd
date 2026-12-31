@@ -330,6 +330,7 @@ int savcom(int puid)
 {
     char    *tp;
     off_t   addr;
+    int     ufile;
     off_t   daddr, saddr;
     struct psout   *a;
     struct proc    *procp  = mproc;
@@ -347,8 +348,14 @@ int savcom(int puid)
         saddr = (off_t)procp->p_saddr * DEV_BSIZE;
         file = swap;
     }
-    lseek(file, addr, 0);
-    if (read(file, (char *) up, sizeof (u)) != sizeof (u))
+    /* Under the PMMU kernel the u area stays in core (SUCORE, D104). */
+    ufile = file;
+    if (procp->p_flag & SUCORE) {
+        addr = procp->p_addr;
+        ufile = mem;
+    }
+    lseek(ufile, addr, 0);
+    if (read(ufile, (char *) up, sizeof (u)) != sizeof (u))
         return(0);
 
     txtsiz = up->u_tsize;       /* set up address maps for user pcs */

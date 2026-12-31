@@ -39,4 +39,17 @@ int     pte_enter(u_int *root, u_int va, u_int pa, u_int flags);
 /* The level C descriptor of va, or 0 if its tables are not there. */
 u_int  *pte_find(u_int *root, u_int va);
 
+/*
+ * Unmap the page at va: the physical address it had, or 0 if it was not
+ * mapped.  Its tables stay.  The caller flushes the ATC entry and, the
+ * data cache being logical, the cache.
+ */
+u_int   pte_remove(u_int *root, u_int va);
+
+/*
+ * Free the level B and C tables under the first n entries of root, but
+ * not root itself nor the pages they map.
+ */
+void    pte_destroy(u_int *root, int n);
+
 #endif /* _MACHINE_PTE030_H_ */

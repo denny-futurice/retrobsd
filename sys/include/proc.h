@@ -24,6 +24,9 @@ struct  proc {
     short   p_ppid;                 /* process id of parent */
     long    p_sig;                  /* signals pending to this process */
     int     p_stat;
+    size_t  p_addr;                 /* the u area: its kernel address in
+                                     * core, its swap address when out;
+                                     * kept for zombies until reaped */
 
     /*
      * Union to overwrite information no longer needed by ZOMBIED
@@ -46,7 +49,6 @@ struct  proc {
             long    P_sigcatch;     /* signals being caught by user */
             short   P_pgrp;         /* name of process group leader */
             struct  proc *P_link;   /* linked list of running processes */
-            size_t  P_addr;         /* address of u. area */
             size_t  P_daddr;        /* address of data area */
             size_t  P_saddr;        /* address of stack area */
             size_t  P_dsize;        /* size of data area (clicks) */
@@ -72,7 +74,6 @@ struct  proc {
 #define p_sigcatch      p_un.p_alive.P_sigcatch
 #define p_pgrp          p_un.p_alive.P_pgrp
 #define p_link          p_un.p_alive.P_link
-#define p_addr          p_un.p_alive.P_addr
 #define p_daddr         p_un.p_alive.P_daddr
 #define p_saddr         p_un.p_alive.P_saddr
 #define p_dsize         p_un.p_alive.P_dsize
@@ -291,6 +292,8 @@ void execsigs(register struct proc *p);
 #define SSWAP       0x0008  /* save area flag */
 #define P_TRACED    0x0010  /* process is being traced */
 #define P_WAITED    0x0020  /* another tracing flag */
+#define SUCORE      0x0040  /* u area in core at p_addr, even when
+                             * swapped out (PMMU model, D104) */
 #define P_SINTR     0x0080  /* sleeping interruptibly */
 #define SVFORK      0x0100  /* process resulted from vfork() */
 #define SVFPRNT     0x0200  /* parent in vfork, waiting for child */

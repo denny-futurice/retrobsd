@@ -10,20 +10,29 @@
 #include <sys/buf.h>
 #include <sys/systm.h>
 #include <sys/vm.h>
+#include <sys/vmmodel.h>
+
+/*
+ * The u area goes to swap with the image, into u0 when it comes back,
+ * unless the model keeps it in core (VM_URESIDENT, D104).
+ */
+#ifdef VM_URESIDENT
+#define USWAP           0
+#else
+#define USWAP           USIZE
+#endif
 
 /*
  * Swap a process in.
  * Allocate data and possible text separately.  It would be better
  * to do largest first.  Text, data, and stack are allocated in
  * that order, as that is likely to be in order of size.
- * U area goes into u0 buffer.
  */
 void
 swapin (struct proc *p)
 {
     size_t daddr = USER_DATA_START;
     size_t saddr = USER_DATA_END - p->p_ssize;
-    size_t uaddr = (size_t) &u0;
 
     if (p->p_dsize) {
         swap (p->p_daddr, daddr, p->p_dsize, B_READ);
@@ -33,12 +42,14 @@ swapin (struct proc *p)
         swap (p->p_saddr, saddr, p->p_ssize, B_READ);
         mfree (swapmap, btod (p->p_ssize), p->p_saddr);
     }
-    swap (p->p_addr, uaddr, USIZE, B_READ);
+#ifndef VM_URESIDENT
+    swap (p->p_addr, (size_t) &u0, USIZE, B_READ);
     mfree (swapmap, btod (USIZE), p->p_addr);
+    p->p_addr = (size_t) &u0;
+#endif
 
     p->p_daddr = daddr;
     p->p_saddr = saddr;
-    p->p_addr = uaddr;
     if (p->p_stat == SRUN)
         setrq (p);
     p->p_flag |= SLOAD;
@@ -67,8 +78,9 @@ swapout (struct proc *p, int freecore, u_int odata, u_int ostack)
         odata = p->p_dsize;
     if (ostack == (u_int) X_OLDSIZE)
         ostack = p->p_ssize;
+    /* Swap starts at block 1: a[2] is not 0 even when USWAP is. */
     if (malloc3 (swapmap, btod (p->p_dsize), btod (p->p_ssize),
-        btod (USIZE), a) == NULL)
+        btod (USWAP), a) == NULL)
         panic ("out of swap space");
     p->p_flag |= SLOCK;
     if (odata) {
@@ -94,10 +106,12 @@ swapout (struct proc *p, int freecore, u_int odata, u_int ostack)
         u.u_ru.ru_nswap++;
         splx (s);
     }
+#ifndef VM_URESIDENT
     swap (a[2], p->p_addr, USIZE, B_WRITE);
+    p->p_addr = a[2];
+#endif
     p->p_daddr = a[0];
     p->p_saddr = a[1];
-    p->p_addr = a[2];
     p->p_flag &= ~(SLOAD|SLOCK);
     p->p_time = 0;
 

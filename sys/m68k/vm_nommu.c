@@ -79,7 +79,11 @@ vm_fork(struct proc *parent, struct proc *child, int isvfork)
      */
     savefpu();
     parent->p_stat = SIDL;
+#ifdef VM_URESIDENT
+    child->p_addr = vm_ufork(child);
+#else
     child->p_addr = parent->p_addr;
+#endif
     child->p_stat = SRUN;
     swapout(child, X_DONTFREE, X_OLDSIZE, X_OLDSIZE);
     child->p_flag |= SSWAP;

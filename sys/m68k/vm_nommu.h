@@ -15,6 +15,20 @@
 #define vm_startup()            ((void) 0)
 
 /*
+ * The u areas: the running process's is u, the one swapped in last u0
+ * (exchanged by longjmp), the others are on swap.  Nothing to free when
+ * a zombie is reaped.
+ */
+/* /dev/kmem and kernel addresses: the kernel region. */
+#define KMEM_START              KERNEL_DATA_START
+#define KMEM_END                KERNEL_DATA_END
+
+#define vm_ucur()               ((size_t) &u)
+#define vm_uarea(p)             ((p)->p_flag & SLOAD ? \
+                                 (struct user *) (p)->p_addr : (struct user *) 0)
+#define vm_reap(p)              ((void) 0)
+
+/*
  * Raw I/O transfers straight to and from the window: the buffer only has
  * to lie in it, and the image is kept in core by SLOCK in physio().
  */
