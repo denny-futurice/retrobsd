@@ -85,8 +85,8 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	planar.o font8x8.o spleen8x16.o devsw.o disklabel.o machdep.o \
 	mem.o signal.o swap.o sysctl.o locore.o trap.o vm_nommu.o \
 	vterm_kern.o encoding.o keyboard.o parser.o pen.o state.o \
-	unicode.o vterm.o mmu030.o pmap.o pte030.o vm_page.o scsi_subr.o \
-	sd.o wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
+	unicode.o vterm.o copy030.o mmu030.o pmap.o pte030.o vm_page.o \
+	scsi_subr.o sd.o wd33c93.o board.o clock.o rtc.o ser.o ahsc.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -457,6 +457,9 @@ unicode.o: $S/m68k/vterm/src/unicode.c ${SYSTEM_DEP}
 
 vterm.o: $S/m68k/vterm/src/vterm.c ${SYSTEM_DEP}
 	${COMPILE_C}
+
+copy030.o: $S/m68k/copy030.S ${SYSTEM_DEP}
+	${COMPILE_S}
 
 mmu030.o: $S/m68k/mmu030.S ${SYSTEM_DEP}
 	${COMPILE_S}

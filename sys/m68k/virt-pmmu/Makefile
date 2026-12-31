@@ -74,8 +74,8 @@ OBJS = exec_aout.o exec_conf.o exec_script.o exec_subr.o init_main.o \
 	ufs_subr.o ufs_syscalls.o ufs_syscalls2.o vfs_vnops.o vm_sched.o \
 	vm_swap.o vm_swp.o clock_subr.o cons.o devsw.o disklabel.o \
 	machdep.o mem.o signal.o swap.o sysctl.o locore.o trap.o \
-	vm_nommu.o mmu030.o pmap.o pte030.o vm_page.o board.o clock.o \
-	gftty.o vd.o 
+	vm_nommu.o copy030.o mmu030.o pmap.o pte030.o vm_page.o board.o \
+	clock.o gftty.o vd.o 
 
 CFILES = $S/kernel/exec_aout.c $S/kernel/exec_conf.c \
 	$S/kernel/exec_script.c $S/kernel/exec_subr.c \
@@ -379,6 +379,9 @@ trap.o: $S/m68k/trap.c ${SYSTEM_DEP}
 
 vm_nommu.o: $S/m68k/vm_nommu.c ${SYSTEM_DEP}
 	${COMPILE_C}
+
+copy030.o: $S/m68k/copy030.S ${SYSTEM_DEP}
+	${COMPILE_S}
 
 mmu030.o: $S/m68k/mmu030.S ${SYSTEM_DEP}
 	${COMPILE_S}

@@ -65,12 +65,6 @@ struct mmu_rootptr {
 #define MMUSR_T         0x0040          /* transparent, level 0 only */
 #define MMUSR_N         0x0007          /* levels searched */
 
-/* Function codes (table 4-1). */
-#define FC_UDATA        1
-#define FC_UPROG        2
-#define FC_SDATA        5
-#define FC_SPROG        6
-
 /* mmu030.S.  Loading TC, CRP or SRP also flushes the ATC. */
 void    mmu_settc(u_int tc);
 u_int   mmu_gettc(void);

@@ -308,8 +308,8 @@ copyinstr(caddr_t src, caddr_t dest, u_int maxlength, u_int *lencopied)
     }
     room = (caddr_t) USER_DATA_END - src;
     if (maxlength <= room)
-        return copystr(src, dest, maxlength, lencopied);
-    error = copystr(src, dest, room, lencopied);
+        return vm_copyinstr(src, dest, maxlength, lencopied);
+    error = vm_copyinstr(src, dest, room, lencopied);
     return error == ENOENT ? EFAULT : error;
 }
 
@@ -586,16 +586,14 @@ copyout(caddr_t from, caddr_t to, u_int nbytes)
 {
     if (baduarange(to, nbytes))
         return EFAULT;
-    bcopy(from, to, nbytes);
-    return 0;
+    return vm_copyout(from, to, nbytes);
 }
 
 int copyin (caddr_t from, caddr_t to, u_int nbytes)
 {
     if (baduarange(from, nbytes))
         return EFAULT;
-    bcopy(from, to, nbytes);
-    return 0;
+    return vm_copyin(from, to, nbytes);
 }
 
 int
@@ -603,7 +601,7 @@ fubyte(caddr_t addr)
 {
     if (baduaddr(addr))
         return -1;
-    return *(u_char *) addr;
+    return vm_fubyte(addr);
 }
 
 int
@@ -611,8 +609,7 @@ subyte(caddr_t addr, int byte)
 {
     if (baduaddr(addr))
         return -1;
-    *addr = byte;
-    return 0;
+    return vm_subyte(addr, byte);
 }
 
 int
@@ -620,6 +617,5 @@ suword(caddr_t addr, int word)
 {
     if (baduarange(addr, sizeof(int)))
         return -1;
-    *(int *) addr = word;
-    return 0;
+    return vm_suword(addr, word);
 }

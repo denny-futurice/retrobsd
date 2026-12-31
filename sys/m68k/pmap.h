@@ -37,6 +37,9 @@
  */
 #define VM_URESIDENT            1
 
+/* The user access routines use moves and can fault (copy030.S, D105). */
+#define VM_MOVES                1
+
 #if defined(KERNEL) && !defined(__ASSEMBLER__) && !defined(LDSCRIPT)
 
 /* Translation on, from startup.S, before main() and with .bss clear. */
@@ -66,6 +69,19 @@ size_t  vm_ufork (struct proc *child);
 
 /* Free a reaped zombie's u page and its tables. */
 void    vm_reap (struct proc *p);
+
+/*
+ * User access with moves in user data space (copy030.S, D105), after
+ * machdep.c has checked the range; a fault returns EFAULT (vm_fubyte,
+ * vm_subyte and vm_suword: -1) through u.u_onfault.  vm_copyinstr is
+ * copystr from user space: 0, ENOENT if maxlength runs out, or EFAULT.
+ */
+int     vm_copyin (caddr_t ufrom, caddr_t kto, u_int n);
+int     vm_copyout (caddr_t kfrom, caddr_t uto, u_int n);
+int     vm_copyinstr (caddr_t ufrom, caddr_t kto, u_int maxlength, u_int *lencopied);
+int     vm_fubyte (caddr_t addr);
+int     vm_subyte (caddr_t addr, int byte);
+int     vm_suword (caddr_t addr, int word);
 
 /* Raw I/O, as in the no-MMU model: the window is mapped one to one. */
 #define vslock(base, len)       (baduarange(base, len) ? EFAULT : 0)

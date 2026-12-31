@@ -14,19 +14,30 @@
 /* Nothing to fit: the window is in the kernel's RAM. */
 #define vm_startup()            ((void) 0)
 
+/* /dev/kmem and kernel addresses: the kernel region. */
+#define KMEM_START              KERNEL_DATA_START
+#define KMEM_END                KERNEL_DATA_END
+
 /*
  * The u areas: the running process's is u, the one swapped in last u0
  * (exchanged by longjmp), the others are on swap.  Nothing to free when
  * a zombie is reaped.
  */
-/* /dev/kmem and kernel addresses: the kernel region. */
-#define KMEM_START              KERNEL_DATA_START
-#define KMEM_END                KERNEL_DATA_END
-
 #define vm_ucur()               ((size_t) &u)
 #define vm_uarea(p)             ((p)->p_flag & SLOAD ? \
                                  (struct user *) (p)->p_addr : (struct user *) 0)
 #define vm_reap(p)              ((void) 0)
+
+/*
+ * User access after machdep.c has checked the range: the window is
+ * plain memory to the kernel, so nothing can fault.
+ */
+#define vm_copyin(uf, kt, n)    (bcopy(uf, kt, n), 0)
+#define vm_copyout(kf, ut, n)   (bcopy(kf, ut, n), 0)
+#define vm_copyinstr(uf, kt, max, lenp) copystr(uf, kt, max, lenp)
+#define vm_fubyte(a)            (*(u_char *) (a))
+#define vm_subyte(a, b)         (*(a) = (b), 0)
+#define vm_suword(a, w)         (*(int *) (a) = (w), 0)
 
 /*
  * Raw I/O transfers straight to and from the window: the buffer only has

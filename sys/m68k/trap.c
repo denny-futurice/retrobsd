@@ -26,6 +26,7 @@ CTASSERT(F_u_offset, offsetof(struct trapframe, F_u) == 68 + FMT0SIZE);
 CTASSERT(p_addr_offset, offsetof(struct proc, p_addr) == 28);
 CTASSERT(u_fpstate_offset, offsetof(struct user, u_fpstate) == 1002);
 CTASSERT(u_crp_offset, offsetof(struct user, u_crp) == 1002 + 324);
+CTASSERT(u_onfault_offset, offsetof(struct user, u_onfault) == 1002 + 332);
 CTASSERT(fps_regs_offset, offsetof(struct fpstate, fps_regs) == 216);
 CTASSERT(fps_fpcr_offset, offsetof(struct fpstate, fps_fpcr) == 312);
 CTASSERT(label_pc_offset, sizeof(label_t) == 13 * 4);
@@ -300,6 +301,7 @@ trap(struct trapframe *tf)
     int vec = tf->tf_vector >> 2;
     int psig = 0;
     time_t syst;
+    struct busfault bf;
 
     if ((u_int) tf < (u_int) &u + sizeof(u)) {
         dumpregs(tf);
@@ -319,6 +321,14 @@ trap(struct trapframe *tf)
             trimframe(tf);
             tf->tf_pc = nofault;
             nofault = 0;
+            return;
+        }
+        if (vec == T_BUSERR && u.u_onfault && busfault(tf, &bf) &&
+            bf.bf_fc == FC_UDATA) {
+            /* A user access routine's moves: it returns EFAULT (D105). */
+            trimframe(tf);
+            tf->tf_pc = u.u_onfault;
+            u.u_onfault = 0;
             return;
         }
         if (vec == T_TRACE &&

@@ -99,6 +99,12 @@ struct trapframe {
  * is at the stage B address in a format B frame and at pc + 4 in a
  * format A frame, stage C two bytes below it.
  */
+/* Function codes (MC68030UM table 4-1). */
+#define FC_UDATA        1
+#define FC_UPROG        2
+#define FC_SDATA        5
+#define FC_SPROG        6
+
 struct busfault {
     u_int   bf_addr;
     u_short bf_fc;
@@ -125,7 +131,7 @@ busfault(const struct trapframe *tf, struct busfault *bf)
         return 0;
     stageb = tf->tf_format == 0xB ? tf->F_u.F_fmtB.f_sba : tf->tf_pc + 4;
     bf->bf_addr = f->f_ssw & SSW_FC ? stageb - 2 : stageb;
-    bf->bf_fc = tf->tf_sr & 0x2000 ? 6 : 2;     /* program space, by SR's S */
+    bf->bf_fc = tf->tf_sr & 0x2000 ? FC_SPROG : FC_UPROG;   /* by SR's S */
     bf->bf_flags = BF_INSN;
     return 1;
 }

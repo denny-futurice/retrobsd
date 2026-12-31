@@ -92,6 +92,7 @@ m68k/vterm/src/pen.c            optional ite
 m68k/vterm/src/state.c          optional ite
 m68k/vterm/src/unicode.c        optional ite
 m68k/vterm/src/vterm.c          optional ite
+m68k/copy030.S                  optional pmmu_68030
 m68k/mmu030.S                   optional pmmu_68030
 m68k/pmap.c                     optional pmmu_68030
 m68k/pte030.c                   optional pmmu_68030
