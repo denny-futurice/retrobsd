@@ -1577,6 +1577,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   The user window can stay at `0x80000` in both builds. How the
   supervisor space itself is mapped (tables or TT0/TT1, and the kernel
   link address) is left to the M8 decide task.
+- **Amended by D101:** on the A3000 the user window stays at the board's
+  address, `0x07080000`, in both builds (D78), not at `0x80000`.
 
 ## D68: One codebase, memory model chosen at configuration time
 
@@ -1642,6 +1644,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Superseded in part by D70:** the PMMU kernel is not linked at 0 and
   mapped by tables; TT0 maps the fast RAM block holding it, and the
   kernel is linked at its physical address there.
+- **Amended by D101:** `/dev/mem` in the PMMU model gives identity
+  access within the TT blocks, without temporary mappings.
 
 ## D69: Several CPU and memory model builds per board
 
@@ -1745,6 +1749,9 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   kernel link address at 0 for the PMMU build. The M12 tasks follow this
   entry. M18 gets a task for a kernel that takes the memory map from the
   loader.
+- **Amended by D101:** TT1 is used, supervisor-only, for the A3000's low
+  16 MB, so the supervisor tables map only the u area. The PMMU user
+  window is 8 MB, the pool is fast RAM only until M13.
 
 ## D71: WinUAE tests run as the Kickstart ROM
 
@@ -3005,6 +3012,8 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
     so with separate address spaces a switch to another space clears
     both caches, in place of the swap-in clear.
   - Supersedes D34.
+- **Amended by D101:** the PMMU build keeps TT1 but for supervisor
+  accesses only (`0x00008543`).
 
 ## D100: Interrupt priority levels: handlers nest, spl raises, callouts at level 1
 - **Context:** every `spl` was IPL 7, inherited from PIC32, and `intr()`
@@ -3089,3 +3098,55 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   - The worst time the clock is masked on the A3000 drops from at least
     4.4 ms to under 1 ms in these runs; to check on hardware in M18.
   - Supersedes D33's "handlers never nest".
+
+## D101: The M12 virtual memory plan
+- **Context:** M12 brings in the 68030 PMMU model (D66, D67, D68, D70).
+  `docs/porting/07-virtual-memory.md` plans it against the inherited
+  2.11 kernel and the decisions made since D70: the per-board userland
+  linked at the board's window (D78), the scheduler's residency and
+  `swap()` count (D94), fault validation (D98), the caches and TT1 (D99)
+  and interrupt levels (D100). Its open questions were put to the owner.
+- **Decision:** the plan in `07-virtual-memory.md` is agreed, with these
+  answers (its part E):
+  - **User address:** the A3000 userland stays linked at `0x07080000`,
+    and the same board tree's binaries run under both A3000 kernels.
+    TT0 and TT1 match only supervisor accesses, so user addresses in the
+    TT0 block's range do not clash (amends D67).
+  - **TT1 supervisor-only** in the PMMU build, `0x00008543` (FC base 4,
+    mask 3) in place of D99's `0x00008507`, so user programs cannot reach
+    chip RAM, the CIAs or the custom chips. TT0 is `0x07008143`. The
+    supervisor tables map only the u area (amends D70 and D99).
+  - **User window: 8 MB** in the PMMU build, `0x07080000`-`0x07880000`;
+    `MAXMEM` and `USER_DATA_END` differ by model, the no-MMU window stays
+    256 KB. Tables are built only for pages in use. The A3000 disk's
+    swap partition (2 MB today) grows to hold at least one full-size
+    process.
+  - **Swap on `sd0b`** in the PMMU build, no `md0`: the fast RAM above
+    the kernel is the page pool.
+  - **Growth without free pages** swaps the process out at its new size,
+    as 2.11's `expand()`; calls fail only when swap is full.
+  - **Page pool:** fast RAM only; chip RAM joins it in M13, mapped CI.
+  - **Fast RAM beyond the TT0 block:** each further block is mapped one
+    to one, cached, supervisor-only, by early termination page
+    descriptors in the SRP tables (16 MB per level A descriptor, 256 KB
+    per level B), so the kernel still reaches every pool page at its
+    physical address. The page pool takes a list of RAM blocks from the
+    board. Implemented in M13 on WinUAE Zorro III fast RAM; the list
+    comes from loadbsd in M18 (D70). Zorro II RAM, under TT1's CI
+    block, stays out of the pool until M18. This replaces D70's "TT1 is
+    free (a second fast RAM block if one is needed)".
+  - **`/dev/mem`:** identity access within the two TT blocks, `EFAULT`
+    elsewhere (amends D68).
+  - **`virt-pmmu`** is removed once `a3000-030` builds the real model.
+  - **`u` address:** the last page below `0xFF000000` (`0xFEFFF000`),
+    outside both TT blocks, mapped by SRP.
+  - **2.11BSD code** (`expand()`, `sched()`, `swapin`/`swapout` in
+    `docs/BSD2.11/src/sys/sys`) may be copied with its notice, asked
+    case by case.
+- **Consequences:** the M12 section of `02-backlog.md` is the plan's
+  task list, in implementation order; it includes a task to enlarge
+  the A3000 disk's swap partition. Fast RAM beyond the TT0 block and
+  chip RAM in the pool are M13 tasks. The interface in
+  `vmmodel.h` grows by the switch, swapping, `vm_exit`, the fault entry,
+  the residency test and the u area access, each moved first into the
+  no-MMU model.

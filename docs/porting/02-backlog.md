@@ -1115,13 +1115,14 @@ console, clock and probing are per-board.
 
 ## M12: Virtual memory
 
-The 68030 PMMU model as planned in M8 (D66-D68, D70), in the `PMMU_68030`
+The 68030 PMMU model as planned in M8 (D66-D68, D70) and in
+`07-virtual-memory.md` (D101), in the `PMMU_68030`
 build of the A3000 (M9), tested on WinUAE. Needs the fault handling
 validated in M11: page faults arrive as bus error frames. QEMU's 68030 has
 no PMMU (D25): code it cannot run is tested there with hand-built frames
 where possible. The no-MMU build keeps passing `make check`.
 
-- [ ] Build a separate architecture plan before implementation starts
+- [x] Build a separate architecture plan before implementation starts
       the architecture plan should go to: `docs/porting/07-virtual-memory.md`
 	  As a reference follow the layout of the graphics architecture document.
 	  The virtual memory architecture plan should contain:
@@ -1131,20 +1132,28 @@ where possible. The no-MMU build keeps passing `make check`.
 	  'Architecture diagram'
 	  'Open questions'
 	  'Pieces and where they live'
+      Done: `07-virtual-memory.md`, questions resolved in D101 (user window
+      at `0x07080000`, 8 MB; TT1 supervisor-only; swap on `sd0b`; fast RAM
+      pool; identity `/dev/mem`; `u` at `0xFEFFF000`)
 - [ ] MMU primitives: `TC`, `CRP`, `SRP`, `TT0`/`TT1` loads, `pflush`
       (all, by function code, by address) and `ptestr` wrappers, and the
       68030 bus error frame decoding (formats A and B: data fault
       address, or the stage B address for instruction faults; `ptestr`
-      to tell an invalid or write-protected page from a bus error)
+      to tell an invalid or write-protected page from a bus error).
+      Tests `uae-mmu`, `uae-mmutt`, `uae-mmufault`
 - [ ] Start-up with translation on: the fast RAM block address as a
       board configuration option, the kernel linked at its physical
       address there, TT0 over that 16 MB block (supervisor, cacheable);
-      supervisor tables for chip RAM, the custom chips, the CIAs and
-      Zorro space, cache-inhibited; `TC` with `SRE`, 4 KB pages, widths
-      8/6/6/12, the page size a build-time constant (D70)
-- [ ] Physical page allocator: free lists threaded through the free
-      pages, fast RAM before chip RAM; page tables and u areas come from
-      it, not from the kernel region
+      TT1 over the low 16 MB, supervisor only, cache-inhibited
+      (`0x00008543`, D101); supervisor tables for the u area only; `TC`
+      with `SRE`, 4 KB pages, widths 8/6/6/12, the page size a build-time
+      constant (D70); the PMMU kernel still runs one process and boots on
+      WinUAE
+- [ ] Physical page allocator over the board's list of RAM blocks: free
+      lists threaded through the free pages, fast RAM only (chip RAM
+      joins in M13, D101); page tables and u areas come from it, not from
+      the kernel region, through a small table allocator. Tests
+      `pagepool`, `ptebuild`
 - [ ] Per-process address space: a handle in `proc` replacing the
       `p_addr`/`p_daddr`/`p_saddr` double meaning; create, destroy,
       map and unmap pages with protection; the switch loads `CRP`,
@@ -1152,16 +1161,32 @@ where possible. The no-MMU build keeps passing `make check`.
       process's u area page at the fixed `u` address
 - [ ] User access through `moves` with fault recovery: `copyin`,
       `copyout`, `copyinstr`, `fu*`/`su*`; the trap code tells a fault
-      during a copy from a kernel fault
+      during a copy from a kernel fault. Test `uae-moves`
 - [ ] The `vm_` operations for real: exec, `brk` and stack growth
       (map and zero pages), fork by copying the image, `vfork` handing it
       over, process 1; `sched` without the one-process rule
       (`VM_ONECORE` stays a no-MMU property)
+- [ ] A per-model user window: 8 MB under the PMMU (`MAXMEM`,
+      `USER_DATA_END`), and an A3000 disk swap partition that holds at
+      least one full-size process (D101)
+- [ ] `vm_swp.c:swap()` submits the whole count and then does
+      `count -= count` (inherited); make it count the bytes actually
+      moved before any change that splits a transfer, keeping D40's rule
+      against switching while the u area is in flight
+
 - [ ] Whole-process swapping through each process's page list, when
-      memory runs out
+      memory runs out, to `sd0b`; growth without free pages swaps the
+      process out at its new size, as 2.11's `expand()` (D101)
+- [ ] The scheduler's residency policy (D94): `vm_sched.c` assumes one
+      resident user image, so two CPU-bound processes take turns on a
+      scale of seconds (the ages counted by `schedcpu`) and each turn
+      copies both images and both u areas through `md0`. With several
+      images in memory, change the policy rather than only the swap
+      calls, and measure the switch cost in M15
 - [ ] Raw I/O split at page boundaries with physical addresses for DMA
-      (the A3000 SDMAC), `/dev/mem` for the PMMU model (map physical
-      pages for a moment; `/dev/kmem` stays kernel addresses), core
+      (the A3000 SDMAC), `/dev/mem` for the PMMU model (identity
+      access within the TT blocks, D101; `/dev/kmem` stays kernel
+      addresses), core
       dumps read through the user access routines
 - [ ] Bounce buffers for DMA (moved from M10): a buffer the controller
       cannot reach goes through a kernel buffer it can, for user pages
@@ -1171,6 +1196,8 @@ where possible. The no-MMU build keeps passing `make check`.
       no-MMU A3000 needs none: the SDMAC reaches all fast RAM, kernel
       addresses are physical and unaligned buffers are polled (D84)
 - [ ] `ps`, `w` and `pstat` for the new `proc` fields
+- [ ] Remove `virt-pmmu` once `a3000-030` builds the real model (D101).
+      Test `boot-a3000-pmmu`
 - [ ] Measure in M15 before adopting: 4 KB against 8 KB pages
       (7/6/6/13), and the context switch and fork costs against the
       no-MMU build
@@ -1182,16 +1209,6 @@ where possible. The no-MMU build keeps passing `make check`.
       which forks every command
 - [ ] Optional, decided by M15 measurements: demand paging and page
       swapping, swap blocks kept in the free bits of invalid descriptors
-- [ ] The scheduler's residency policy (D94): `vm_sched.c` assumes one
-      resident user image, so two CPU-bound processes take turns on a
-      scale of seconds (the ages counted by `schedcpu`) and each turn
-      copies both images and both u areas through `md0`. With several
-      images in memory, change the policy rather than only the swap
-      calls, and measure the switch cost in M15
-- [ ] `vm_swp.c:swap()` submits the whole count and then does
-      `count -= count` (inherited); make it count the bytes actually
-      moved before any change that splits a transfer, keeping D40's rule
-      against switching while the u area is in flight
 
 ## M13: Memory size and tuning
 - [ ] Size the kernel to the board's memory instead of PIC32's 128 KB:
@@ -1202,6 +1219,13 @@ where possible. The no-MMU build keeps passing `make check`.
       the number of processes (swap space and `NPROC`). `vm_swap.c`
       panics when it cannot allocate swap for a process; fail the fork
       or exec instead
+- [ ] Chip RAM in the PMMU page pool, after fast RAM, mapped
+      cache-inhibited in the process's tables; the chip RAM left after
+      the console's boot allocation (D101)
+- [ ] Fast RAM beyond the TT0 block under the PMMU: each further block
+      mapped one to one by early termination descriptors in the SRP
+      tables and added to the page pool, tested on WinUAE with Zorro III
+      fast RAM (D101)
 
 ## M14: Userland completeness
 - [ ] Define what "full 2.11BSD" means (D94): a parity table against
