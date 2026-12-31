@@ -153,26 +153,62 @@
 #define BASEPRI(ps)     (((ps) & PSL_IPL) == 0)
 
 /*
- * Set the status register to `s' and return the previous value.
- * As on PIC32 there are only two levels for now: all interrupts
- * masked, or none.
+ * Interrupt priority levels (D100), as on the PDP-11: handlers nest, an
+ * interrupt at a higher level preempts a handler at a lower one.  A
+ * handler below spltty runs at spltty (trap.c intr()), so spltty covers
+ * every device whose handler reaches the tty or buffer code, and splbio
+ * is not above it.  The clock is level 6 on both boards; callouts run at
+ * level 1 (kern_clock.c hardclock()).
+ *   A3000 (Paula): serial transmit 1, keyboard and SCSI 2, vertical
+ *   blank 3, serial receive 5: splbio 2, spltty 5.
+ *   virt (Goldfish PICs): tty 1, virtio 2 to 5: splbio = spltty = 5.
  */
+#define IPL_SOFTCLOCK   1
+#if defined(A3000)
+#define IPL_BIO         2
+#define IPL_TTY         5
+#else
+#define IPL_BIO         5
+#define IPL_TTY         5
+#endif
+#define IPL_CLOCK       6
+#define IPL_HIGH        7
+#if IPL_BIO > IPL_TTY
+#error "splbio above spltty"
+#endif
+#define PSL_IPLN(n)     (PSL_S | (n) << 8)
+
+/* Set the status register to `s' and return the previous value. */
 static inline int
 _spl(int s)
 {
     int sr;
 
-    __asm__ volatile ("movew %%sr,%0; movew %1,%%sr"
+    __asm__ volatile ("moveq #0,%0; movew %%sr,%0; movew %1,%%sr"
         : "=&d" (sr) : "di" (s) : "memory");
     return sr;
 }
 
-#define splbio()        _spl(PSL_HIGHIPL)
-#define spltty()        _spl(PSL_HIGHIPL)
-#define splclock()      _spl(PSL_HIGHIPL)
+/* Raise the interrupt level to that of `s', never lower it. */
+static inline int
+_splraise(int s)
+{
+    int sr;
+
+    __asm__ volatile ("moveq #0,%0; movew %%sr,%0" : "=&d" (sr) : : "memory");
+    if ((sr & PSL_IPL) < (s & PSL_IPL))
+        __asm__ volatile ("movew %0,%%sr" : : "di" (s) : "memory");
+    return sr;
+}
+
+#define splsoftclock()  _splraise(PSL_IPLN(IPL_SOFTCLOCK))
+#define splbio()        _splraise(PSL_IPLN(IPL_BIO))
+#define spltty()        _splraise(PSL_IPLN(IPL_TTY))
+#define splclock()      _splraise(PSL_IPLN(IPL_CLOCK))
 #define splhigh()       _spl(PSL_HIGHIPL)
+#define spllowersoftclock() _spl(PSL_IPLN(IPL_SOFTCLOCK))
+/* No network: splnet() lowers, its callers use it to let interrupts in. */
 #define splnet()        _spl(PSL_LOWIPL)
-#define splsoftclock()  _spl(PSL_LOWIPL)
 #define spl0()          _spl(PSL_LOWIPL)
 #define splx(s)         _spl(s)
 

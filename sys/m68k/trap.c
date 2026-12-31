@@ -52,6 +52,13 @@ CTASSERT(user_fits, sizeof(struct user) < USIZE);
 #define T_FPLAST        54              /* FPU signaling NaN */
 #define T_USERVEC       64              /* first vectored interrupt */
 
+/*
+ * The least kernel stack left below an exception frame (D100):
+ * machdep.kstack_free.  Taken at every exception and interrupt, nested
+ * ones included, so it shows how deep handlers stack up.
+ */
+int kstack_free = USIZE;
+
 #define ISINTR(v)       ((v) == T_UNINITINT || \
                          ((v) >= T_SPURIOUS && (v) <= T_AUTOVEC7) || \
                          (v) >= T_USERVEC)
@@ -253,9 +260,10 @@ nosys()
 
 /*
  * Interrupt.  Autovectors 25 to 31 are levels 1 to 7, which the board
- * dispatches to the pending sources (D72).  Handlers run with all
- * interrupts masked, so they do not nest (D33); the return from the
- * exception restores the interrupted level.
+ * dispatches to the pending sources (D72).  The CPU has raised the level
+ * to the interrupt's; a handler below spltty runs at spltty, as the tty
+ * and buffer code expects (D100).  Higher levels nest; the return from
+ * the exception restores the interrupted level.
  */
 static void
 intr(struct trapframe *tf, int vec)
@@ -269,7 +277,8 @@ intr(struct trapframe *tf, int vec)
         printf("*** stray interrupt, vector %d\n", vec);
         return;
     }
-    splhigh();
+    if (level < IPL_TTY)
+        spltty();
     board_intr(tf, level);
 }
 
@@ -288,6 +297,8 @@ trap(struct trapframe *tf)
         panic("stack overflow");
         /*NOTREACHED*/
     }
+    if ((int) ((u_int) tf - ((u_int) &u + sizeof(u))) < kstack_free)
+        kstack_free = (u_int) tf - ((u_int) &u + sizeof(u));
 
     if (! USERMODE(tf->tf_sr)) {
         if (ISINTR(vec)) {

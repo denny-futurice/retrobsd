@@ -243,7 +243,7 @@ hardclock(caddr_t pc, int ps)
     }
 
     if (needsoft && BASEPRI(ps)) {  /* if ps is high, just return */
-//      (void) splsoftclock();
+        (void) spllowersoftclock();
         softclock (pc, ps);
     }
 }

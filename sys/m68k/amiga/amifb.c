@@ -389,8 +389,11 @@ fb_setcolor(int index, int r, int g, int b)
 static void
 bell_end(caddr_t arg)
 {
+    int s = spltty();
+
     fb.bell = 0;
     CUSTOM(COLOR(0)) = fb.color0;
+    splx(s);
 }
 
 /* The background inverted for a tenth of a second; not before the clock runs. */

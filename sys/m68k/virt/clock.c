@@ -8,12 +8,14 @@
 #include <sys/user.h>
 #include <sys/proc.h>
 #include <machine/frame.h>
+#include <machine/board.h>
 #include <machine/virt/virt.h>
 
 #define TICK_NS         (1000000000 / HZ)
 #define RTC(base, reg)  VIRT_REG((base) + (reg))
 
 static unsigned long long nexttick;     /* RTC 1 time of the next tick */
+u_int clock_late_max;                   /* us, machdep.clock_late_max */
 static volatile u_int ticks;            /* since clkstart(), for sc_msec() */
 
 static void
@@ -56,11 +58,17 @@ clkstart()
  * The tick, from intr() at level 6.  The next alarm is one tick after
  * the previous one, not after now, so ticks do not drift.  If ticks were
  * missed it is already due and fires again as soon as this returns: the
- * missed ticks come in a burst (as in NetBSD).
+ * missed ticks come in a burst (as in NetBSD).  How late the tick is
+ * taken is kept in clock_late_max (D100), but not for the first tick,
+ * held off while main() boots at IPL 7.
  */
 void
 clockintr(struct trapframe *tf)
 {
+    int late = (int) (RTC(VIRT_RTC_TICK, GF_RTC_TIME_LOW) - (u_int) nexttick) / 1000;
+
+    if (ticks != 0 && late > (int) clock_late_max)
+        clock_late_max = late;
     RTC(VIRT_RTC_TICK, GF_RTC_CLEAR_INTERRUPT) = 0;
     nexttick += TICK_NS;
     setalarm(nexttick);

@@ -12,6 +12,7 @@
 #include <sys/inode.h>
 #include <sys/sysctl.h>
 #include <machine/cpu.h>
+#include <machine/board.h>
 #include <sys/tty.h>
 #include <sys/systm.h>
 #include <sys/dk.h>
@@ -193,6 +194,8 @@ static const struct {
  * symbol addresses (D24).  __sysctl() does not check root for these, so a
  * request that changes anything must call suser() itself (D35).
  */
+extern int kstack_free;
+
 int
 cpu_sysctl (int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp, size_t newlen)
 {
@@ -236,6 +239,16 @@ cpu_sysctl (int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp, s
             }
         }
         return EOPNOTSUPP;
+
+    case CPU_KSTACK_FREE:
+        if (namelen != 1)
+            return ENOTDIR;
+        return sysctl_rdint(oldp, oldlenp, newp, kstack_free);
+
+    case CPU_CLOCK_LATE_MAX:
+        if (namelen != 1)
+            return ENOTDIR;
+        return sysctl_rdint(oldp, oldlenp, newp, clock_late_max);
 
     default:
         return EOPNOTSUPP;

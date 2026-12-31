@@ -34,6 +34,13 @@ void board_halt(void) __attribute__((noreturn));
 void board_reset(void) __attribute__((noreturn));
 
 /*
+ * The latest the board's clock tick has been taken, in microseconds
+ * (D100): the longest the clock's level stayed masked, roughly.
+ * machdep.clock_late_max.
+ */
+extern u_int clock_late_max;
+
+/*
  * Set by the board to copy the console output to serial unit 0 too, when
  * the console is another device (D92).  The board initialises the port.
  */
