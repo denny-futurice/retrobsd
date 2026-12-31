@@ -252,8 +252,9 @@
 #        boot-a3000-pmmu  boot-a3000 with the a3000-030 kernel, which turns
 #                     translation on (D102): TT0 over its fast RAM, TT1 over
 #                     the low 16 MB, both supervisor only, the u page at
-#                     0xfefff000 through SRP and the user window through CRP,
-#                     one to one; the kernel prints the TC, TT0 and TT1 values
+#                     0xfefff000 through SRP and each process's pages
+#                     through its own CRP root (D106); the kernel prints the
+#                     TC, TT0 and TT1 values
 #        fault-a3000  as boot-a3000, with faulttest.c added to the disk:
 #                     fault-a3000.cmds runs its checks at the root shell,
 #                     user bus and address errors resumed by a SIGBUS
@@ -262,7 +263,12 @@
 #                     the faults in dmesg (D98).  faulttest's fpe check is
 #                     left out: WinUAE starts the FPU exception handler at
 #                     its second word (uae-fpuentry); it waits for the
-#                     A3000 (M18).  Same requirements as boot-a3000.
+#                     A3000 (M18); also the stack grown, four forked
+#                     images and a vfork kept apart, and the break shrunk,
+#                     regrown and refused.  Same requirements as boot-a3000.
+#        fault-a3000-pmmu  fault-a3000 on the a3000-030 kernel
+#                     (fault-a3000-pmmu.cmds): unmapped addresses post
+#                     SIGSEGV, and the stack grows from page faults (D106).
 #
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
 # machdep tests add sys/m68k/machdep.c, the virt board's board.c and
@@ -318,7 +324,7 @@ expected() {
     scsiprobe|sdpart|sdroot|sdrw|sdbytes|sderror) echo "$1 ok" ;;
     halt) echo "halted" ;;
     kernel) echo "panic: No root filesystem found!" ;;
-    boot-a3000|boot-a3000-pmmu|fault-a3000) echo "halted" ;;
+    boot-a3000|boot-a3000-pmmu|fault-a3000|fault-a3000-pmmu) echo "halted" ;;
     rootfs) echo "rootfs ok: end of /etc/motd" ;;
     swap|mdswap) echo "swap ok" ;;
     libcrt0|libstring|libsys|libsetjmp|libsignal|libendian|libwait|libint64|libfp|libmem|libexecargs) echo "$1 ok" ;;
@@ -1031,11 +1037,11 @@ run_boot_a3000() {
     [ -n "$skipped" ] && return 0
     a3000_run || return 1
     result=$(tr '\n' ' ' <"$out/$name-console.txt")
-    # The PMMU kernel: translation on (D102), the fast RAM above the user
-    # window in the page pool and swap on sd0b (D103).
+    # The PMMU kernel: translation on (D102), the fast RAM outside the
+    # kernel region in the page pool (D106) and swap on sd0b (D103).
     if [ -n "$kconf" ]; then
         for want in "pmmu: TC 82c08660, TT0 07008143, TT1 00008543, 4096-byte pages, u at fefff000" \
-                "pmmu: page pool 15616 kbytes" "swap dev  = (2,2)"; do
+                "pmmu: page pool 15872 kbytes" "swap dev  = (2,2)"; do
             grep -qFx "$want" "$out/$name-console.txt" && continue
             echo "FAIL $name: no line '$want'" >&2
             return 1
@@ -1089,9 +1095,11 @@ run_boot_a3000() {
 }
 
 # fault-a3000: the kernel's fault handling on the 68030 and 68881 (D98),
-# faulttest.c added to the root of the copy of disk.img.
+# faulttest.c added to the root of the copy of disk.img.  fault-a3000-pmmu:
+# the same on the PMMU kernel, with its own command list (D106).
 run_fault_a3000() {
-    name=fault-a3000 kconf= script=
+    name=$1 kconf= script=
+    [ $name = fault-a3000-pmmu ] && kconf=a3000-030
     a3000_prepare || return 1
     [ -n "$skipped" ] && return 0
     tree=$top/build/a3000/src
@@ -1124,7 +1132,7 @@ run_test() {
     [ "$name" = kernel-a3000 ] && { run_kernel_a3000; return; }
     [ "$name" = kernel-a3000-pmmu ] && { run_kernel_a3000_pmmu; return; }
     case $name in boot-a3000|boot-a3000-pmmu) run_boot_a3000 $name; return ;; esac
-    [ "$name" = fault-a3000 ] && { run_fault_a3000; return; }
+    case $name in fault-a3000|fault-a3000-pmmu) run_fault_a3000 $name; return ;; esac
     [ "$name" = elf2aout ] && { run_elf2aout; return; }
     [ "$name" = fsutil ] && { run_fsutil; return; }
     [ "$name" = fontgen ] && { run_fontgen; return; }
@@ -1265,7 +1273,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise h
         scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio pagepool ptebuild ptefree elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
-        uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-moves uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000}; do
+        uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-moves uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000 fault-a3000-pmmu}; do
     run_test "$t" || status=1
 done
 exit $status

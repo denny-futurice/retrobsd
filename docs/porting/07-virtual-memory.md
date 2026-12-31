@@ -92,6 +92,7 @@ Requirements marked *new* were added by this plan and agreed with part E (D101).
 - *New:* growth (`brk`, stack) that finds no free pages swaps the process out
   at its new size and lets `sched` bring it back, as 2.11's `expand()` does, so a
   shortage of memory never fails a call, only a shortage of swap (see E5).
+  Until then a shortage fails the call with `ENOMEM` (D106).
 
 ### R7 Swapping (D70, D94)
 - Whole-process swapping through the page list, when memory runs out, to the
@@ -306,4 +307,5 @@ The owner's answers (2026-12-31), recorded in D101:
 | `ptebuild` | QEMU, no MMU needed | Tables built for a given layout match hand-computed descriptors (exists) |
 | `ptefree` | QEMU, no MMU needed | Unmapping a page and freeing a root's tables (exists, D104) |
 | `kernel-a3000-pmmu` | build | `a3000-030` builds (exists) |
-| `boot-a3000-pmmu` | WinUAE | The PMMU kernel boots to multi-user and runs `boot-a3000.cmds` (exists, D102), plus several processes in core, fork, a stack fault, and `SIGSEGV` |
+| `boot-a3000-pmmu` | WinUAE | The PMMU kernel boots to multi-user and runs `boot-a3000.cmds` (exists, D102) |
+| `fault-a3000-pmmu` | WinUAE | `faulttest` on the PMMU kernel: `SIGSEGV`, stack growth and overflow, several forked images in core, `vfork`, `brk` (exists, D106) |

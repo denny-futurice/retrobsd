@@ -314,7 +314,8 @@ Amiga key codes through WinUAE's GDB stub (D92). A copy of
 on it through the WD33C93 driver (D84), and the test then checks the image with
 `fsutil --check` and compares that file on the host. `fault-a3000` boots the same way with
 `faulttest` (`smoke/faulttest.c`) added to the disk and runs its fault checks at the root shell
-(D98): user bus and address errors, FPU state across preemption and signals. Its FPU exception
+(D98): user bus and address errors, FPU state across preemption and signals, stack growth, four
+forked images and a `vfork`, and the break shrunk, regrown and refused. Its FPU exception
 check is left out, because WinUAE starts the FPU exception handler at its second word
 ([winuae-fpu-exception-bug.md](winuae-fpu-exception-bug.md)); `uae-fpuentry` reports that bug
 as SKIP and passes once WinUAE is fixed.
@@ -339,6 +340,9 @@ start-up (D102), and checks the TC and TT values it prints, the page pool size a
 `copy030.S` and checks the user access routines through `moves`: copies across a page boundary,
 partial copies ending in `EFAULT` on an invalid or write-protected page, `copyinstr` and
 `fubyte`/`subyte`/`suword`, recovering through its own bus error handler (D105).
+`fault-a3000-pmmu` runs `faulttest` on the `a3000-030` kernel with `fault-a3000-pmmu.cmds`: an
+unmapped address posts `SIGSEGV` (resumed, and killing by default), the stack grows from page
+faults and an overflow into the data kills, and several forked images are in core at once (D106).
 
 ## Debugging the kernel with GDB
 

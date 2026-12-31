@@ -23,7 +23,20 @@
  *  fpsignal SIGALRM taken in the middle of FPU work: the handler gets a
  *      reset FPU and a 68881 idle frame in its context, clobbers every
  *      FPU register, and sigreturn gives them back (D31)
+ *  stack    about 100 KB of stack below the exec's, without a system call
+ *      on the way down: the PMMU kernel maps it page by page from the
+ *      faults (D106)
+ *  fork     four children at once, each with its own copy of the image:
+ *      several in core under the PMMU, swapped in turn without it; and a
+ *      vfork child's exit hands the image back intact (D106)
+ *  brk      a shrunk and regrown break reads zeroes, and a break past
+ *      MAXMEM fails with ENOMEM
+ *  segv     the PMMU kernel only (D106): the same accesses as buserr, to
+ *      an address the process has not mapped, post SIGSEGV
+ *  segvkill the PMMU kernel only: without a handler they kill the process,
+ *      and so does a stack that runs into the data
  */
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -178,14 +191,14 @@ faulted(int sig, int code, struct sigcontext *scp)
 }
 
 static void
-buserr(const char *check, void (*f)(void), char *insn, char *next)
+fault(const char *check, void (*f)(void), char *insn, char *next, int sig)
 {
     int bad = failed;
 
     hcalls = hsig = hcode = hpc = 0;
     resume = next;
     f();
-    if (hcalls != 1 || hsig != SIGBUS)
+    if (hcalls != 1 || hsig != sig)
         fail(check, "%d signals, signal %d", hcalls, hsig);
     else if (hcode != NOTHING)
         fail(check, "code 0x%x", hcode);
@@ -198,8 +211,8 @@ buserr(const char *check, void (*f)(void), char *insn, char *next)
 static void
 buserrs(void)
 {
-    buserr("buserr read", rd, rd_insn, rd_next);
-    buserr("buserr write", wr, wr_insn, wr_next);
+    fault("buserr read", rd, rd_insn, rd_next, SIGBUS);
+    fault("buserr write", wr, wr_insn, wr_next, SIGBUS);
 }
 
 static void
@@ -216,24 +229,175 @@ addrerr(void)
         printf("addrerr ok\n");
 }
 
+/* f, run in a child with the default action for sig, kills it with sig. */
 static void
-buserr_default(void)
+killed(const char *check, void (*f)(void), int sig)
 {
     int pid, status = 0;
 
     fflush(stdout);
     pid = fork();
     if (pid == 0) {
-        on(SIGBUS, (void (*)(int, int, struct sigcontext *)) SIG_DFL);
-        rd();
+        on(sig, (void (*)(int, int, struct sigcontext *)) SIG_DFL);
+        f();
         _exit(0);
     }
     if (pid < 0 || wait(&status) != pid)
-        fail("buserr default", "fork %d", pid);
-    else if (!WIFSIGNALED(status) || WTERMSIG(status) != SIGBUS)
-        fail("buserr default", "status 0x%x", status);
+        fail(check, "fork %d", pid);
+    else if (!WIFSIGNALED(status) || WTERMSIG(status) != sig)
+        fail(check, "status 0x%x", status);
     else
-        printf("buserr default ok\n");
+        printf("%s ok\n", check);
+}
+
+static void
+buserr_default(void)
+{
+    killed("buserr default", rd, SIGBUS);
+}
+
+/* n levels of about 1 KB of stack each; returns n. */
+static int
+deep(int n)
+{
+    volatile char pad[1000];
+
+    pad[0] = n;
+    pad[sizeof pad - 1] = n;
+    return (n > 0 ? deep(n - 1) + 1 : 0) + pad[0] - pad[sizeof pad - 1];
+}
+
+static volatile int depth;
+
+static void
+overflow(void)
+{
+    depth = 1000000;                    /* far more than MAXMEM */
+    deep(depth);
+}
+
+static void
+segvs(void)
+{
+    fault("segv read", rd, rd_insn, rd_next, SIGSEGV);
+    fault("segv write", wr, wr_insn, wr_next, SIGSEGV);
+}
+
+static void
+segvkills(void)
+{
+    killed("segv default", rd, SIGSEGV);
+    killed("segv stack", overflow, SIGSEGV);
+}
+
+static void
+stack(void)
+{
+    int n;
+
+    depth = 100;
+    n = deep(depth);
+    if (n != depth)
+        fail("stack", "%d levels, not %d", n, depth);
+    else
+        printf("stack ok\n");
+}
+
+#define NCHILD  4
+
+static char image[32768];
+
+/* A fork child: its copy of image, then its own contents kept while the others run. */
+static int
+forkchild(int id)
+{
+    char st[4096];
+    int i;
+
+    for (i = 0; i < (int) sizeof image; i++)
+        if (image[i] != 0x55)
+            return 1;
+    memset(image, id, sizeof image);
+    memset(st, id, sizeof st);
+    sleep(2);
+    for (i = 0; i < (int) sizeof image; i++)
+        if (image[i] != id)
+            return 2;
+    for (i = 0; i < (int) sizeof st; i++)
+        if (st[i] != id)
+            return 3;
+    return 0;
+}
+
+static void
+forks(void)
+{
+    int pid, i, n, status, bad = failed;
+    volatile int mark = 0x1234;
+
+    memset(image, 0x55, sizeof image);
+    fflush(stdout);
+    for (n = 0; n < NCHILD; n++) {
+        pid = fork();
+        if (pid == 0)
+            _exit(forkchild(n + 1));
+        if (pid < 0) {
+            fail("fork", "fork %d: errno %d", n, errno);
+            break;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        status = 0;
+        if (wait(&status) < 0)
+            fail("fork", "wait %d: errno %d", i, errno);
+        else if (status != 0)
+            fail("fork", "child status 0x%x", status);
+    }
+    pid = vfork();
+    if (pid == 0)
+        _exit(7);
+    status = 0;
+    if (pid < 0 || wait(&status) != pid || status != 7 << 8)
+        fail("fork", "vfork %d, status 0x%x", pid, status);
+    for (i = 0; i < (int) sizeof image; i++)
+        if (image[i] != 0x55) {
+            fail("fork", "parent's image[%d] 0x%x", i, image[i]);
+            break;
+        }
+    if (mark != 0x1234)
+        fail("fork", "parent's stack 0x%x", mark);
+    if (failed == bad)
+        printf("fork ok\n");
+}
+
+static void
+brks(void)
+{
+    char *p, *q;
+    int i, bad = failed;
+
+    p = sbrk(8192);
+    if (p == (char *) -1) {
+        fail("brk", "sbrk: errno %d", errno);
+        return;
+    }
+    memset(p, 0xaa, 8192);
+    sbrk(-8192);
+    q = sbrk(8192);
+    if (q != p)
+        fail("brk", "break 0x%x, then 0x%x", (int) p, (int) q);
+    else
+        for (i = 0; i < 8192; i++)
+            if (p[i] != 0) {
+                fail("brk", "byte %d 0x%x after regrowing", i, p[i]);
+                break;
+            }
+    sbrk(-8192);
+    errno = 0;
+    if (sbrk(1 << 20) != (char *) -1 || errno != ENOMEM)
+        fail("brk", "1 MB more: errno %d", errno);
+    if (failed == bad)
+        printf("brk ok\n");
 }
 
 static volatile u_int hfpcr;
@@ -397,9 +561,14 @@ static const struct {
     { "fpe", fpetest },
     { "fpswitch", fpswitch },
     { "fpsignal", fpsignal },
+    { "stack", stack },
+    { "fork", forks },
+    { "brk", brks },
+    { "segv", segvs },
+    { "segvkill", segvkills },
 };
 
-/* Run the checks named as arguments, or all of them. */
+/* Run the checks named as arguments, or all of them (but the PMMU's segv and segvkill). */
 int
 main(int argc, char **argv)
 {
@@ -409,11 +578,12 @@ main(int argc, char **argv)
     /* Results go out at exit, after the kernel's lines for the faults. */
     setvbuf(stdout, buf, _IOFBF, sizeof buf);
     on(SIGBUS, faulted);
+    on(SIGSEGV, faulted);
     on(SIGFPE, fpehandler);
     for (i = 0; i < (int) (sizeof checks / sizeof checks[0]); i++) {
         for (j = 1; j < argc && strcmp(argv[j], checks[i].name) != 0; j++)
             ;
-        if (argc == 1 || j < argc)
+        if ((argc == 1 && strncmp(checks[i].name, "segv", 4) != 0) || j < argc)
             checks[i].f();
     }
     return failed != 0;

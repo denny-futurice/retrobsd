@@ -3279,3 +3279,57 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   yet (the user roots map the whole window); that comes with the `vm_`
   operations task. Tests: `uae-moves` (the routines on WinUAE),
   `konfault` and `ksfault` (the `trap.c` rule on hand-built frames).
+
+## D106: The `vm_` operations under the PMMU
+- **Context:** M12 (D101, R6 to R8): with per-process roots (D104) and user
+  access through `moves` (D105), exec, `brk`, the stack, fork, `vfork`,
+  process 1 and `sched` must map real pages instead of the one-to-one
+  window. Page-list swapping is a later task.
+- **Decision:**
+  - `sys/m68k/pmap.c` implements `vm_exec`, `vm_resize`, `vm_forkprep`,
+    `vm_fork`, `vm_vforkreturn`, `vm_init1`, `vm_exit` and `vm_fault`.
+    Data pages are mapped from `USER_DATA_START`, stack pages below
+    `USER_DATA_END`, all zeroed, and at least one unmapped page always
+    keeps data and stack apart, so a stack that runs into the data faults.
+    Process 0, an exiting process and a `vfork` child that has handed the
+    image back have an empty root, `nullroot`, which is never freed.
+  - Fork copies every page of the image into a new root, allocated in
+    `newproc` through `vm_forkprep` before the child exists; `vfork`
+    shares the parent's root and `vm_vforkreturn` points the child at
+    `nullroot`. `vm_exec` builds the new root before it gives up the old
+    image (and before `endvfork`), so a failed exec returns to the caller.
+    `vm_exec` now returns an error, for both models.
+  - Out of pages, the operation fails cleanly for now: exec, fork and
+    `brk` return `ENOMEM`, and a stack fault that cannot grow is
+    `SIGSEGV`. R6's swap-out at the new size comes with page-list
+    swapping.
+  - `vm_fault` (from `trap.c`, user bus errors): an invalid page in the
+    window between the data's end and the stack's bottom, on a data
+    access, grows the stack down to it and the cycle is rerun from the
+    untrimmed frame; other invalid or protected pages are `SIGSEGV`, a bus
+    error with the page valid is `SIGBUS` (R8). The kernel's console line
+    still says "bus error". Under the PMMU a user access to an unmapped
+    address is now `SIGSEGV`, not `SIGBUS`.
+  - Cache rule: every change to the current root reloads CRP (which also
+    flushes the ATC) and clears both caches; copying a page through its
+    physical address clears the data cache first (D99).
+  - `sched` keeps the one-process rule only under `VM_ONECORE`, now a
+    no-MMU property (`vm_nommu.h`); under the PMMU every image stays in
+    core and finding one swapped out panics until page-list swapping.
+  - The fast RAM the window used to take joins the page pool: only the
+    kernel region is left out.
+  - `physio` copies through a kernel buffer (`VM_PHYSBOUNCE`, chunks of
+    `MAXBSIZE`, `copyin`/`copyout`) until the raw I/O task gives it
+    physical pages. No character disk device calls `physio` yet, so this
+    path is untested.
+  - Kernel code that dereferenced user addresses directly, correct only
+    with the one-to-one window, is fixed: `mount` copies its names with
+    `copyinstr`, `/dev/zero` reads go through `uiomove`. `/dev/mem` reads
+    of user addresses (the arguments `ps` shows) still see physical memory
+    until the `/dev/mem` and `ps` tasks.
+- **Consequences:** several images are in core at once, each with its own
+  pages. Tests: `fault-a3000-pmmu` (new: `SIGSEGV` resumed and by default,
+  a stack overflow killed, stack growth from faults, four forked images
+  and a `vfork`, the break shrunk, regrown and refused, FPU state), and
+  `faulttest`'s `stack`, `fork` and `brk` also run in `fault-a3000` on the
+  no-MMU kernel. `boot-a3000-pmmu` expects a page pool of 15872 KB.

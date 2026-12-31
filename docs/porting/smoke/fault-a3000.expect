@@ -5,5 +5,8 @@ addrerr ok
 buserr default ok
 fpswitch ok
 fpsignal ok
+stack ok
+fork ok
+brk ok
 kmsg buserr 3
 kmsg addrerr 1

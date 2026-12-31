@@ -1,0 +1,14 @@
+# Expected lines for fault-a3000-pmmu.cmds (D106), each matched as a whole line.
+segv read ok
+segv write ok
+segv default ok
+segv stack ok
+addrerr ok
+stack ok
+fork ok
+brk ok
+fpswitch ok
+fpsignal ok
+kmsg segv 3
+kmsg stack 4
+kmsg addrerr 1

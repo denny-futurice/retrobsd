@@ -11,6 +11,9 @@ cd /tmp
 /faulttest default
 /faulttest fpswitch
 /faulttest fpsignal
+/faulttest stack
+/faulttest fork
+/faulttest brk
 # The kernel's line for each user bus error (read, write, the child
 # killed by default) and the address error (trap.c).  dmesg reads
 # /dev/klog, which consumes them: keep one copy.

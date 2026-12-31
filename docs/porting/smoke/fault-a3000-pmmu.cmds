@@ -1,0 +1,19 @@
+# Commands for the fault-a3000-pmmu smoke test (D106), fault-a3000 on the
+# PMMU kernel a3000-030; fault-a3000-pmmu.expect has their output.  An
+# address the process has not mapped posts SIGSEGV, not SIGBUS, so segv and
+# segvkill replace buserr and default.  Not fpe, as in fault-a3000.cmds.
+cd /tmp
+/faulttest segv
+/faulttest segvkill
+/faulttest addrerr
+/faulttest stack
+/faulttest fork
+/faulttest brk
+/faulttest fpswitch
+/faulttest fpsignal
+# The kernel's line for each unmapped access (read, write, the child
+# killed by default, the stack run into the data) and the address error.
+dmesg >kmsg
+echo kmsg segv `grep -c '^\*\*\* 0x.*: /faulttest: bus error, address 0x00d00000$' kmsg`
+echo kmsg stack `grep -c '^\*\*\* 0x.*: /faulttest: bus error, address' kmsg`
+echo kmsg addrerr `grep -c '^\*\*\* 0x.*: /faulttest: address error, address' kmsg`

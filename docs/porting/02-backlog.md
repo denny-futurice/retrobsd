@@ -1181,10 +1181,13 @@ where possible. The no-MMU build keeps passing `make check`.
       `copyout`, `copyinstr`, `fu*`/`su*`; the trap code tells a fault
       during a copy from a kernel fault (D105). Tests `uae-moves`,
       `konfault` and `ksfault`
-- [ ] The `vm_` operations for real: exec, `brk` and stack growth
+- [x] The `vm_` operations for real: exec, `brk` and stack growth
       (map and zero pages), fork by copying the image, `vfork` handing it
       over, process 1; `sched` without the one-process rule
       (`VM_ONECORE` stays a no-MMU property)
+      Done (D106): out of pages is `ENOMEM` (a stack fault `SIGSEGV`)
+      until page-list swapping; `physio` copies through a kernel buffer.
+      Test `fault-a3000-pmmu`
 - [ ] A per-model user window: 8 MB under the PMMU (`MAXMEM`,
       `USER_DATA_END`), and an A3000 disk swap partition that holds at
       least one full-size process (D101)
