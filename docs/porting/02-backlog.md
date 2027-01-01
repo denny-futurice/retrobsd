@@ -1207,12 +1207,16 @@ where possible. The no-MMU build keeps passing `make check`.
       Done (D109): exec and fork swap too; `p_daddr`/`p_saddr` keep the
       swap blocks while a process is out. Tests `swapfork`, `swapexec`
       in `fault-a3000-pmmu`
-- [ ] The scheduler's residency policy (D94): `vm_sched.c` assumes one
+- [x] The scheduler's residency policy (D94): `vm_sched.c` assumes one
       resident user image, so two CPU-bound processes take turns on a
       scale of seconds (the ages counted by `schedcpu`) and each turn
       copies both images and both u areas through `md0`. With several
       images in memory, change the policy rather than only the swap
       calls, and measure the switch cost in M15
+      Done (D110): the PMMU policy is D109's `sched()`; a 100 ms
+      `roundrobin()` from 4.4BSD-Lite2, as 2.11 switched equal
+      priorities only once a second; no-MMU unchanged. Test `resident`
+      in `fault-a3000-pmmu`
 - [ ] Raw I/O split at page boundaries with physical addresses for DMA
       (the A3000 SDMAC), `/dev/mem` for the PMMU model (identity
       access within the TT blocks, D101; `/dev/kmem` stays kernel

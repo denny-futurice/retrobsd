@@ -345,7 +345,8 @@ partial copies ending in `EFAULT` on an invalid or write-protected page, `copyin
 unmapped address posts `SIGSEGV` (resumed, and killing by default), the stack grows from page
 faults and an overflow into the data kills, and several forked images are in core at once (D106); `bigbrk` forks with 6 MB of heap (D107). `swapfork` and `swapexec` fill more than
 the page pool from fork, `brk` and an exec of `swapbig.c` (linked to the 8 MB window), and
-`vmstat -s` must count swap-ins and swap-outs (D109).
+`vmstat -s` must count swap-ins and swap-outs (D109). `resident` runs three CPU-bound
+children in core, none off the CPU for 1.5 s (the 100 ms round robin, D110).
 
 ## Debugging the kernel with GDB
 

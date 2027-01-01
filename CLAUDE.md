@@ -53,7 +53,7 @@ This fork is porting RetroBSD to the Motorola 68030, first on QEMU `virt`. Read
   its second word (`docs/porting/winuae-fpu-exception-bug.md`); `uae-fpuentry` shows that as
   SKIP until WinUAE is fixed. Both run with WinUAE's data cache on. `fault-a3000-pmmu` runs them
   on the PMMU kernel, where unmapped addresses post `SIGSEGV` (D106), and swaps images larger
-  than the page pool through their page lists (D109).
+  than the page pool through their page lists (D109) and checks the 100 ms round robin (D110).
 - **Editor/clangd:** `sys/`, `src/` and `include/compile_flags.txt` plus the top `.clangd` make
   clangd parse for m68k against the tree's headers only (see docs/porting/README.md). Keep them in
   step with the build flags.

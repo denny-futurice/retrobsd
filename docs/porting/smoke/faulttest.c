@@ -44,6 +44,10 @@
  *  swapexec the PMMU kernel only: a child of a 4.5 MB process execs
  *      swapbig.c's 7.5 MB bss without free pages and swaps itself out at
  *      the new size (D109)
+ *  resident the PMMU kernel only: three CPU-bound children that fit in
+ *      memory stay in core and take turns, none off the CPU for 1.5 s or
+ *      more (D110): without the 100 ms round robin each waited 2 s;
+ *      the no-MMU kernel still swaps them in turn and fails it
  */
 #include <errno.h>
 #include <signal.h>
@@ -534,6 +538,57 @@ swapfork(void)
     sbrk(-SWHEAP);
 }
 
+#define NRES    3
+#define RESMS   3000
+
+/* Milliseconds from t0 to t1. */
+static int
+tvms(struct timeval *t0, struct timeval *t1)
+{
+    return (t1->tv_sec - t0->tv_sec) * 1000 + (t1->tv_usec - t0->tv_usec) / 1000;
+}
+
+/*
+ * Several CPU-bound processes that fit in memory stay in core and take
+ * turns at the clock's round robin (D110): each child spins for RESMS ms
+ * and exits with its longest time off the CPU in units of 10 ms.
+ */
+static void
+resident(void)
+{
+    struct timeval start, last, now;
+    int k, pid, status, gap, worst = 0, bad = failed;
+
+    fflush(stdout);
+    for (k = 0; k < NRES; k++) {
+        pid = fork();
+        if (pid == 0) {
+            gettimeofday(&start, 0);
+            last = start;
+            gap = 0;
+            do {
+                gettimeofday(&now, 0);
+                if (tvms(&last, &now) > gap)
+                    gap = tvms(&last, &now);
+                last = now;
+            } while (tvms(&start, &now) < RESMS);
+            _exit(gap / 10 > 255 ? 255 : gap / 10);
+        }
+        if (pid < 0)
+            fail("resident", "fork %d: errno %d", k, errno);
+    }
+    while ((pid = wait(&status)) > 0) {
+        if (WIFSIGNALED(status))
+            fail("resident", "child %d status 0x%x", pid, status);
+        else if (WEXITSTATUS(status) > worst)
+            worst = WEXITSTATUS(status);
+    }
+    if (worst >= 150)
+        fail("resident", "a child was off the CPU for %d ms", worst * 10);
+    if (failed == bad)
+        printf("resident ok\n");
+}
+
 #define SWEXEC  ((9 << 20) / 2)
 
 static void
@@ -733,6 +788,7 @@ static const struct {
     { "bigbrk", bigbrk },
     { "swapfork", swapfork },
     { "swapexec", swapexec },
+    { "resident", resident },
 };
 
 /* Run the checks named as arguments, or all of them but the PMMU's (segv*, bigbrk). */
@@ -752,7 +808,8 @@ main(int argc, char **argv)
             ;
         if ((argc == 1 && strncmp(checks[i].name, "segv", 4) != 0 &&
              strcmp(checks[i].name, "bigbrk") != 0 &&
-             strncmp(checks[i].name, "swap", 4) != 0) || j < argc)
+             strncmp(checks[i].name, "swap", 4) != 0 &&
+             strcmp(checks[i].name, "resident") != 0) || j < argc)
             checks[i].f();
     }
     return failed != 0;

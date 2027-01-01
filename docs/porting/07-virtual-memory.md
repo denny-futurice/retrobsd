@@ -148,7 +148,7 @@ segments. `docs/BSD2.11` is the reference; code may be copied from it, asked cas
 | Address fields | `proc.h` | `p_addr`, `p_daddr`, `p_saddr` hold a memory address when loaded and a swap block when not | A handle `p_vm` (the process's tables and page list) and a separate swap address; `p_daddr`/`p_saddr` become the fixed user addresses or go |
 | u area | `user.h`, `kernel.ld`, `locore.S` | Fixed `u`, the running process; `u0` the swapped-in one; exchanged by copying | One page per process, mapped at `u` by SRP; `u0` goes; `p_addr` is the u page's physical (kernel) address |
 | Switch | `kern_synch.c` `swtch`, `locore.S` `setjmp`/`longjmp` | `longjmp(p_addr, ...)` with the `u`/`u0` exchange | A model operation: save, map the new u page, load CRP, flush ATC and caches, resume |
-| Scheduler | `vm_sched.c` | One non-system process in core | Several, as memory allows; rule kept as `VM_ONECORE` for no-MMU; residency policy (D94) |
+| Scheduler | `vm_sched.c` | One non-system process in core | Several, as memory allows; rule kept as `VM_ONECORE` for no-MMU; residency policy (D94, D110) |
 | Swap | `vm_swap.c`, `vm_swp.c` | One contiguous transfer each for data, stack and u | Through the page list, in runs of contiguous pages; byte count fixed (D94) |
 | Fork, exec, brk | `kern_fork.c`, `exec_*.c`, `kern_mman.c` | Already behind `vm_fork`, `vm_exec`, `vm_resize`, `vm_init1` (M8) | Allocate, map, zero and copy pages; `obreak` stops using `p_daddr` |
 | Exit | `kern_exit.c` | Nothing to free | New operation `vm_exit`: free pages and tables; the u page is freed when the zombie is reaped |

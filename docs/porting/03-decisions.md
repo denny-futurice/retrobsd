@@ -3427,3 +3427,35 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   place (their task); a process whose image is in flight on swap is
   never switched to (D40), so swapping is slow and is measured in M15;
   the residency policy is still 2.11's (the next task, D94).
+
+## D110: The residency policy, and a 100 ms round robin
+- **Context:** D94 asked for the scheduler's residency policy to be
+  reworked for several images in core: with one resident image, two
+  CPU-bound processes take turns on a scale of seconds. D109 gave the
+  PMMU kernel 2.11BSD's `sched()`, which swaps only when an image does
+  not fit. A new check, `faulttest`'s `resident`, showed CPU-bound
+  processes that all fit still waiting 2 s each (three of them): 2.11BSD
+  has no time slice, and its only forced switch among processes of equal
+  priority is `schedcpu()`'s `++runrun` once a second.
+- **Decision:**
+  - The PMMU residency policy is D109's: every image that fits stays in
+    core, and `sched()` swaps only on a shortage. Nothing further changes
+    in `vm_sched.c`.
+  - The no-MMU kernels keep the one-image rule and its ages (out 2 s, in
+    1 s) unchanged (owner's choice): the 256 KB window holds one image,
+    and every turn copies both images and u areas, so the cost is
+    measured in M15 before any tuning.
+  - `roundrobin()` from 4.4BSD-Lite2 `sys/kern/kern_synch.c` 8.9
+    (Copyright 1982-1993 The Regents of the University of California,
+    4-clause BSD licence, notice kept in `kern_synch.c`; the owner
+    agreed) sets `runrun` every `hz / 10`, 100 ms; `init_main()` starts
+    it after `schedcpu()`. Changed: `need_resched()` is `++runrun`. The
+    preempted process has the worse priority from the ticks it ran, so
+    `swtch()` takes another. Under the no-MMU kernels it changes nothing
+    in practice, as `swtch()` runs only processes in core.
+- **Consequences:** test `resident` (PMMU only, in `fault-a3000-pmmu`):
+  three CPU-bound children for 3 s, none off the CPU for 1.5 s or more.
+  Measured worst gap 600 ms with the round robin, 2000 ms without it, and
+  2010 ms on the no-MMU kernel (which is why the check is PMMU only). A
+  CPU-bound process is preempted ten times a second, each switch
+  clearing both caches and the user ATC entries (D99); M15 measures it.

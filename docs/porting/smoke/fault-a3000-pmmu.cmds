@@ -12,6 +12,7 @@ cd /tmp
 /faulttest bigbrk
 /faulttest swapfork
 /faulttest swapexec
+/faulttest resident
 /faulttest fpswitch
 /faulttest fpsignal
 # The kernel's line for each unmapped access (read, write, the child
