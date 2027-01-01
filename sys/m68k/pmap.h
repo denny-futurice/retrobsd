@@ -36,6 +36,12 @@
  */
 #define VM_URESIDENT            1
 
+/*
+ * Swapping goes through the page list (D109): the data and the stack are
+ * whole pages on swap too.
+ */
+#define vm_swsize(n)            (((n) + PGOFSET) & ~PGOFSET)
+
 /* The user access routines use moves and can fault (copy030.S, D105). */
 #define VM_MOVES                1
 
@@ -62,6 +68,14 @@ extern u_int curupa;
 
 /* Free a reaped zombie's u page and its root. */
 void    vm_reap (struct proc *p);
+
+/*
+ * Swap p's image in from its blocks p_daddr and p_saddr: 0, or ENOMEM
+ * with nothing taken.  Swap it out to blocks dblk and sblk, and with
+ * freecore let its pages and tables go (D109).
+ */
+int     vm_imagein (struct proc *p);
+void    vm_imageout (struct proc *p, size_t dblk, size_t sblk, int freecore);
 
 /*
  * User access with moves in user data space (copy030.S, D105), after

@@ -82,7 +82,8 @@ vm_fork(struct proc *parent, struct proc *child, int isvfork)
     parent->p_stat = SIDL;
     child->p_addr = parent->p_addr;
     child->p_stat = SRUN;
-    swapout(child, X_DONTFREE, X_OLDSIZE, X_OLDSIZE);
+    if (swapout(child, X_DONTFREE, X_OLDSIZE, X_OLDSIZE) != 0)
+        panic("out of swap space");
     child->p_flag |= SSWAP;
     parent->p_stat = SRUN;
     u.u_procp = parent;

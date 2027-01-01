@@ -232,14 +232,19 @@ void untimeout (void (*fun) (caddr_t), caddr_t arg);
 void hardclock (caddr_t pc, int ps);
 
 /*
- * Swap out a process.
+ * Swap out a process: 0, or ENOMEM with nothing done if swap is full.
  */
-void swapout (struct proc *p, int freecore, u_int odata, u_int ostack);
+int swapout (struct proc *p, int freecore, u_int odata, u_int ostack);
 
 /*
- * Swap a process in.
+ * Is there swap for an image of these sizes?
  */
-void swapin (struct proc *p);
+int swapfits (u_int dsize, u_int ssize);
+
+/*
+ * Swap a process in: 1, or 0 if its image does not fit in memory.
+ */
+int swapin (struct proc *p);
 
 /*
  * Is p an inferior of the current process?

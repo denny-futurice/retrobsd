@@ -40,6 +40,49 @@ u_short avefree;                /* moving average of remaining free clicks */
 u_short avefree30;              /* 30 sec (avefree is 5 sec) moving average */
 
 /*
+ * Have process 0 sync the disks if schedsync() asked for it.
+ */
+static void
+dosync()
+{
+    if (syncdone) {
+        void (*done)(void) = syncdone;
+
+        syncdone = 0;
+        bootsync();
+        (*done)();
+    }
+}
+
+/*
+ * Find a user to swap in: of the users ready, the one out longest, but
+ * always a parent ending a vfork, to avoid deadlock.  0 if none, with
+ * *outpri its priority otherwise.  Called at splhigh.
+ */
+static struct proc *
+swapcand(int *outpri)
+{
+    register struct proc *rp;
+    struct proc *p = 0;
+    register int rppri, l_outpri = -20000;
+
+    for (rp = allproc; rp; rp = rp->p_nxt) {
+        if (rp->p_stat != SRUN || (rp->p_flag & SLOAD))
+            continue;
+        rppri = rp->p_time - rp->p_nice * 8;
+        if (rppri > l_outpri || (rp->p_flag & SVFPRNT)) {
+            p = rp;
+            l_outpri = rppri;
+            if (rp->p_flag & SVFPRNT)
+                break;
+        }
+    }
+    *outpri = l_outpri;
+    return p;
+}
+
+#ifdef VM_ONECORE
+/*
  * The main loop of the scheduling (swapping) process.
  * The basic idea is:
  *  see if anyone wants to be swapped in
@@ -51,70 +94,38 @@ u_short avefree30;              /* 30 sec (avefree is 5 sec) moving average */
  * core (by swapping out or otherwise) to fit the selected swapped process.
  * It is awakened when the core situation changes and in any case once per
  * second.
+ *
+ * One user image in core (the no-MMU window): whoever is in core goes
+ * out before the next comes in.
  */
 void
 sched()
 {
     register struct proc *rp;
     struct proc *swapped_out = 0, *in_core = 0;
-    register int out_time, rptime;
+    int out_time;
 
     for (;;) {
         spl0();
-        if (syncdone) {
-            void (*done)(void) = syncdone;
-
-            syncdone = 0;
-            bootsync();
-            (*done)();
-        }
+        dosync();
 
         /* Perform swap-out/swap-in action. */
-        if (in_core)
-            swapout (in_core, X_FREECORE, X_OLDSIZE, X_OLDSIZE);
+        if (in_core && swapout (in_core, X_FREECORE, X_OLDSIZE, X_OLDSIZE) != 0)
+            panic ("out of swap space");
         if (swapped_out)
             swapin (swapped_out);
         splhigh();
         in_core = 0;
-        swapped_out = 0;
 
-        /* Find user to swap in; of users ready,
-         * select one out longest. */
-        out_time = -20000;
-        for (rp = allproc; rp; rp = rp->p_nxt) {
-            if (rp->p_stat != SRUN || (rp->p_flag & SLOAD))
-                continue;
-            rptime = rp->p_time - rp->p_nice * 8;
-
-            /*
-             * Always bring in parents ending a vfork,
-             * to avoid deadlock
-             */
-            if (rptime > out_time || (rp->p_flag & SVFPRNT)) {
-                swapped_out = rp;
-                out_time = rptime;
-                if (rp->p_flag & SVFPRNT)
-                    break;
-            }
-        }
+        swapped_out = swapcand (&out_time);
 
         /* If there is no one there, wait. */
         if (! swapped_out) {
             ++runout;
-            //SETVAL(0);
             sleep ((caddr_t) &runout, PSWP);
             continue;
         }
 
-        //SETVAL(swapped_out->p_pid);
-
-#ifndef VM_ONECORE
-        /*
-         * Several images in core: nothing is swapped out yet, so
-         * nothing can be waiting here (D106).
-         */
-        panic ("sched: image swapped out");
-#endif
         /*
          * Look around for somebody to swap out.
          * There may be only one non-system loaded process.
@@ -156,6 +167,110 @@ sched()
         }
     }
 }
+#else /* !VM_ONECORE */
+/*
+ * The main loop of the scheduling (swapping) process, with several user
+ * images in core (the PMMU model's page lists, D109): 2.11BSD's sched()
+ * (docs/BSD2.11/src/sys/sys/vm_sched.c), without the text segments.  A
+ * process swaps itself out when it grows or execs without free pages,
+ * and a child of fork may start out on swap; this brings them in.
+ */
+void
+sched()
+{
+    register struct proc *rp;
+    struct proc *p;
+    int inage, maxsize, outpri;
+
+    for (;;) {
+        spl0();
+        dosync();
+        splhigh();
+        p = swapcand (&outpri);
+
+        /* If there is no one there, wait. */
+        if (! p) {
+            ++runout;
+            sleep ((caddr_t) &runout, PSWP);
+            continue;
+        }
+        spl0();
+
+        /* See if there is core for that process, if so, swap it in. */
+        if (swapin (p))
+            continue;
+
+        /*
+         * None found.  Look around for core: 1) kick out dead wood
+         * (processes asleep longer than maxslp+10); or 2) select out
+         * of the processes sleeping interruptibly the process with
+         * maximum f(size, slptime); or 3) if none, select the oldest.
+         * If we can find someone to swap out we try to swap someone
+         * else (hopefully) in, possibly causing someone else to get
+         * swapped out.
+         *
+         * f(size, slptime) = size + (slptime - maxslp) * 16
+         *
+         * This weighting is designed to penalize linearly for size
+         * and excessive slptime, but to reward processes which are
+         * executing or have executed recently.
+         *
+         * The size is in kbytes here, clicks on the PDP-11.  A vfork
+         * parent and child share one page list: neither is taken.
+         */
+        splhigh();
+        maxsize = MINFINITY;
+        inage = -1;
+        for (rp = allproc; rp != NULL; rp = rp->p_nxt) {
+            if (rp->p_stat == SZOMB ||
+                (rp->p_flag & (SSYS | SLOCK | SLOAD | SVFORK | SVFPRNT)) != SLOAD)
+                continue;
+            if ((rp->p_stat == SSLEEP && (rp->p_flag & P_SINTR)) ||
+                rp->p_stat == SSTOP) {
+                register int size;
+
+                if (rp->p_slptime > maxslp + 10) {
+                    p = rp;
+                    maxsize = 1;
+                    break;
+                }
+                size = ((rp->p_dsize + rp->p_ssize) >> 10) +
+                    ((rp->p_slptime - maxslp) << 4);
+                if (maxsize < size) {
+                    p = rp;
+                    maxsize = size;
+                }
+            } else if (maxsize == MINFINITY &&
+                (rp->p_stat == SRUN || rp->p_stat == SSLEEP)) {
+                register int rppri;
+
+                rppri = rp->p_time + rp->p_nice;
+                if (rppri > inage) {
+                    p = rp;
+                    inage = rppri;
+                }
+            }
+        }
+
+        /*
+         * Swap found user out if sleeping interruptibly, or if he has spent at
+         * least 1 second in core and the swapped-out process has spent at
+         * least 2 seconds out.  Otherwise wait a bit and try again.
+         */
+        if (maxsize != MINFINITY || (outpri >= 2 && inage >= 1)) {
+            p->p_flag &= ~SLOAD;
+            if (p->p_stat == SRUN)
+                remrq (p);
+            spl0();
+            if (swapout (p, X_FREECORE, X_OLDSIZE, X_OLDSIZE) != 0)
+                panic ("out of swap space");
+        } else {
+            ++runin;
+            sleep ((caddr_t) &runin, PSWP);
+        }
+    }
+}
+#endif /* VM_ONECORE */
 
 /*
  * Count up various things once a second

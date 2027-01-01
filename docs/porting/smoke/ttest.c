@@ -63,9 +63,10 @@ swtch()
 }
 
 /* vm_nommu.c's fork and exec; no trap test forks or execs. */
-void
+int
 swapout(struct proc *p, int freecore, u_int odata, u_int ostack)
 {
+    return 0;
 }
 
 __attribute__((weak)) void
