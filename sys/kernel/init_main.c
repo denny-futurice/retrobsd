@@ -179,6 +179,7 @@ main()
 
     /* Kick off timeout driven events by calling first time. */
     schedcpu (0);
+    roundrobin (0);
 
     /* Set up the root file system. */
     rootdir = iget (rootdev, &mount[0].m_filsys, (ino_t) ROOTINO);

@@ -163,6 +163,7 @@ void swtch (void);
  * Recompute process priorities, once a second.
  */
 void schedcpu (caddr_t arg);
+void roundrobin (caddr_t arg);
 
 /*
  * The main loop of the scheduling process. No return.
