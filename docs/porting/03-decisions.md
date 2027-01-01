@@ -3355,3 +3355,20 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
   forks with it. `boot-a3000-pmmu` checks `user mem = 8192 kbytes` and
   `swap size = 32768 kbytes`. `ps` and `w` still compute the stack of a
   swapped-out process from the 256 KB window; that is part of their task.
+
+## D108: `swap()` counts the bytes moved
+- **Context:** the inherited `swap()` submits the whole count in one
+  request, panics on any residual and then does `count -= count`, so its
+  loop runs once and its advance of `coreaddr` and `blkno` (by the
+  already zeroed count) is dead. No current driver moves less than asked,
+  but page-list swapping (D101) and drivers with a transfer limit may.
+- **Decision:** after each request `swap()` takes the bytes moved,
+  `b_bcount - b_resid`, from the count and advances `coreaddr` by them and
+  `blkno` by their blocks, then submits the rest. It panics "hard err:
+  swap" on `B_ERROR`, on nothing moved, on more moved than asked, and on a
+  short transfer that is not a whole number of blocks, as the next request
+  could not start mid-block. Each request still waits with `idle()`
+  without switching (D40).
+- **Consequences:** test `swapcount` runs `swap()` over a fake device that
+  moves one or three blocks a request and checks every request's address,
+  block and count, and the data both ways; the old code panics on it.

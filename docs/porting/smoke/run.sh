@@ -104,6 +104,9 @@
 #        mdio     md.c: the memory disk spans the RAM above the user window,
 #                 copies any byte count both ways at once, and keeps its
 #                 bounds (D41)
+#        swapcount vm_swp.c swap(): a driver moving fewer bytes than asked,
+#                 in whole blocks, gets the rest in further requests at
+#                 the right address and block, both ways (D108)
 #        pagepool vm_page.c, the PMMU model's page pool (D103): whole pages
 #                 only, lowest first in the order added, freed pages first
 #        ptebuild pte030.c: the tables pte_enter() builds match descriptors
@@ -315,7 +318,7 @@ expected() {
     hello) echo "hello m68030" ;;
     fpu) echo "fpu ok" ;;
     startup|cacr) echo "$1 ok" ;;
-    bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|pagepool|ptebuild|ptefree|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
+    bootinfo|kstring|useraddr|udelay|splraise|swtch|fpswtch|mdio|swapcount|pagepool|ptebuild|ptefree|itevterm|itekbd|itekbdmap|itekbdrep) echo "$1 ok" ;;
     ktrap|ksfault) echo "panic: kernel trap" ;;
     uill|upriv|utrace|udivz|buserr|konfault|ufpe|fpbiu|tick|callout|calloutipl|todr|settodr|clocksubr|\
     sysargs|sysret|sysrestart|nosys|msec|execstack|execclear|pipe2|ptrace|\
@@ -1151,7 +1154,7 @@ run_test() {
     log=$out/$name-build.log buildfail=
     rm -f "$log" "$out/$name.elf"
     # Tests from startup on use the kernel's own startup code and memory map.
-    machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio pagepool ptebuild ptefree itevterm itekbd itekbdmap itekbdrep"
+    machdep="bootinfo kstring useraddr udelay splraise halt swtch fpswtch mdio swapcount pagepool ptebuild ptefree itevterm itekbd itekbdmap itekbdrep"
     traps="ktrap uill upriv utrace udivz buserr konfault ksfault ufpe fpbiu tick callout calloutipl todr settodr clocksubr \
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
@@ -1210,6 +1213,7 @@ run_test() {
     vd*) extra="m68k/virt/vd m68k/disklabel" ;;
     scsi*|sd*) extra="m68k/scsi/scsi_subr m68k/scsi/sd m68k/disklabel" ;;
     mdio) extra=m68k/md ;;
+    swapcount) extra=kernel/vm_swp ;;
     pagepool) extra=m68k/vm_page ;;
     ptebuild|ptefree) extra="m68k/vm_page m68k/pte030" ;;
     clocksubr) extra=m68k/clock_subr ;;
@@ -1272,7 +1276,7 @@ for t in ${1:-hello fpu startup cacr bootinfo kstring useraddr udelay splraise h
         sysargs sysret sysrestart nosys msec execstack execclear pipe2 ptrace \
         sigframe sigreturn sigfpu sigfault uentry icode ttyrx ttyrxopen intrnest \
         consdev errmsg nlist vdprobe vdread vdwrite vdpart vdbytes \
-        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio pagepool ptebuild ptefree elf2aout fsutil \
+        scsiprobe sdpart sdroot sdrw sdbytes sderror itevterm itekbd itekbdmap itekbdrep mdio swapcount pagepool ptebuild ptefree elf2aout fsutil \
         fontgen font planar kernel kernel-pmmu kernel-a3000 kernel-a3000-pmmu rootfs swap mdswap \
         libcrt0 libstring libsys libsetjmp libsignal libendian libwait libint64 libfp libmem libexecargs userland userland-e2e basic \
         uae-addrerr uae-buserr uae-mmu uae-mmutt uae-mmufault uae-moves uae-fpe uae-fpuentry uae-fsave uae-cache uae-ttci uae-fmterr uae-serial uae-blit uae-kbd uae-kbdreset boot-a3000 boot-a3000-pmmu fault-a3000 fault-a3000-pmmu}; do

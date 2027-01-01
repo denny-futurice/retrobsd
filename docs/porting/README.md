@@ -155,6 +155,7 @@ on the memory disk `md0` (D41); the `swap` test relinks it with swap on `vd0b`.
 | `swtch`    | `setjmp`/`longjmp` switch to the process in `u0` and back: `u`/`u0` and `p_addr` exchanged | `swtch ok` |
 | `fpswtch`  | FPU registers and FPCR follow each process across the switch; `savefpu()` (D28) | `fpswtch ok` |
 | `mdio`    | the memory disk (`md.c`, D41) covers the RAM from `USER_DATA_END` to the bootinfo memory size, copies any byte count both ways at the right place and at once, and gives EOF, truncation and `EINVAL` at its end | `mdio ok` |
+| `swapcount` | `swap()` (`vm_swp.c`, D108) against a fake swap device that moves fewer bytes than asked, in whole blocks: the rest goes in further requests at the right address and block, both ways; a driver that moves everything gets one request | `swapcount ok` |
 | `pagepool` | the PMMU model's page pool (`vm_page.c`, D103): whole pages only, lowest first in the order added, freed pages first, 0 when empty | `pagepool ok` |
 | `ptebuild` | `pte030.c` builds level B and C tables matching hand-computed descriptors, tables come cleared 16 to a pool page, and `ENOMEM` maps nothing; built for the PMMU model, run without it | `ptebuild ok` |
 | `ptefree` | `pte030.c` frees: `pte_remove()` unmaps one page, gives back its address and keeps the tables, `pte_destroy()` returns the tables under the given root entries (D104) | `ptefree ok` |

@@ -1194,10 +1194,11 @@ where possible. The no-MMU build keeps passing `make check`.
       Done (D107): userland keeps the 256 KB link limit; the A3000 swap
       partition is 32 MB (`A3000_SWAP_MBYTES`). Test `bigbrk` in
       `fault-a3000-pmmu`
-- [ ] `vm_swp.c:swap()` submits the whole count and then does
+- [x] `vm_swp.c:swap()` submits the whole count and then does
       `count -= count` (inherited); make it count the bytes actually
       moved before any change that splits a transfer, keeping D40's rule
       against switching while the u area is in flight
+      Done (D108): test `swapcount`
 
 - [ ] Whole-process swapping through each process's page list, when
       memory runs out, to `sd0b`; growth without free pages swaps the
