@@ -20,7 +20,7 @@ void
 swap (size_t blkno, size_t coreaddr, int count, int rdflg)
 {
     register struct buf *bp;
-    int s;
+    int s, moved;
 
 //printf ("swap (%u, %08x, %d, %s)\n", blkno, coreaddr, count, rdflg ? "R" : "W");
 #ifdef UCB_METER
@@ -49,11 +49,17 @@ swap (size_t blkno, size_t coreaddr, int count, int rdflg)
             idle();
         noproc = 0;
         splx (s);
-        if ((bp->b_flags & B_ERROR) || bp->b_resid)
+        /*
+         * Go on from where the driver stopped.  A short transfer must
+         * end on a block boundary, for blkno to follow (D108).
+         */
+        moved = bp->b_bcount - bp->b_resid;
+        if ((bp->b_flags & B_ERROR) || moved <= 0 || moved > count ||
+            (moved < count && (moved & DEV_BMASK)))
             panic ("hard err: swap");
-        count -= count;
-        coreaddr += count;
-        blkno += btod (count);
+        count -= moved;
+        coreaddr += moved;
+        blkno += moved >> DEV_BSHIFT;
     }
     brelse(bp);
 }
