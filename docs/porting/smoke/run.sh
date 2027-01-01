@@ -738,9 +738,11 @@ run_userland() {
         grep -E ': error:|Error [0-9]' "$log" | head -20 >&2
         return 1
     fi
-    if grep -q 'No such file or directory' "$log"; then
+    # fsutil's perror() alone on a line, not other tools' messages (groff)
+    nofile='^[^ :]+: No such file or directory$'
+    if grep -Eq "$nofile" "$log"; then
         echo "FAIL userland: rootfs.manifest names files that were not installed:" >&2
-        grep 'No such file or directory' "$log" | head -20 >&2
+        grep -E "$nofile" "$log" | head -20 >&2
         return 1
     fi
     cp "$top/sdcard.img" "$out/userland.img"
