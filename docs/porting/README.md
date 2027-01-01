@@ -343,7 +343,9 @@ partial copies ending in `EFAULT` on an invalid or write-protected page, `copyin
 `fubyte`/`subyte`/`suword`, recovering through its own bus error handler (D105).
 `fault-a3000-pmmu` runs `faulttest` on the `a3000-030` kernel with `fault-a3000-pmmu.cmds`: an
 unmapped address posts `SIGSEGV` (resumed, and killing by default), the stack grows from page
-faults and an overflow into the data kills, and several forked images are in core at once (D106); `bigbrk` forks with 6 MB of heap (D107).
+faults and an overflow into the data kills, and several forked images are in core at once (D106); `bigbrk` forks with 6 MB of heap (D107). `swapfork` and `swapexec` fill more than
+the page pool from fork, `brk` and an exec of `swapbig.c` (linked to the 8 MB window), and
+`vmstat -s` must count swap-ins and swap-outs (D109).
 
 ## Debugging the kernel with GDB
 

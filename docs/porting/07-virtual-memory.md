@@ -92,7 +92,7 @@ Requirements marked *new* were added by this plan and agreed with part E (D101).
 - *New:* growth (`brk`, stack) that finds no free pages swaps the process out
   at its new size and lets `sched` bring it back, as 2.11's `expand()` does, so a
   shortage of memory never fails a call, only a shortage of swap (see E5).
-  Until then a shortage fails the call with `ENOMEM` (D106).
+  Done in D109, for exec and fork as well.
 
 ### R7 Swapping (D70, D94)
 - Whole-process swapping through the page list, when memory runs out, to the

@@ -10,6 +10,8 @@ cd /tmp
 /faulttest fork
 /faulttest brk
 /faulttest bigbrk
+/faulttest swapfork
+/faulttest swapexec
 /faulttest fpswitch
 /faulttest fpsignal
 # The kernel's line for each unmapped access (read, write, the child
@@ -18,3 +20,7 @@ dmesg >kmsg
 echo kmsg segv `grep -c '^\*\*\* 0x.*: /faulttest: bus error, address 0x00d00000$' kmsg`
 echo kmsg stack `grep -c '^\*\*\* 0x.*: /faulttest: bus error, address' kmsg`
 echo kmsg addrerr `grep -c '^\*\*\* 0x.*: /faulttest: address error, address' kmsg`
+# The swap checks did swap: vmstat's totals are updated once a second.
+sleep 2
+echo swap ins `vmstat -s | grep -c '^ *[1-9][0-9]* swap ins$'`
+echo swap outs `vmstat -s | grep -c '^ *[1-9][0-9]* swap outs$'`

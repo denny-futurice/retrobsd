@@ -271,7 +271,9 @@
 #                     regrown and refused.  Same requirements as boot-a3000.
 #        fault-a3000-pmmu  fault-a3000 on the a3000-030 kernel
 #                     (fault-a3000-pmmu.cmds): unmapped addresses post
-#                     SIGSEGV, and the stack grows from page faults (D106).
+#                     SIGSEGV, and the stack grows from page faults (D106);
+#                     images larger than the page pool swap through their
+#                     page lists, from fork, brk and exec (swapbig.c, D109).
 #
 # The tests from startup on link sys/m68k/startup.S and locore.S.  The
 # machdep tests add sys/m68k/machdep.c, the virt board's board.c and
@@ -1102,8 +1104,9 @@ run_boot_a3000() {
 }
 
 # fault-a3000: the kernel's fault handling on the 68030 and 68881 (D98),
-# faulttest.c added to the root of the copy of disk.img.  fault-a3000-pmmu:
-# the same on the PMMU kernel, with its own command list (D106).
+# faulttest.c and swapbig.c added to the root of the copy of disk.img.
+# fault-a3000-pmmu: the same on the PMMU kernel, with its own command list
+# (D106), which also runs the swap checks (D109).
 run_fault_a3000() {
     name=$1 kconf= script=
     [ $name = fault-a3000-pmmu ] && kconf=a3000-030
@@ -1112,14 +1115,21 @@ run_fault_a3000() {
     tree=$top/build/a3000/src
     rm -rf "$out/$name-files" && mkdir "$out/$name-files"
     log=$out/$name-build.log buildfail=
-    build ${CROSS}gcc $CFLAGS -I"$top/include" -DA3000 -c "$here/faulttest.c" \
-        -o "$out/$name.o"
-    [ -z "$buildfail" ] && build ${CROSS}ld --nmagic -T "$tree/elf32-m68k.lds" \
-        "$tree/crt0.o" "$out/$name.o" -L"$tree" -lc -o "$out/$name.elf"
-    [ -z "$buildfail" ] && build "$top/tools/elf2aout/elf2aout" "$out/$name.elf" \
-        "$out/$name-files/faulttest"
-    [ -z "$buildfail" ] && (cd "$out/$name-files" && "$top/tools/fsutil/fsutil" \
-        --add --partition=1 "$out/$name-scsi.img" faulttest >>"$log" 2>&1) || buildfail=yes
+    # swapbig's 7.5 MB bss needs the PMMU kernel's 8 MB window.
+    build ${CROSS}cpp -P -undef -nostdinc -I"$top/include" -DA3000 -DPMMU_68030 \
+        "$top/src/elf32-m68k.ld" -o "$out/$name-pmmu.lds"
+    for prog in faulttest swapbig; do
+        lds=$tree/elf32-m68k.lds
+        [ $prog = swapbig ] && lds=$out/$name-pmmu.lds
+        [ -z "$buildfail" ] && build ${CROSS}gcc $CFLAGS -I"$top/include" -DA3000 \
+            -c "$here/$prog.c" -o "$out/$name-$prog.o"
+        [ -z "$buildfail" ] && build ${CROSS}ld --nmagic -T "$lds" \
+            "$tree/crt0.o" "$out/$name-$prog.o" -L"$tree" -lc -o "$out/$name-$prog.elf"
+        [ -z "$buildfail" ] && build "$top/tools/elf2aout/elf2aout" \
+            "$out/$name-$prog.elf" "$out/$name-files/$prog"
+        [ -z "$buildfail" ] && (cd "$out/$name-files" && "$top/tools/fsutil/fsutil" \
+            --add --partition=1 "$out/$name-scsi.img" $prog >>"$log" 2>&1) || buildfail=yes
+    done
     if [ -n "$buildfail" ]; then
         echo "FAIL $name: build failed, see $log" >&2
         tail -20 "$log" >&2

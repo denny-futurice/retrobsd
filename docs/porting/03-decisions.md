@@ -3372,3 +3372,58 @@ Short records of porting decisions. Newest last. Status: Accepted unless noted.
 - **Consequences:** test `swapcount` runs `swap()` over a fake device that
   moves one or three blocks a request and checks every request's address,
   block and count, and the data both ways; the old code panics on it.
+
+## D109: Whole-process swapping through the page list
+- **Context:** under the PMMU every image stayed in core and a shortage of
+  pages failed the call with `ENOMEM` (D106); R6, R7 and E5 of
+  `07-virtual-memory.md` ask for whole-process swapping through each
+  process's page list, with growth swapping the process out at its new
+  size as 2.11BSD's `expand()` does.
+- **Decision:**
+  - `swapout` writes the pages mapped within the process's sizes, in one
+    `swap()` request per run of physically contiguous pages
+    (`vm_imageout`), and frees its pages and tables; `swapin` maps fresh
+    pages for the sizes and reads them (`vm_imagein`), or returns 0 when
+    the pool cannot hold the image. Data and stack take whole pages on
+    swap (`vm_swsize`). The u page stays resident (D104).
+  - `p_daddr`/`p_saddr` keep their swap-block meaning while a process is
+    swapped out, and the fixed user addresses while it is in (owner's
+    choice): no new `proc` field. This amends D104's plan to replace it.
+  - `sched()` under the PMMU is 2.11BSD's (`docs/BSD2.11/src/sys/sys/
+    vm_sched.c` 1.2) without the text segments: if the chosen image does
+    not fit, it swaps out dead wood (asleep more than `maxslp + 10` s),
+    else the interruptible sleeper or stopped process with the largest
+    f(size in KB, sleep time), else the oldest runnable one once the
+    waiting image has been out 2 s; a vfork parent and child are never
+    taken, as they share one page list. The no-MMU `VM_ONECORE` loop is
+    unchanged.
+  - `brk`, stack growth and exec without free pages swap the process out
+    at its new size and switch (`expand()` in `pmap.c`, adapted from
+    2.11BSD's `vm_proc.c` 1.2); it resumes when `sched()` brings it back
+    and zeroes the grown ranges, which were not written. exec first
+    checks that swap has room (`swapfits`), as it has already let the old
+    image go when it swaps. A fork whose copy does not fit writes the
+    child straight to swap from the parent's pages (2.11's
+    `newproc`), and a vfork child that swapped itself out hands the
+    parent its new page list.
+  - `swapout` returns `ENOMEM` instead of panicking when swap is full;
+    the callers that cannot fail (`sched()`, the fork and exec paths
+    after `swapfits`, and the no-MMU kernel) still panic "out of swap
+    space".
+  - Copied code: `sched()`'s victim selection from 2.11BSD `vm_sched.c`
+    1.2 (into `sys/kernel/vm_sched.c`, same notice), and `expand()`'s
+    pattern from 2.11BSD `vm_proc.c` 1.2 (notice added in `pmap.c`),
+    Copyright (c) 1986 Regents of the University of California, the
+    Berkeley licence; the owner agreed. Changed: no text segments, sizes
+    in bytes and KB instead of clicks, the swap through the page list.
+- **Consequences:** a shortage of pages no longer fails a call, only a
+  shortage of swap (E5). Tests: `faulttest`'s `swapfork` (three children
+  of a 5 MB process each growing by 2 MB, more than the 15.5 MB pool) and
+  `swapexec` (an exec of `swapbig.c`, 7.5 MB of bss, without free pages;
+  it checks its own `ru_nswap`) in `fault-a3000-pmmu`, which also checks
+  that `vmstat -s` counts swap-ins and swap-outs. `swapbig` links against
+  the 8 MB window, a script `run.sh` preprocesses with `PMMU_68030`.
+  Left: `ps` and `w` read a swapped-out image's arguments from the wrong
+  place (their task); a process whose image is in flight on swap is
+  never switched to (D40), so swapping is slow and is measured in M15;
+  the residency policy is still 2.11's (the next task, D94).

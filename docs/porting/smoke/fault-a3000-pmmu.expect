@@ -8,8 +8,12 @@ stack ok
 fork ok
 brk ok
 bigbrk ok
+swapfork ok
+swapexec ok
 fpswitch ok
 fpsignal ok
 kmsg segv 3
 kmsg stack 4
 kmsg addrerr 1
+swap ins 1
+swap outs 1

@@ -37,6 +37,13 @@
  *      and so does a stack that runs into the data
  *  bigbrk   the PMMU kernel only: 6 MB of heap in the 8 MB window (D107),
  *      every page written, and a forked child sees its own copy
+ *  swapfork the PMMU kernel only: three children of a 5 MB process, each
+ *      growing by 2 MB, more than the page pool: children start out on
+ *      swap or swap themselves out to grow, sched() swaps the others, and
+ *      every image is kept (D109)
+ *  swapexec the PMMU kernel only: a child of a 4.5 MB process execs
+ *      swapbig.c's 7.5 MB bss without free pages and swaps itself out at
+ *      the new size (D109)
  */
 #include <errno.h>
 #include <signal.h>
@@ -448,6 +455,115 @@ bigbrk(void)
     sbrk(-BIG);
 }
 
+#define SWHEAP  (5 << 20)
+#define SWGROW  (2 << 20)
+#define NSWAP   3
+
+/* Every page from p for n bytes holds its number plus add: 0, or page + 1. */
+static int
+pagecheck(int *p, int n, int add)
+{
+    int i;
+
+    for (i = 0; i < n / 4096; i++)
+        if (p[i * 1024] != i + add)
+            return i + 1;
+    return 0;
+}
+
+static void
+pagefill(int *p, int n, int add)
+{
+    int i;
+
+    for (i = 0; i < n / 4096; i++)
+        p[i * 1024] = i + add;
+}
+
+/*
+ * The child's part of swapfork: its copy of the heap, then 2 MB more
+ * that read zeroes, all of it its own, kept over a sleep.
+ */
+static int
+swapchild(int *p, int k)
+{
+    int *q, i;
+
+    if (pagecheck(p, SWHEAP, 0))
+        return 1;
+    pagefill(p, SWHEAP, 1000 * k);
+    q = (int *) sbrk(SWGROW);
+    if (q == (int *) -1)
+        return 2;
+    for (i = 0; i < SWGROW / 4; i++)
+        if (q[i] != 0)
+            return 3;
+    pagefill(q, SWGROW, 2000 * k);
+    sleep(1);
+    if (pagecheck(p, SWHEAP, 1000 * k) || pagecheck(q, SWGROW, 2000 * k))
+        return 4;
+    return 0;
+}
+
+static void
+swapfork(void)
+{
+    int *p, k, pid, status, bad = failed;
+
+    p = (int *) sbrk(SWHEAP);
+    if (p == (int *) -1) {
+        fail("swapfork", "sbrk: errno %d", errno);
+        return;
+    }
+    pagefill(p, SWHEAP, 0);
+    fflush(stdout);
+    for (k = 1; k <= NSWAP; k++) {
+        pid = fork();
+        if (pid == 0)
+            _exit(swapchild(p, k));
+        if (pid < 0)
+            fail("swapfork", "fork %d: errno %d", k, errno);
+    }
+    while ((pid = wait(&status)) > 0)
+        if (status != 0)
+            fail("swapfork", "child %d status 0x%x", pid, status);
+    if ((k = pagecheck(p, SWHEAP, 0)) != 0)
+        fail("swapfork", "parent's page %d changed", k - 1);
+    if (failed == bad)
+        printf("swapfork ok\n");
+    sbrk(-SWHEAP);
+}
+
+#define SWEXEC  ((9 << 20) / 2)
+
+static void
+swapexec(void)
+{
+    int *p, pid, status = 0, bad;
+
+    p = (int *) sbrk(SWEXEC);
+    if (p == (int *) -1) {
+        fail("swapexec", "sbrk: errno %d", errno);
+        return;
+    }
+    pagefill(p, SWEXEC, 0);
+    fflush(stdout);
+    pid = fork();
+    if (pid == 0) {
+        execl("/swapbig", "swapbig", (char *) 0);
+        _exit(9);
+    }
+    if (pid < 0 || wait(&status) != pid)
+        fail("swapexec", "fork %d: errno %d", pid, errno);
+    else if (status != 0)
+        fail("swapexec", "swapbig status 0x%x", status);
+    else if ((bad = pagecheck(p, SWEXEC, 0)) != 0)
+        fail("swapexec", "parent's page %d changed", bad - 1);
+    else
+        printf("swapexec ok\n");
+    sbrk(-SWEXEC);
+}
+
 static volatile u_int hfpcr;
 static volatile u_char hframe[2];
 
@@ -615,6 +731,8 @@ static const struct {
     { "segv", segvs },
     { "segvkill", segvkills },
     { "bigbrk", bigbrk },
+    { "swapfork", swapfork },
+    { "swapexec", swapexec },
 };
 
 /* Run the checks named as arguments, or all of them but the PMMU's (segv*, bigbrk). */
@@ -633,7 +751,8 @@ main(int argc, char **argv)
         for (j = 1; j < argc && strcmp(argv[j], checks[i].name) != 0; j++)
             ;
         if ((argc == 1 && strncmp(checks[i].name, "segv", 4) != 0 &&
-             strcmp(checks[i].name, "bigbrk") != 0) || j < argc)
+             strcmp(checks[i].name, "bigbrk") != 0 &&
+             strncmp(checks[i].name, "swap", 4) != 0) || j < argc)
             checks[i].f();
     }
     return failed != 0;

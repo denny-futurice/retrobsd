@@ -1200,10 +1200,13 @@ where possible. The no-MMU build keeps passing `make check`.
       against switching while the u area is in flight
       Done (D108): test `swapcount`
 
-- [ ] Whole-process swapping through each process's page list, when
+- [x] Whole-process swapping through each process's page list, when
       memory runs out, to `sd0b`; growth without free pages swaps the
       process out at its new size, as 2.11's `expand()` (D101); this
       replaces the swap-block meaning of `p_daddr`/`p_saddr` (D104)
+      Done (D109): exec and fork swap too; `p_daddr`/`p_saddr` keep the
+      swap blocks while a process is out. Tests `swapfork`, `swapexec`
+      in `fault-a3000-pmmu`
 - [ ] The scheduler's residency policy (D94): `vm_sched.c` assumes one
       resident user image, so two CPU-bound processes take turns on a
       scale of seconds (the ages counted by `schedcpu`) and each turn
